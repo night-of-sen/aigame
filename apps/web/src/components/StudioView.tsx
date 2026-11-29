@@ -39,6 +39,7 @@ loop();
 </html>`;
 
 const CATEGORIES = [
+  { value: "SIMULATOR", label: "SIMULATOR / COZY" },
   { value: "FPS", label: "3D FPS / SHOOTER" },
   { value: "RACING", label: "RACING / DRIFT" },
   { value: "ARCADE", label: "ARCADE" },
