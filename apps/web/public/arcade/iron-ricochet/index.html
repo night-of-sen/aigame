@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>IRON RICOCHET — 3D Tank Arena</title>
+<style>
+  :root { --y:#facc15; --o:#f97316; --c:#38bdf8; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#1c1917; color:#fff;
+    font-family:system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; display:none; }
+  body.playing #hud { display:block; }
+  .top { position:fixed; top:12px; left:14px; right:14px; display:flex; justify-content:space-between; }
+  .pill {
+    padding:8px 14px; border-radius:10px; background:rgba(28,25,23,.82);
+    border:1px solid rgba(250,204,21,.4); font-size:12px; font-weight:800; letter-spacing:.08em;
+  }
+  .pill b { color:var(--y); font-size:16px; margin-left:5px; }
+  #toast {
+    position:fixed; top:68px; left:50%; transform:translateX(-50%);
+    padding:8px 20px; border-radius:999px; background:rgba(28,25,23,.9);
+    border:1px solid var(--y); color:var(--y); font-size:14px; font-weight:900;
+    letter-spacing:.12em; opacity:0; transition:opacity .25s;
+  }
+  #toast.show { opacity:1; }
+
+  /* Mobile Dual-Stick */
+  #touch-ui { display:none; position:fixed; inset:0; z-index:20; pointer-events:none; }
+  body.touch-on.playing #touch-ui { display:block; }
+  .joy {
+    position:fixed; bottom:20px; width:116px; height:116px; border-radius:50%;
+    border:2px solid rgba(250,204,21,.55); background:rgba(28,25,23,.48);
+    pointer-events:auto; touch-action:none;
+  }
+  #j-move { left:18px; }
+  #j-aim { right:18px; border-color:rgba(249,115,22,.65); }
+  .knob {
+    position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px;
+    border-radius:50%; background:var(--y); pointer-events:none;
+  }
+  #j-aim .knob { background:var(--o); }
+
+  .screen {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,17,15,.85); backdrop-filter:blur(8px); padding:18px;
+  }
+  .screen.hidden { display:none; }
+  .card {
+    width:min(430px,94vw); padding:26px 22px; border-radius:20px;
+    background:#26211e; border:1px solid rgba(250,204,21,.45); text-align:center;
+  }
+  .card h1 { font-size:clamp(26px,6vw,36px); font-weight:900; color:var(--y); margin-bottom:8px; }
+  .card p { font-size:13px; color:#d6d3d1; line-height:1.55; margin-bottom:18px; }
+  .cta {
+    width:100%; padding:14px; border:0; border-radius:12px; cursor:pointer;
+    background:linear-gradient(90deg,var(--o),var(--y)); color:#1c1917;
+    font:900 15px/1 system-ui,sans-serif; letter-spacing:.12em;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="top">
+    <div class="pill">MISSION <b id="lv-v">1</b> · ENEMY TANKS <b id="left-v">0</b></div>
+    <div class="pill">HP <b id="hp-v">3</b> · SCORE <b id="sc-v">0</b></div>
+  </div>
+  <div id="toast">MISSION 1</div>
+</div>
+
+<div id="touch-ui">
+  <div class="joy" id="j-move"><div class="knob" id="k-move"></div></div>
+  <div class="joy" id="j-aim"><div class="knob" id="k-aim"></div></div>
+</div>
+
+<div id="start-scr" class="screen">
+  <div class="card">
+    <h1>IRON RICOCHET 3D</h1>
+    <p>Wii-Tanks inspired 3D armored arena! Bank ricochet shells off stone walls to snipe patrolling AI tanks behind cover.<br>PC: <b>WASD</b> Drive · <b>Mouse</b> Aim &amp; Fire | Mobile: <b>Left Stick</b> Drive · <b>Right Stick</b> Aim &amp; Auto-Fire!</p>
+    <button class="cta" id="play-btn">ROLL OUT</button>
+  </div>
+</div>
+
+<div id="over-scr" class="screen hidden">
+  <div class="card">
+    <h1>TANK DESTROYED</h1>
+    <p id="over-p">MISSION 1 · SCORE 0</p>
+    <button class="cta" id="retry-btn">DEPLOY AGAIN</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+if (isTouch) document.body.classList.add('touch-on');
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x241f1b);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+camera.position.set(0, 26, 17); camera.lookAt(0, 0, 1);
+
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x3b2f26, 1.35));
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.5); sun.position.set(12, 24, 10); scene.add(sun);
+
+// Tabletop Sand Arena (24 x 16)
+const AW = 12, AH = 8;
+const floor = new THREE.Mesh(new THREE.BoxGeometry(AW * 2 + 1, 0.5, AH * 2 + 1), new THREE.MeshStandardMaterial({ color: 0xd6b88e, roughness: 0.9 }));
+floor.position.y = -0.25; scene.add(floor);
+const borderMat = new THREE.MeshStandardMaterial({ color: 0x78593c, roughness: 0.8 });
+[[0,-AH-0.4,AW*2+1.6,0.8],[0,AH+0.4,AW*2+1.6,0.8],[-AW-0.4,0,0.8,AH*2],[AW+0.4,0,0.8,AH*2]].forEach(([x,z,w,d]) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, d), borderMat); b.position.set(x, 0.7, z); scene.add(b);
+});
+
+const wallGroup = new THREE.Group(); scene.add(wallGroup);
+let walls = [];
+
+function makeTank(bodyColor, turretColor) {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.65, 1.65), new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5, metalness: 0.3 }));
+  hull.position.y = 0.42; g.add(hull);
+  const trackMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9 });
+  [-0.7, 0.7].forEach(tx => {
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, 1.75), trackMat); tr.position.set(tx, 0.24, 0); g.add(tr);
+  });
+  const turret = new THREE.Group(); turret.position.y = 0.85;
+  const dome = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.95), new THREE.MeshStandardMaterial({ color: turretColor, roughness: 0.45 }));
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 8), new THREE.MeshStandardMaterial({ color: 0x292524, metalness: 0.6 }));
+  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0, 0.85);
+  turret.add(dome, barrel); g.add(turret);
+  g.userData.turret = turret;
+  return g;
+}
+
+const playerTank = makeTank(0x2563eb, 0x38bdf8); scene.add(playerTank);
+const aimLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.65 }));
+scene.add(aimLine);
+
+let actx = null;
+function boom(f1, f2, dur = 0.16, vol = 0.13) {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (!actx) return;
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(28, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+
+const state = { mode: 'menu', lv: 1, hp: 3, score: 0, best: 0, fireCd: 0, turretAng: 0 };
+const aiTanks = [];
+const shells = [];
+const blasts = [];
+const keys = new Set();
+const mStick = { x: 0, z: 0 }, aStick = { x: 0, z: 0, active: false };
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1400);
+}
+
+function buildMission(lv) {
+  state.lv = lv;
+  while (wallGroup.children.length) wallGroup.remove(wallGroup.children[0]);
+  aiTanks.forEach(t => scene.remove(t.g)); aiTanks.length = 0;
+  shells.forEach(s => scene.remove(s.m)); shells.length = 0;
+  walls = [];
+
+  const layouts = [
+    [[-4,0,1.4,6],[4,0,1.4,6]],
+    [[0,0,1.6,7],[-6,-3,4,1.4],[6,3,4,1.4]],
+    [[-5,-3,1.4,5],[5,3,1.4,5],[0,0,5,1.4]],
+    [[-5,0,1.4,6],[5,0,1.4,6],[0,-4,6,1.4],[0,4,6,1.4]]
+  ];
+  const mat = new THREE.MeshStandardMaterial({ color: 0x9a7b56, roughness: 0.85 });
+  layouts[(lv - 1) % layouts.length].forEach(([x, z, w, d]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.3, d), mat);
+    m.position.set(x, 0.65, z); wallGroup.add(m);
+    walls.push({ x, z, hw: w / 2, hd: d / 2 });
+  });
+
+  playerTank.position.set(-9, 0, 5);
+  const count = Math.min(6, 1 + lv);
+  for (let i = 0; i < count; i++) {
+    const isSniper = i % 2 === 1;
+    const g = makeTank(isSniper ? 0xdc2626 : 0x57534e, isSniper ? 0xf97316 : 0xa8a29e);
+    g.position.set(6 + (i % 2) * 3.5, 0, -5 + i * 2.2);
+    scene.add(g);
+    aiTanks.push({ g, spd: isSniper ? 2.2 : 3.4, fireCd: 1.1 + i * 0.5, dir: Math.random() * 6.28, turnT: 1.5, sniper: isSniper });
+  }
+  toast(`MISSION ${lv} // ${count} HOSTILES`);
+  updateHud();
+}
+
+function updateHud() {
+  document.getElementById('lv-v').textContent = String(state.lv);
+  document.getElementById('left-v').textContent = String(aiTanks.length);
+  document.getElementById('hp-v').textContent = String(state.hp);
+  document.getElementById('sc-v').textContent = String(state.score);
+}
+
+function spawnShell(x, z, ang, friendly) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: friendly ? 0xfacc15 : 0xff4d4f }));
+  m.position.set(x + Math.sin(ang) * 1.45, 0.82, z + Math.cos(ang) * 1.45);
+  scene.add(m);
+  shells.push({ m, vx: Math.sin(ang) * (friendly ? 16 : 12.5), vz: Math.cos(ang) * (friendly ? 16 : 12.5), bounces: 2, friendly, life: 5 });
+  boom(friendly ? 220 : 160, 60, 0.12, 0.11);
+}
+
+function puff(pos, col) {
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshBasicMaterial({ color: col }));
+    m.position.copy(pos); scene.add(m);
+    blasts.push({ m, v: new THREE.Vector3((Math.random()-0.5)*10, 3+Math.random()*6, (Math.random()-0.5)*10), life: 0.45 });
+  }
+}
+
+function keepInArena(pos, r) {
+  pos.x = Math.max(-AW + r, Math.min(AW - r, pos.x));
+  pos.z = Math.max(-AH + r, Math.min(AH - r, pos.z));
+  for (const w of walls) {
+    const dx = pos.x - w.x, dz = pos.z - w.z, rx = w.hw + r, rz = w.hd + r;
+    if (Math.abs(dx) < rx && Math.abs(dz) < rz) {
+      if (rx - Math.abs(dx) < rz - Math.abs(dz)) pos.x = w.x + (dx > 0 ? rx : -rx);
+      else pos.z = w.z + (dz > 0 ? rz : -rz);
+    }
+  }
+}
+
+function startGame() {
+  state.mode = 'playing'; state.hp = 3; state.score = 0;
+  document.getElementById('start-scr').classList.add('hidden');
+  document.getElementById('over-scr').classList.add('hidden');
+  document.body.classList.add('playing');
+  buildMission(1);
+}
+document.getElementById('play-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+
+// Desktop Input
+window.addEventListener('keydown', e => keys.add(e.code));
+window.addEventListener('keyup', e => keys.delete(e.code));
+const ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8);
+canvas.addEventListener('mousemove', (e) => {
+  if (isTouch || state.mode !== 'playing') return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1), camera);
+  const pt = new THREE.Vector3();
+  if (ray.ray.intersectPlane(groundPlane, pt)) {
+    state.turretAng = Math.atan2(pt.x - playerTank.position.x, pt.z - playerTank.position.z);
+  }
+});
+canvas.addEventListener('mousedown', () => {
+  if (isTouch || state.mode !== 'playing' || state.fireCd > 0) return;
+  state.fireCd = 0.36;
+  spawnShell(playerTank.position.x, playerTank.position.z, state.turretAng, true);
+});
+
+// Mobile Dual Sticks
+function bindStick(jId, kId, target) {
+  const j = document.getElementById(jId), k = document.getElementById(kId);
+  let pid = null;
+  const upd = (cx, cy) => {
+    const r = j.getBoundingClientRect(), dx = cx - (r.left + r.width/2), dy = cy - (r.top + r.height/2);
+    const m = r.width * 0.4, d = Math.hypot(dx, dy), s = d > m ? m/d : 1;
+    k.style.transform = `translate(${dx*s}px,${dy*s}px)`;
+    target.x = (dx * s) / m; target.z = (dy * s) / m; target.active = d > 14;
+  };
+  j.addEventListener('pointerdown', e => { e.preventDefault(); pid = e.pointerId; j.setPointerCapture(e.pointerId); upd(e.clientX, e.clientY); });
+  j.addEventListener('pointermove', e => { if (e.pointerId === pid) { e.preventDefault(); upd(e.clientX, e.clientY); } });
+  const clr = e => { if (e.pointerId !== pid) return; pid = null; k.style.transform = ''; target.x = 0; target.z = 0; target.active = false; };
+  j.addEventListener('pointerup', clr); j.addEventListener('pointercancel', clr);
+}
+bindStick('j-move', 'k-move', mStick);
+bindStick('j-aim', 'k-aim', aStick);
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.04, (now - last) / 1000);
+  last = now;
+
+  if (state.mode === 'playing') {
+    let mx = mStick.x + (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    let mz = mStick.z + (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+    const ml = Math.hypot(mx, mz);
+    if (ml > 1) { mx /= ml; mz /= ml; }
+    playerTank.position.x += mx * 6.2 * dt; playerTank.position.z += mz * 6.2 * dt;
+    keepInArena(playerTank.position, 0.95);
+    if (ml > 0.1) playerTank.rotation.y = Math.atan2(mx, mz);
+
+    state.fireCd = Math.max(0, state.fireCd - dt);
+    if (aStick.active) {
+      state.turretAng = Math.atan2(aStick.x, aStick.z);
+      if (state.fireCd <= 0) { state.fireCd = 0.42; spawnShell(playerTank.position.x, playerTank.position.z, state.turretAng, true); }
+    }
+    playerTank.userData.turret.rotation.y = state.turretAng - playerTank.rotation.y;
+    aimLine.geometry.setFromPoints([
+      new THREE.Vector3(playerTank.position.x, 0.82, playerTank.position.z),
+      new THREE.Vector3(playerTank.position.x + Math.sin(state.turretAng) * 7, 0.82, playerTank.position.z + Math.cos(state.turretAng) * 7)
+    ]);
+
+    // AI Tanks
+    for (const ai of aiTanks) {
+      ai.turnT -= dt;
+      if (ai.turnT <= 0) { ai.turnT = 1.2 + Math.random() * 1.5; ai.dir += (Math.random() - 0.5) * 2.4; }
+      ai.g.position.x += Math.sin(ai.dir) * ai.spd * dt;
+      ai.g.position.z += Math.cos(ai.dir) * ai.spd * dt;
+      keepInArena(ai.g.position, 0.95);
+      ai.g.rotation.y = ai.dir;
+      const toP = Math.atan2(playerTank.position.x - ai.g.position.x, playerTank.position.z - ai.g.position.z);
+      ai.g.userData.turret.rotation.y = toP - ai.g.rotation.y;
+      ai.fireCd -= dt;
+      if (ai.fireCd <= 0) {
+        ai.fireCd = ai.sniper ? 1.7 : 2.3;
+        spawnShell(ai.g.position.x, ai.g.position.z, toP, false);
+      }
+    }
+
+    // Ricochet Shells
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s = shells[i];
+      s.m.position.x += s.vx * dt; s.m.position.z += s.vz * dt; s.life -= dt;
+      let dead = s.life <= 0;
+      // Arena edge bounce
+      if (Math.abs(s.m.position.x) > AW - 0.25) { s.vx *= -1; s.m.position.x = Math.sign(s.m.position.x)*(AW-0.28); s.bounces--; boom(620, 400, 0.05, 0.06); }
+      if (Math.abs(s.m.position.z) > AH - 0.25) { s.vz *= -1; s.m.position.z = Math.sign(s.m.position.z)*(AH-0.28); s.bounces--; boom(620, 400, 0.05, 0.06); }
+      // Wall bounce
+      for (const w of walls) {
+        const dx = s.m.position.x - w.x, dz = s.m.position.z - w.z, rx = w.hw + 0.24, rz = w.hd + 0.24;
+        if (Math.abs(dx) < rx && Math.abs(dz) < rz) {
+          if (rx - Math.abs(dx) < rz - Math.abs(dz)) { s.vx *= -1; s.m.position.x = w.x + Math.sign(dx)*rx; }
+          else { s.vz *= -1; s.m.position.z = w.z + Math.sign(dz)*rz; }
+          s.bounces--; boom(620, 400, 0.05, 0.06);
+        }
+      }
+      if (s.bounces < 0) dead = true;
+
+      if (!dead && s.friendly) {
+        for (let j = aiTanks.length - 1; j >= 0; j--) {
+          if (Math.hypot(s.m.position.x - aiTanks[j].g.position.x, s.m.position.z - aiTanks[j].g.position.z) < 1.05) {
+            puff(aiTanks[j].g.position, 0xf97316); boom(140, 32, 0.3, 0.2);
+            scene.remove(aiTanks[j].g); aiTanks.splice(j, 1);
+            state.score += s.bounces < 2 ? 350 : 200; // Ricochet bonus!
+            if (state.score > state.best) {
+              state.best = state.score;
+              try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: state.best }, '*'); } catch {}
+            }
+            dead = true; updateHud();
+            if (aiTanks.length === 0) setTimeout(() => { if (state.mode === 'playing') buildMission(state.lv + 1); }, 1200);
+            break;
+          }
+        }
+      } else if (!dead && !s.friendly && Math.hypot(s.m.position.x - playerTank.position.x, s.m.position.z - playerTank.position.z) < 1.0) {
+        state.hp--; puff(playerTank.position, 0x38bdf8); boom(120, 32, 0.28, 0.18); dead = true; updateHud();
+        if (state.hp <= 0) {
+          state.mode = 'over'; document.body.classList.remove('playing');
+          document.getElementById('over-p').textContent = `REACHED MISSION ${state.lv} · SCORE ${state.score}`;
+          document.getElementById('over-scr').classList.remove('hidden');
+        }
+      }
+      if (dead) { scene.remove(s.m); shells.splice(i, 1); }
+    }
+  }
+
+  for (let i = blasts.length - 1; i >= 0; i--) {
+    const b = blasts[i]; b.v.y -= 18 * dt; b.m.position.addScaledVector(b.v, dt); b.life -= dt;
+    if (b.life <= 0) { scene.remove(b.m); blasts.splice(i, 1); }
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>

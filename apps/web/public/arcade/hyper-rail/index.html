@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>HYPER RAIL RUNNER 3D</title>
+<style>
+  :root { --c:#00f0ff; --p:#ff2a85; --y:#f3ff00; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#060816; color:#fff;
+    font-family:system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; display:none; }
+  body.playing #hud { display:block; }
+  .top { position:fixed; top:14px; left:16px; right:16px; display:flex; justify-content:space-between; }
+  .pill {
+    padding:8px 14px; border-radius:12px; background:rgba(6,10,24,.75);
+    border:1px solid rgba(0,240,255,.35); font-size:12px; font-weight:800; letter-spacing:.08em;
+  }
+  .pill b { color:var(--y); font-size:16px; margin-left:6px; font-variant-numeric:tabular-nums; }
+  #pwr-tag {
+    position:fixed; top:66px; left:50%; transform:translateX(-50%);
+    padding:6px 16px; border-radius:999px; background:rgba(0,240,255,.22); border:1px solid var(--c);
+    font-size:12px; font-weight:900; letter-spacing:.12em; display:none;
+  }
+  .screen {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(5,8,20,.86); backdrop-filter:blur(8px); padding:18px;
+  }
+  .screen.hidden { display:none; }
+  .card {
+    width:min(420px,94vw); padding:26px 22px; border-radius:20px;
+    background:rgba(8,12,28,.94); border:1px solid rgba(0,240,255,.42); text-align:center;
+  }
+  .card h1 {
+    font-size:clamp(26px,6vw,38px); font-weight:900; margin-bottom:8px;
+    background:linear-gradient(90deg,var(--c),var(--y)); -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .card p { font-size:13px; color:#b8cce6; line-height:1.55; margin-bottom:18px; }
+  .cta {
+    width:100%; padding:14px; border:0; border-radius:12px; cursor:pointer;
+    background:linear-gradient(90deg,var(--c),var(--p)); color:#fff;
+    font:900 15px/1 system-ui,sans-serif; letter-spacing:.12em;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="top">
+    <div class="pill">COINS <b id="coin-v">0</b> · SPD <b id="spd-v">1.0×</b></div>
+    <div class="pill">SCORE <b id="score-v">0</b></div>
+  </div>
+  <div id="pwr-tag">SHIELD ACTIVE</div>
+</div>
+
+<div id="start-scr" class="screen">
+  <div class="card">
+    <h1>HYPER RAIL 3D</h1>
+    <p>Blazing 3-lane cyberpunk hover-runner! Swipe <b>Left / Right / Up / Down</b> (or use <b>WASD / Arrows</b>) to dodge maglev trains, leap energy barriers, duck laser gates &amp; grab shields!</p>
+    <button class="cta" id="play-btn">LAUNCH HOVERBOARD</button>
+  </div>
+</div>
+
+<div id="over-scr" class="screen hidden">
+  <div class="card">
+    <h1>CRASHED!</h1>
+    <p id="over-p">SCORE 0 · COINS 0</p>
+    <button class="cta" id="retry-btn">RUN AGAIN</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060818);
+scene.fog = new THREE.FogExp2(0x070a1e, 0.016);
+
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 160);
+camera.position.set(0, 4.4, 7.6);
+camera.lookAt(0, 1.4, -14);
+
+scene.add(new THREE.HemisphereLight(0x7be8ff, 0x2f0b3a, 1.3));
+const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(8, 18, 10); scene.add(dl);
+
+// 3-Lane Cyber Highway
+const LANES = [-2.6, 0, 2.6];
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(9.2, 160),
+  new THREE.MeshStandardMaterial({ color: 0x0b1022, roughness: 0.3, metalness: 0.7 })
+);
+road.rotation.x = -Math.PI / 2; road.position.z = -65; scene.add(road);
+[-4.4, -1.3, 1.3, 4.4].forEach((x, i) => {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 160), new THREE.MeshBasicMaterial({ color: i === 0 || i === 3 ? 0xff2a85 : 0x00f0ff }));
+  r.position.set(x, 0.04, -65); scene.add(r);
+});
+
+// Side neon towers scrolling past
+const towers = [];
+for (let i = 0; i < 28; i++) {
+  const side = i % 2 ? 1 : -1;
+  const h = 10 + Math.random() * 24;
+  const t = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, h, 3.2),
+    new THREE.MeshStandardMaterial({ color: 0x0e1429, emissive: i % 3 ? 0x00f0ff : 0xff2a85, emissiveIntensity: 0.22 })
+  );
+  t.position.set(side * (9 + Math.random() * 6), h / 2 - 4, -i * 5.5);
+  scene.add(t); towers.push(t);
+}
+
+// Cyber Runner + Hoverboard
+const runner = new THREE.Group();
+const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 2.1), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+board.position.y = 0.22;
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.85, 6, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 }));
+body.position.y = 1.05;
+const visor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.45), new THREE.MeshBasicMaterial({ color: 0xf3ff00 }));
+visor.position.set(0, 1.5, -0.18);
+const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 14), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.25, wireframe: true }));
+shieldMesh.position.y = 1.0; shieldMesh.visible = false;
+runner.add(board, body, visor, shieldMesh);
+scene.add(runner);
+
+// Audio
+let actx = null;
+function sfx(f1, f2, dur, vol = 0.09, type = 'sine') {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (!actx) return;
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.01);
+}
+
+const state = { mode: 'menu', lane: 1, y: 0, vy: 0, slideT: 0, shieldT: 0, spd: 28, score: 0, best: 0, coins: 0, spawnCd: 0 };
+const items = []; // obstacles, coins, shields
+
+function spawnRow() {
+  const z = -98;
+  const blocked = Math.floor(Math.random() * 3);
+  const kind = Math.random();
+  if (kind < 0.36) {
+    // Maglev Train (full height block)
+    const train = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 2.8, 9.5),
+      new THREE.MeshStandardMaterial({ color: 0x222944, emissive: 0xff2a85, emissiveIntensity: 0.35 })
+    );
+    train.position.set(LANES[blocked], 1.4, z); scene.add(train);
+    items.push({ m: train, lane: blocked, type: 'train', hz: 4.8 });
+  } else if (kind < 0.68) {
+    // Low Jump Barrier
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 0.55), new THREE.MeshBasicMaterial({ color: 0xff2a85 }));
+    bar.position.set(LANES[blocked], 0.55, z); scene.add(bar);
+    items.push({ m: bar, lane: blocked, type: 'low', hz: 0.5 });
+  } else {
+    // High Laser Gate (Duck/Slide under!)
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 0.55), new THREE.MeshBasicMaterial({ color: 0xff9f1c }));
+    gate.position.set(LANES[blocked], 1.85, z); scene.add(gate);
+    items.push({ m: gate, lane: blocked, type: 'high', hz: 0.5 });
+  }
+  // Coins in open lane
+  const coinLane = (blocked + 1 + Math.floor(Math.random() * 2)) % 3;
+  for (let k = 0; k < 4; k++) {
+    const isShield = k === 0 && Math.random() < 0.08;
+    const c = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isShield ? 0.5 : 0.34, 0),
+      new THREE.MeshBasicMaterial({ color: isShield ? 0x00f0ff : 0xf3ff00 })
+    );
+    c.position.set(LANES[coinLane], 0.95, z - k * 2.8); scene.add(c);
+    items.push({ m: c, lane: coinLane, type: isShield ? 'shield' : 'coin', hz: 0.6 });
+  }
+}
+
+function goLeft() { if (state.mode === 'playing' && state.lane > 0) { state.lane--; sfx(360, 520, 0.06, 0.06); } }
+function goRight() { if (state.mode === 'playing' && state.lane < 2) { state.lane++; sfx(360, 520, 0.06, 0.06); } }
+function doJump() { if (state.mode === 'playing' && state.y <= 0.05) { state.vy = 13.5; state.slideT = 0; sfx(280, 680, 0.12, 0.09); } }
+function doSlide() { if (state.mode === 'playing') { state.slideT = 0.65; if (state.y > 0) state.vy = -18; sfx(420, 180, 0.1, 0.07); } }
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') goLeft();
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') goRight();
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') { e.preventDefault(); doJump(); }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') doSlide();
+});
+
+// Mobile Swipe Gestures
+let sx = 0, sy = 0, swiping = false;
+canvas.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; swiping = true; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!swiping || state.mode !== 'playing') return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.hypot(dx, dy) < 28) return;
+  swiping = false;
+  if (Math.abs(dx) > Math.abs(dy)) { if (dx < 0) goLeft(); else goRight(); }
+  else { if (dy < 0) doJump(); else doSlide(); }
+});
+window.addEventListener('pointerup', () => { swiping = false; });
+
+function startGame() {
+  items.forEach(it => scene.remove(it.m)); items.length = 0;
+  Object.assign(state, { mode: 'playing', lane: 1, y: 0, vy: 0, slideT: 0, shieldT: 0, spd: 28, score: 0, coins: 0, spawnCd: 0.4 });
+  runner.position.set(0, 0, 0);
+  document.getElementById('start-scr').classList.add('hidden');
+  document.getElementById('over-scr').classList.add('hidden');
+  document.body.classList.add('playing');
+}
+document.getElementById('play-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  const moveSpd = state.mode === 'playing' ? state.spd : 14;
+  for (const t of towers) { t.position.z += moveSpd * dt; if (t.position.z > 14) t.position.z -= 154; }
+
+  if (state.mode === 'playing') {
+    state.spd = Math.min(62, state.spd + dt * 0.72);
+    state.score += Math.round(state.spd * dt * 1.6);
+    if (state.score > state.best) {
+      state.best = state.score;
+      try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: state.best }, '*'); } catch {}
+    }
+
+    // Runner physics
+    const tx = LANES[state.lane];
+    const bank = (tx - runner.position.x) * 0.18;
+    runner.position.x += (tx - runner.position.x) * Math.min(1, dt * 15);
+    runner.rotation.z = -bank;
+    camera.position.x += (runner.position.x * 0.35 - camera.position.x) * Math.min(1, dt * 6);
+
+    state.vy -= 36 * dt;
+    state.y = Math.max(0, state.y + state.vy * dt);
+    if (state.y === 0 && state.vy < 0) state.vy = 0;
+    runner.position.y = state.y;
+
+    state.slideT = Math.max(0, state.slideT - dt);
+    body.scale.y = state.slideT > 0 ? 0.45 : 1;
+    body.position.y = state.slideT > 0 ? 0.62 : 1.05;
+    visor.position.y = state.slideT > 0 ? 0.85 : 1.5;
+
+    state.shieldT = Math.max(0, state.shieldT - dt);
+    shieldMesh.visible = state.shieldT > 0;
+    document.getElementById('pwr-tag').style.display = state.shieldT > 0 ? 'block' : 'none';
+
+    state.spawnCd -= dt;
+    if (state.spawnCd <= 0) {
+      state.spawnCd = Math.max(0.42, 1.05 - (state.spd - 28) * 0.015);
+      spawnRow();
+    }
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.m.position.z += state.spd * dt;
+      if (it.type === 'coin' || it.type === 'shield') it.m.rotation.y += dt * 4;
+      const hitZ = Math.abs(it.m.position.z) < it.hz + 0.55;
+      const hitX = Math.abs(it.m.position.x - runner.position.x) < 1.15;
+      if (hitZ && hitX) {
+        if (it.type === 'coin') {
+          state.coins++; state.score += 60; sfx(920, 1480, 0.06, 0.06);
+          scene.remove(it.m); items.splice(i, 1); continue;
+        }
+        if (it.type === 'shield') {
+          state.shieldT = 8; sfx(520, 1240, 0.2, 0.11);
+          scene.remove(it.m); items.splice(i, 1); continue;
+        }
+        const safe = (it.type === 'low' && state.y > 0.9) || (it.type === 'high' && state.slideT > 0);
+        if (!safe) {
+          if (state.shieldT > 0) {
+            state.shieldT = 0; sfx(240, 80, 0.2, 0.14, 'sawtooth');
+            scene.remove(it.m); items.splice(i, 1); continue;
+          }
+          state.mode = 'over'; document.body.classList.remove('playing');
+          sfx(180, 45, 0.32, 0.16, 'sawtooth');
+          document.getElementById('over-p').textContent = `SCORE ${state.score} · COINS ${state.coins}`;
+          document.getElementById('over-scr').classList.remove('hidden');
+          break;
+        }
+      }
+      if (it.m.position.z > 12) { scene.remove(it.m); items.splice(i, 1); }
+    }
+
+    document.getElementById('score-v').textContent = String(state.score);
+    document.getElementById('coin-v').textContent = String(state.coins);
+    document.getElementById('spd-v').textContent = `${(state.spd / 28).toFixed(1)}×`;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>

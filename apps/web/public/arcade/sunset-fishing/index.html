@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SUNSET LAKE 3D FISHING</title>
+<style>
+  :root { --gold:#fbbf24; --coral:#fb7185; --mint:#34d399; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#1e1b38; color:#fff8eb;
+    font-family:system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .top {
+    position:fixed; top:14px; left:14px; right:14px; z-index:10;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .pill {
+    padding:8px 14px; border-radius:12px; background:rgba(24,18,44,.72);
+    border:1px solid rgba(251,191,36,.42); backdrop-filter:blur(8px);
+    font-size:12px; font-weight:800; letter-spacing:.06em;
+  }
+  .pill b { color:var(--gold); font-size:16px; margin-left:5px; }
+  #dex-btn {
+    padding:8px 14px; border-radius:12px; cursor:pointer;
+    background:rgba(251,191,36,.2); border:1px solid var(--gold); color:#fef3c7;
+    font:800 12px/1 system-ui,sans-serif;
+  }
+
+  /* Reel Tension Mini-Game Bar */
+  #reel-ui {
+    position:fixed; bottom:110px; left:50%; transform:translateX(-50%); z-index:15;
+    width:min(340px,86vw); padding:12px 16px; border-radius:16px;
+    background:rgba(18,14,34,.88); border:1.5px solid var(--gold); display:none;
+  }
+  .track { position:relative; height:22px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; margin-bottom:8px; }
+  #sweet { position:absolute; top:0; bottom:0; width:34%; background:rgba(52,211,153,.45); border:1.5px solid var(--mint); border-radius:99px; }
+  #cursor { position:absolute; top:2px; bottom:2px; width:12px; border-radius:99px; background:#fff; box-shadow:0 0 10px #fff; }
+  .prog { height:7px; border-radius:99px; background:rgba(255,255,255,.14); overflow:hidden; }
+  #prog-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--gold),var(--mint)); }
+
+  /* Main Action Button */
+  #act-btn {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:20;
+    min-width:210px; padding:16px 28px; border:0; border-radius:999px; cursor:pointer;
+    background:linear-gradient(90deg,#f59e0b,#fb7185); color:#1a1025;
+    font:900 15px/1 system-ui,sans-serif; letter-spacing:.1em;
+    box-shadow:0 12px 30px rgba(245,158,11,.35); touch-action:none;
+  }
+  #act-btn:active { transform:translateX(-50%) scale(.96); }
+  #status {
+    position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:15;
+    padding:8px 18px; border-radius:999px; background:rgba(20,16,38,.78);
+    border:1px solid rgba(255,255,255,.22); font-size:13px; font-weight:700; white-space:nowrap;
+  }
+
+  /* Catch Card & Fishpedia */
+  .modal {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(14,10,28,.75); backdrop-filter:blur(8px); padding:18px;
+  }
+  .modal.hidden { display:none; }
+  .card {
+    width:min(430px,94vw); max-height:84vh; overflow-y:auto; padding:24px 22px; border-radius:20px;
+    background:#1a1530; border:1px solid rgba(251,191,36,.48); text-align:center;
+  }
+  .card h2 { font-size:26px; color:var(--gold); margin-bottom:6px; }
+  .card p { font-size:13px; color:#d8d4ec; line-height:1.5; margin-bottom:14px; }
+  .rarity { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.12em; margin-bottom:8px; }
+  .dex-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; margin:12px 0 16px; }
+  .dex-item { padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); font-size:12px; }
+  .dex-item.caught { border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.1); }
+  .btn-sm { padding:12px 22px; border:0; border-radius:12px; background:var(--gold); color:#1a1025; font:900 14px/1 system-ui,sans-serif; cursor:pointer; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <div class="pill">CAUGHT <b id="cnt-v">0</b> · SCORE <b id="sc-v">0</b></div>
+  <button id="dex-btn">🐟 FISHPEDIA <span id="dex-v">0/12</span></button>
+</div>
+<div id="status">Tap CAST LINE (or Space) to cast into the sunset lake</div>
+
+<div id="reel-ui">
+  <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;margin-bottom:5px;color:#fde68a">
+    <span>HOLD TO REEL · KEEP IN GREEN ZONE</span><span id="fish-fight">PULLING!</span>
+  </div>
+  <div class="track"><div id="sweet"></div><div id="cursor"></div></div>
+  <div class="prog"><div id="prog-fill"></div></div>
+</div>
+
+<button id="act-btn">🎣 CAST LINE</button>
+
+<div id="catch-mod" class="modal hidden">
+  <div class="card">
+    <div class="rarity" id="c-rar">RARE</div>
+    <h2 id="c-name">Golden Koi</h2>
+    <p id="c-desc">Weight 3.4 kg · +350 pts</p>
+    <button class="btn-sm" id="c-ok">KEEP &amp; CONTINUE</button>
+  </div>
+</div>
+
+<div id="dex-mod" class="modal hidden">
+  <div class="card">
+    <h2>SUNSET LAKE FISHPEDIA</h2>
+    <p>Collect all 12 glowing lake species!</p>
+    <div class="dex-grid" id="dex-list"></div>
+    <button class="btn-sm" id="dex-close">CLOSE</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1d44);
+scene.fog = new THREE.FogExp2(0x3a244e, 0.011);
+
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 220);
+camera.position.set(0, 3.6, 8.2);
+camera.lookAt(0, 1.4, -18);
+
+scene.add(new THREE.HemisphereLight(0xffb878, 0x261d48, 1.3));
+const sunLight = new THREE.DirectionalLight(0xff9f5a, 2.0); sunLight.position.set(0, 16, -65); scene.add(sunLight);
+
+// Glowing Sunset Sun Disc
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(14, 32), new THREE.MeshBasicMaterial({ color: 0xffc86b }));
+sunDisc.position.set(0, 13, -95); scene.add(sunDisc);
+
+// Shimmering Lake Water
+const wGeo = new THREE.PlaneGeometry(180, 140, 36, 36);
+wGeo.rotateX(-Math.PI / 2);
+const water = new THREE.Mesh(wGeo, new THREE.MeshStandardMaterial({ color: 0x234f7a, emissive: 0x3b1f3a, emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.65 }));
+water.position.set(0, 0, -45); scene.add(water);
+
+// Distant Mountains + Pine Silhouettes
+const mMat = new THREE.MeshStandardMaterial({ color: 0x251b3d, roughness: 0.95 });
+for (let i = 0; i < 11; i++) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(16 + Math.random()*14, 16 + Math.random()*18, 6), mMat);
+  m.position.set(-75 + i * 15, 6, -78 - Math.random()*16); scene.add(m);
+}
+
+// Wooden Pier + Cozy Lantern
+const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 });
+const pier = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.3, 8.5), wood); pier.position.set(0, 1.15, 5.5); scene.add(pier);
+const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.6, 8), wood); post.position.set(-1.9, 2.1, 1.6); scene.add(post);
+const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), new THREE.MeshBasicMaterial({ color: 0xffd266 })); lantern.position.set(-1.9, 3.2, 1.6); scene.add(lantern);
+const lGlow = new THREE.PointLight(0xffb84d, 10, 12); lGlow.position.set(-1.9, 3.1, 1.6); scene.add(lGlow);
+
+// Fishing Rod + Bobber + Line + Ripple
+const rod = new THREE.Group(); rod.position.set(1.2, 1.8, 5.4);
+const rodShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x3b2618 }));
+rodShaft.rotation.x = -0.95; rodShaft.position.set(0, 1.1, -1.6); rod.add(rodShaft);
+scene.add(rod);
+
+const bobber = new THREE.Group();
+const bTop = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff4d6d }));
+const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); bBot.position.y = -0.14;
+bobber.add(bTop, bBot); bobber.visible = false; scene.add(bobber);
+
+const ripple = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 24), new THREE.MeshBasicMaterial({ color: 0xfff0c2, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+ripple.rotation.x = -Math.PI / 2; ripple.position.y = 0.06; ripple.visible = false; scene.add(ripple);
+
+const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.65 }));
+fishLine.visible = false; scene.add(fishLine);
+
+// Fish Species
+const FISH = [
+  { id:'carp', name:'Sunset Carp', rar:'COMMON', col:'#94a3b8', w:[0.8,2.4], pts:120, diff:0.85 },
+  { id:'perch', name:'Amber Perch', rar:'COMMON', col:'#94a3b8', w:[0.5,1.8], pts:140, diff:0.9 },
+  { id:'trout', name:'Rainbow Trout', rar:'COMMON', col:'#94a3b8', w:[1.2,3.5], pts:180, diff:1.0 },
+  { id:'bass', name:'Emerald Bass', rar:'UNCOMMON', col:'#34d399', w:[1.8,4.6], pts:240, diff:1.1 },
+  { id:'koi', name:'Golden Koi', rar:'UNCOMMON', col:'#34d399', w:[2.0,5.2], pts:300, diff:1.2 },
+  { id:'catfish', name:'Whisker Catfish', rar:'UNCOMMON', col:'#34d399', w:[3.5,8.5], pts:340, diff:1.25 },
+  { id:'pike', name:'Silver Pike', rar:'RARE', col:'#38bdf8', w:[4.0,9.5], pts:450, diff:1.4 },
+  { id:'lantern', name:'Lantern Arowana', rar:'RARE', col:'#38bdf8', w:[2.8,6.4], pts:520, diff:1.5 },
+  { id:'sakura', name:'Sakura Salmon', rar:'RARE', col:'#38bdf8', w:[3.2,7.8], pts:580, diff:1.55 },
+  { id:'celestial', name:'Celestial Eel', rar:'EPIC', col:'#c084fc', w:[5.0,11.0], pts:780, diff:1.7 },
+  { id:'phoenix', name:'Phoenix Betta', rar:'EPIC', col:'#c084fc', w:[1.5,4.2], pts:880, diff:1.8 },
+  { id:'moon', name:'Mythic Moon Sturgeon', rar:'MYTHIC', col:'#fbbf24', w:[12.0,28.0], pts:1500, diff:2.0 }
+];
+
+// Audio
+let actx = null;
+function plink(f1, f2, dur = 0.14, vol = 0.1) {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (!actx) return;
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(50, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+
+let phase = 'idle'; // idle | waiting | bite | reeling
+let waitT = 0, biteT = 0, curFish = null, holding = false;
+let cursor = 0.35, sweetPos = 0.33, sweetDir = 1, reelProg = 0, ripScale = 1;
+let caughtCount = 0, score = 0, bestScore = 0;
+const dex = new Set(JSON.parse(localStorage.getItem('sp_fish_dex') || '[]'));
+
+function updateTop() {
+  document.getElementById('cnt-v').textContent = String(caughtCount);
+  document.getElementById('sc-v').textContent = String(score);
+  document.getElementById('dex-v').textContent = `${dex.size}/${FISH.length}`;
+}
+updateTop();
+
+function setStatus(s) { document.getElementById('status').textContent = s; }
+
+function castLine() {
+  phase = 'waiting';
+  waitT = 1.8 + Math.random() * 2.8;
+  bobber.position.set((Math.random() - 0.5) * 9, 0.12, -9 - Math.random() * 11);
+  bobber.visible = true; fishLine.visible = true; ripple.visible = true; ripScale = 1;
+  ripple.position.set(bobber.position.x, 0.06, bobber.position.z);
+  document.getElementById('act-btn').textContent = '⏳ WAITING FOR BITE...';
+  setStatus('Watch the bobber... tap immediately when it splashes!');
+  plink(320, 180, 0.16, 0.1);
+}
+
+function startReel() {
+  phase = 'reeling';
+  const r = Math.random();
+  const pool = r > 0.94 ? FISH.slice(11) : (r > 0.78 ? FISH.slice(9, 11) : (r > 0.52 ? FISH.slice(6, 9) : (r > 0.25 ? FISH.slice(3, 6) : FISH.slice(0, 3))));
+  curFish = pool[Math.floor(Math.random() * pool.length)];
+  cursor = 0.45; sweetPos = 0.33; reelProg = 0.25;
+  document.getElementById('reel-ui').style.display = 'block';
+  document.getElementById('act-btn').textContent = '🎣 HOLD TO REEL!';
+  setStatus('FISH ON! Hold the button to keep the marker inside the green zone!');
+  plink(660, 990, 0.14, 0.14);
+}
+
+function finishCatch(success) {
+  document.getElementById('reel-ui').style.display = 'none';
+  bobber.visible = false; fishLine.visible = false; ripple.visible = false;
+  phase = 'idle'; holding = false;
+  document.getElementById('act-btn').textContent = '🎣 CAST LINE';
+  if (success && curFish) {
+    caughtCount++;
+    const wt = (curFish.w[0] + Math.random() * (curFish.w[1] - curFish.w[0])).toFixed(1);
+    const pts = Math.round(curFish.pts * (0.9 + Math.random() * 0.25));
+    score += pts; dex.add(curFish.id);
+    localStorage.setItem('sp_fish_dex', JSON.stringify([...dex]));
+    if (score > bestScore) {
+      bestScore = score;
+      try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: bestScore }, '*'); } catch {}
+    }
+    updateTop();
+    plink(523, 1046, 0.28, 0.15);
+    const rarEl = document.getElementById('c-rar');
+    rarEl.textContent = curFish.rar; rarEl.style.background = curFish.col + '33'; rarEl.style.color = curFish.col;
+    document.getElementById('c-name').textContent = curFish.name;
+    document.getElementById('c-desc').textContent = `Weight: ${wt} kg · Reward: +${pts} pts`;
+    document.getElementById('catch-mod').classList.remove('hidden');
+    setStatus(`Caught a ${wt} kg ${curFish.name}!`);
+  } else {
+    plink(200, 90, 0.2, 0.1);
+    setStatus('The fish slipped away... cast again!');
+  }
+}
+
+const actBtn = document.getElementById('act-btn');
+function onActDown() {
+  holding = true;
+  if (phase === 'idle') castLine();
+  else if (phase === 'bite') startReel();
+}
+function onActUp() { holding = false; }
+actBtn.addEventListener('pointerdown', e => { e.preventDefault(); onActDown(); });
+window.addEventListener('pointerup', onActUp); window.addEventListener('pointercancel', onActUp);
+window.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); onActDown(); } });
+window.addEventListener('keyup', e => { if (e.code === 'Space') onActUp(); });
+
+document.getElementById('c-ok').addEventListener('click', () => document.getElementById('catch-mod').classList.add('hidden'));
+document.getElementById('dex-btn').addEventListener('click', () => {
+  const list = document.getElementById('dex-list'); list.innerHTML = '';
+  FISH.forEach(f => {
+    const ok = dex.has(f.id);
+    const d = document.createElement('div'); d.className = 'dex-item' + (ok ? ' caught' : '');
+    d.innerHTML = `<strong style="color:${ok ? f.col : '#64748b'}">${ok ? f.name : '???'}</strong><div style="opacity:.7;font-size:10px">${f.rar} · ${f.pts} pts</div>`;
+    list.appendChild(d);
+  });
+  document.getElementById('dex-mod').classList.remove('hidden');
+});
+document.getElementById('dex-close').addEventListener('click', () => document.getElementById('dex-mod').classList.add('hidden'));
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  // Gentle lake wave shimmer
+  const pos = wGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, Math.sin(x * 0.14 + now * 0.0018) * 0.14 + Math.cos(z * 0.16 + now * 0.0014) * 0.12);
+  }
+  pos.needsUpdate = true;
+
+  if (phase === 'waiting') {
+    waitT -= dt;
+    bobber.position.y = 0.08 + Math.sin(now * 0.005) * 0.08;
+    ripScale = 1 + ((now * 0.0015) % 2.4);
+    ripple.scale.setScalar(ripScale); ripple.material.opacity = Math.max(0, 0.7 - ripScale * 0.2);
+    if (waitT <= 0) {
+      phase = 'bite'; biteT = 1.65;
+      document.getElementById('act-btn').textContent = '❗ HOOK IT NOW!';
+      setStatus('SPLASH! Tap HOOK IT NOW (or Space)!');
+      plink(780, 1180, 0.12, 0.14);
+    }
+  } else if (phase === 'bite') {
+    biteT -= dt;
+    bobber.position.y = -0.18 + Math.sin(now * 0.04) * 0.12;
+    if (biteT <= 0) finishCatch(false);
+  } else if (phase === 'reeling') {
+    cursor = Math.max(0, Math.min(0.96, cursor + (holding ? 0.72 : -0.58) * dt));
+    sweetPos += sweetDir * 0.24 * curFish.diff * dt;
+    if (sweetPos < 0.04) { sweetPos = 0.04; sweetDir = 1; }
+    if (sweetPos > 0.62) { sweetPos = 0.62; sweetDir = -1; }
+    if (Math.random() < 0.018) sweetDir *= -1;
+    const inZone = cursor >= sweetPos - 0.02 && cursor <= sweetPos + 0.34;
+    reelProg += (inZone ? 0.36 : -0.22) * dt;
+    document.getElementById('sweet').style.left = `${sweetPos * 100}%`;
+    document.getElementById('cursor').style.left = `${cursor * 100}%`;
+    document.getElementById('prog-fill').style.width = `${Math.max(0, Math.min(100, reelProg * 100))}%`;
+    rod.rotation.x = holding ? 0.28 : 0.08;
+    bobber.position.x += Math.sin(now * 0.025) * 2.5 * dt;
+    if (reelProg >= 1) finishCatch(true);
+    else if (reelProg <= 0) finishCatch(false);
+  } else {
+    rod.rotation.x += (0 - rod.rotation.x) * Math.min(1, dt * 6);
+  }
+
+  if (fishLine.visible) {
+    const tip = new THREE.Vector3(1.2, 3.6, 2.0);
+    lineGeo.setFromPoints([tip, bobber.position.clone()]);
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>

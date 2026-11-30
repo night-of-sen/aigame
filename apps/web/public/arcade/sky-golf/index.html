@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SKY ISLAND GOLF 3D</title>
+<style>
+  :root { --mint:#34d399; --gold:#fbbf24; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#10233c; color:#fff;
+    font-family:system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .top {
+    position:fixed; top:14px; left:14px; right:14px; z-index:10;
+    display:flex; justify-content:space-between; align-items:center; pointer-events:none;
+  }
+  .pill {
+    padding:8px 14px; border-radius:12px; background:rgba(10,22,42,.74);
+    border:1px solid rgba(52,211,153,.4); backdrop-filter:blur(6px);
+    font-size:12px; font-weight:800; letter-spacing:.06em;
+  }
+  .pill b { color:var(--gold); font-size:16px; margin-left:5px; }
+  #hint {
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:10;
+    padding:8px 16px; border-radius:999px; background:rgba(10,22,42,.72);
+    border:1px solid rgba(255,255,255,.18); font-size:12px; color:#d9f9ec;
+    pointer-events:none; white-space:nowrap;
+  }
+  #reset-btn {
+    pointer-events:auto; padding:8px 12px; border-radius:10px; cursor:pointer;
+    border:1px solid rgba(255,255,255,.25); background:rgba(10,22,42,.8); color:#fff; font:700 12px/1 system-ui,sans-serif;
+  }
+  #toast {
+    position:fixed; top:74px; left:50%; transform:translateX(-50%); z-index:15;
+    padding:10px 22px; border-radius:999px; background:rgba(10,22,42,.9);
+    border:1.5px solid var(--gold); color:var(--gold); font-size:16px; font-weight:900;
+    letter-spacing:.12em; opacity:0; transition:opacity .25s; pointer-events:none;
+  }
+  #toast.show { opacity:1; }
+  .screen {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(8,18,34,.82); backdrop-filter:blur(8px); padding:18px;
+  }
+  .screen.hidden { display:none; }
+  .card {
+    width:min(420px,94vw); padding:26px 22px; border-radius:20px;
+    background:rgba(12,26,48,.95); border:1px solid rgba(52,211,153,.45); text-align:center;
+  }
+  .card h1 { font-size:clamp(26px,6vw,36px); font-weight:900; color:#a7f3d0; margin-bottom:8px; }
+  .card p { font-size:13px; color:#cbd5e1; line-height:1.55; margin-bottom:18px; }
+  .cta {
+    width:100%; padding:14px; border:0; border-radius:12px; cursor:pointer;
+    background:linear-gradient(90deg,var(--mint),var(--gold)); color:#071a16;
+    font:900 15px/1 system-ui,sans-serif; letter-spacing:.12em;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <div class="pill">HOLE <b id="hole-v">1 / 9</b> · PAR <b id="par-v">2</b></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <div class="pill">STROKES <b id="str-v">0</b> · SCORE <b id="score-v">0</b></div>
+    <button id="reset-btn">↺</button>
+  </div>
+</div>
+<div id="toast">HOLE IN ONE!</div>
+<div id="hint">DRAG BACK ANYWHERE TO AIM &amp; PUTT · RELEASE TO LAUNCH</div>
+
+<div id="start-scr" class="screen">
+  <div class="card">
+    <h1>SKY ISLAND GOLF 3D</h1>
+    <p>9 handcrafted floating 3D sky-island courses with neon bounce bumpers, spinning windmill blades, boost pads &amp; portals. Drag backward anywhere on screen to aim and putt!</p>
+    <button class="cta" id="play-btn">TEE OFF</button>
+  </div>
+</div>
+
+<div id="done-scr" class="screen hidden">
+  <div class="card">
+    <h1>COURSE COMPLETE!</h1>
+    <p id="done-p">TOTAL STROKES 0 · SCORE 0</p>
+    <button class="cta" id="retry-btn">PLAY 9 HOLES AGAIN</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x16325b);
+scene.fog = new THREE.FogExp2(0x1b3a66, 0.012);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xc8f0ff, 0x1a382c, 1.3));
+const sun = new THREE.DirectionalLight(0xfff4d4, 1.6); sun.position.set(14, 28, 12); scene.add(sun);
+
+// Ambient clouds below
+for (let i = 0; i < 20; i++) {
+  const c = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 1), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35 }));
+  c.scale.y = 0.35;
+  c.position.set((Math.random()-0.5)*70, -6 - Math.random()*8, (Math.random()-0.5)*70);
+  scene.add(c);
+}
+
+// 9 Handcrafted Floating Sky Island Courses
+const HOLES = [
+  { par: 2, w: 7, l: 18, start: [0, 7], cup: [0, -7], walls: [], bumpers: [], spinners: [], boosts: [] },
+  { par: 2, w: 8, l: 20, start: [-2, 8], cup: [2, -8], walls: [{ x: 0, z: 0, w: 4.5, d: 0.8 }], bumpers: [], spinners: [], boosts: [] },
+  { par: 3, w: 9, l: 22, start: [0, 9], cup: [0, -9], walls: [], bumpers: [[0, 2], [-2.2, -2], [2.2, -2]], spinners: [], boosts: [] },
+  { par: 3, w: 8, l: 22, start: [0, 9], cup: [0, -9], walls: [], bumpers: [], spinners: [{ x: 0, z: 0, len: 5.4, spd: 1.8 }], boosts: [] },
+  { par: 3, w: 10, l: 24, start: [-3, 10], cup: [3, -10], walls: [{ x: -1.8, z: 3, w: 6.4, d: 0.8 }, { x: 1.8, z: -3, w: 6.4, d: 0.8 }], bumpers: [[0, 0]], spinners: [], boosts: [] },
+  { par: 3, w: 9, l: 24, start: [0, 10], cup: [0, -10], walls: [], bumpers: [[-2.5, 4], [2.5, 4]], spinners: [{ x: 0, z: -2, len: 5.8, spd: -2.2 }], boosts: [{ x: 0, z: 5, vz: -14 }] },
+  { par: 4, w: 11, l: 24, start: [-3.5, 9.5], cup: [3.5, -9.5], walls: [{ x: 0, z: 4, w: 0.8, d: 10 }, { x: 0, z: -7, w: 0.8, d: 6 }], bumpers: [[3, 2], [-3, -4]], spinners: [], boosts: [{ x: -3.5, z: -1, vz: -12 }] },
+  { par: 4, w: 10, l: 26, start: [0, 11], cup: [0, -11], walls: [], bumpers: [[-2.5, -5], [2.5, -5]], spinners: [{ x: 0, z: 3, len: 6.2, spd: 2.1 }, { x: 0, z: -3, len: 6.2, spd: -2.4 }], boosts: [] },
+  { par: 4, w: 11, l: 26, start: [0, 11], cup: [0, -11], walls: [{ x: -2.5, z: 2, w: 4, d: 0.8 }, { x: 2.5, z: -2, w: 4, d: 0.8 }], bumpers: [[0, 6], [0, 0], [0, -6]], spinners: [{ x: 0, z: -5, len: 5.6, spd: 2.6 }], boosts: [{ x: 0, z: 8, vz: -15 }] }
+];
+
+const courseGroup = new THREE.Group(); scene.add(courseGroup);
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, metalness: 0.1 }));
+scene.add(ball);
+
+// Dotted aim preview line
+const aimDots = [];
+for (let i = 0; i < 10; i++) {
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+  d.visible = false; scene.add(d); aimDots.push(d);
+}
+
+// WebAudio
+let actx = null;
+function ping(f1, f2, dur = 0.1, vol = 0.1) {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (!actx) return;
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.01);
+}
+
+let holeIdx = 0, strokes = 0, totalStrokes = 0, score = 0, bestScore = 0, mode = 'menu', sunkTimer = 0;
+let cur = HOLES[0];
+const bPos = new THREE.Vector3(), bVel = new THREE.Vector3();
+let spinnerObjs = [];
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function loadHole(idx) {
+  holeIdx = idx; cur = HOLES[idx]; strokes = 0; sunkTimer = 0;
+  while (courseGroup.children.length) courseGroup.remove(courseGroup.children[0]);
+  spinnerObjs = [];
+
+  // Floating island deck + underside rock
+  const turf = new THREE.Mesh(new THREE.BoxGeometry(cur.w, 0.5, cur.l), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.75 }));
+  turf.position.y = -0.25; courseGroup.add(turf);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(Math.max(cur.w, cur.l) * 0.55, 5.5, 7), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }));
+  rock.rotation.x = Math.PI; rock.position.y = -3.2; courseGroup.add(rock);
+
+  // Outer perimeter bumpers
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+  const hw = cur.w / 2, hl = cur.l / 2;
+  [[0, -hl, cur.w + 0.5, 0.5], [0, hl, cur.w + 0.5, 0.5], [-hw, 0, 0.5, cur.l], [hw, 0, 0.5, cur.l]].forEach(([x, z, w, d]) => {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.65, d), railMat);
+    r.position.set(x, 0.32, z); courseGroup.add(r);
+  });
+
+  // Interior walls
+  const wMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.25 });
+  cur.walls.forEach(w => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w.w, 0.75, w.d), wMat);
+    m.position.set(w.x, 0.38, w.z); courseGroup.add(m);
+  });
+
+  // Neon Bounce Bumpers
+  cur.bumpers.forEach(([x, z]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.75, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.4 }));
+    b.position.set(x, 0.38, z); courseGroup.add(b);
+  });
+
+  // Spinners
+  cur.spinners.forEach(sp => {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(sp.len, 0.6, 0.36), new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.4 }));
+    blade.position.set(sp.x, 0.32, sp.z); courseGroup.add(blade);
+    spinnerObjs.push({ mesh: blade, ...sp, ang: 0 });
+  });
+
+  // Speed Boost Pads
+  cur.boosts.forEach(bo => {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 }));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(bo.x, 0.03, bo.z); courseGroup.add(pad);
+  });
+
+  // Cup + Flagpole
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.08, 20), new THREE.MeshBasicMaterial({ color: 0x090d16 }));
+  cup.position.set(cur.cup[0], 0.02, cur.cup[1]); courseGroup.add(cup);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  pole.position.set(cur.cup[0], 1.4, cur.cup[1]); courseGroup.add(pole);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.05), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+  flag.position.set(cur.cup[0] + 0.55, 2.45, cur.cup[1]); courseGroup.add(flag);
+
+  bPos.set(cur.start[0], 0.32, cur.start[1]); bVel.set(0, 0, 0);
+  ball.position.copy(bPos);
+  updateHud();
+}
+
+function updateHud() {
+  document.getElementById('hole-v').textContent = `${holeIdx + 1} / ${HOLES.length}`;
+  document.getElementById('par-v').textContent = String(cur.par);
+  document.getElementById('str-v').textContent = String(strokes);
+  document.getElementById('score-v').textContent = String(score);
+}
+
+// Drag-to-putt controls
+let dragging = false, dStartX = 0, dStartY = 0, aimVx = 0, aimVz = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'playing' || bVel.length() > 0.25 || sunkTimer > 0) return;
+  dragging = true; dStartX = e.clientX; dStartY = e.clientY; aimVx = 0; aimVz = 0;
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = dStartX - e.clientX, dy = dStartY - e.clientY;
+  const maxD = 160, len = Math.min(maxD, Math.hypot(dx, dy));
+  const ang = Math.atan2(dx, dy);
+  const power = (len / maxD) * 20;
+  aimVx = Math.sin(ang) * power;
+  aimVz = Math.cos(ang) * power;
+  aimDots.forEach((d, i) => {
+    d.visible = len > 10;
+    const t = (i + 1) * 0.055;
+    d.position.set(bPos.x + aimVx * t, 0.36, bPos.z + aimVz * t);
+  });
+});
+window.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging = false;
+  aimDots.forEach(d => d.visible = false);
+  if (Math.hypot(aimVx, aimVz) > 0.8) {
+    bVel.set(aimVx, 0, aimVz);
+    strokes++; totalStrokes++;
+    ping(220, 480, 0.08, 0.12);
+    updateHud();
+  }
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => { if (mode === 'playing') loadHole(holeIdx); });
+function startCourse() {
+  mode = 'playing'; totalStrokes = 0; score = 0;
+  document.getElementById('start-scr').classList.add('hidden');
+  document.getElementById('done-scr').classList.add('hidden');
+  loadHole(0);
+}
+document.getElementById('play-btn').addEventListener('click', startCourse);
+document.getElementById('retry-btn').addEventListener('click', startCourse);
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.04, (now - last) / 1000);
+  last = now;
+
+  // Spin blades
+  for (const sp of spinnerObjs) {
+    sp.ang += sp.spd * dt;
+    sp.mesh.rotation.y = sp.ang;
+  }
+
+  if (mode === 'playing' && sunkTimer <= 0) {
+    const sub = 4, sdt = dt / sub;
+    const hw = cur.w / 2 - 0.56, hl = cur.l / 2 - 0.56;
+    for (let s = 0; s < sub; s++) {
+      bPos.x += bVel.x * sdt; bPos.z += bVel.z * sdt;
+      // Outer walls
+      if (bPos.x < -hw) { bPos.x = -hw; bVel.x = Math.abs(bVel.x) * 0.82; ping(340, 220, 0.05, 0.06); }
+      if (bPos.x > hw)  { bPos.x = hw;  bVel.x = -Math.abs(bVel.x) * 0.82; ping(340, 220, 0.05, 0.06); }
+      if (bPos.z < -hl) { bPos.z = -hl; bVel.z = Math.abs(bVel.z) * 0.82; ping(340, 220, 0.05, 0.06); }
+      if (bPos.z > hl)  { bPos.z = hl;  bVel.z = -Math.abs(bVel.z) * 0.82; ping(340, 220, 0.05, 0.06); }
+
+      // Interior walls
+      for (const w of cur.walls) {
+        const dx = bPos.x - w.x, dz = bPos.z - w.z;
+        const rx = w.w / 2 + 0.32, rz = w.d / 2 + 0.32;
+        if (Math.abs(dx) < rx && Math.abs(dz) < rz) {
+          if (rx - Math.abs(dx) < rz - Math.abs(dz)) {
+            bPos.x = w.x + (dx > 0 ? rx : -rx); bVel.x *= -0.82;
+          } else {
+            bPos.z = w.z + (dz > 0 ? rz : -rz); bVel.z *= -0.82;
+          }
+          ping(380, 260, 0.05, 0.07);
+        }
+      }
+      // Bounce bumpers
+      for (const [bx, bz] of cur.bumpers) {
+        const dx = bPos.x - bx, dz = bPos.z - bz, d = Math.hypot(dx, dz);
+        if (d < 0.96 && d > 0.001) {
+          const nx = dx / d, nz = dz / d;
+          bPos.x = bx + nx * 0.98; bPos.z = bz + nz * 0.98;
+          const sp = Math.max(7.5, bVel.length() * 1.15);
+          bVel.set(nx * sp, 0, nz * sp);
+          ping(720, 980, 0.08, 0.1);
+        }
+      }
+      // Spinners collision (segment distance)
+      for (const sp of spinnerObjs) {
+        const c = Math.cos(-sp.ang), si = Math.sin(-sp.ang);
+        const lx = (bPos.x - sp.x) * c - (bPos.z - sp.z) * si;
+        const lz = (bPos.x - sp.x) * si + (bPos.z - sp.z) * c;
+        if (Math.abs(lx) < sp.len / 2 + 0.3 && Math.abs(lz) < 0.5) {
+          const push = lz >= 0 ? 1 : -1;
+          const nx = si * push, nz = c * push;
+          bVel.x += nx * 10; bVel.z += nz * 10;
+          bPos.x += nx * 0.25; bPos.z += nz * 0.25;
+          ping(500, 300, 0.07, 0.09);
+        }
+      }
+      // Boost pads
+      for (const bo of cur.boosts) {
+        if (Math.abs(bPos.x - bo.x) < 1.1 && Math.abs(bPos.z - bo.z) < 1.4) bVel.z += bo.vz * sdt * 2.5;
+      }
+    }
+    // Friction
+    const damp = Math.pow(0.26, dt);
+    bVel.multiplyScalar(damp);
+    if (bVel.length() < 0.16) bVel.set(0, 0, 0);
+    ball.position.copy(bPos);
+
+    // Check Cup
+    const cupD = Math.hypot(bPos.x - cur.cup[0], bPos.z - cur.cup[1]);
+    if (cupD < 0.56 && bVel.length() < 11) {
+      sunkTimer = 1.3; bVel.set(0, 0, 0);
+      ball.position.set(cur.cup[0], 0.05, cur.cup[1]);
+      const diff = strokes - cur.par;
+      const pts = Math.max(100, 500 - Math.max(0, strokes - 1) * 90);
+      score += pts;
+      if (score > bestScore) {
+        bestScore = score;
+        try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: bestScore }, '*'); } catch {}
+      }
+      ping(523, 1046, 0.25, 0.15);
+      toast(strokes === 1 ? 'HOLE IN ONE! +500' : (diff <= -1 ? 'BIRDIE!' : (diff === 0 ? 'PAR!' : 'NICE PUTT!')));
+      updateHud();
+    }
+  } else if (sunkTimer > 0) {
+    sunkTimer -= dt;
+    if (sunkTimer <= 0) {
+      if (holeIdx + 1 < HOLES.length) loadHole(holeIdx + 1);
+      else {
+        mode = 'done';
+        document.getElementById('done-p').textContent = `9 HOLES · ${totalStrokes} STROKES · SCORE ${score}`;
+        document.getElementById('done-scr').classList.remove('hidden');
+      }
+    }
+  }
+
+  // Smooth elevated camera following ball
+  camera.position.lerp(new THREE.Vector3(bPos.x * 0.45, 13.5, bPos.z + 11.5), Math.min(1, dt * 5));
+  camera.lookAt(bPos.x * 0.35, 0, bPos.z - 2.5);
+  renderer.render(scene, camera);
+}
+loadHole(0);
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>

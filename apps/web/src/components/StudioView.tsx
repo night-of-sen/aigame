@@ -46,6 +46,7 @@ const CATEGORIES = [
   { value: "TOWER DEFENSE", label: "TOWER DEFENSE" },
   { value: "FPS", label: "3D FPS / SHOOTER" },
   { value: "FLIGHT", label: "3D FLIGHT / JET COMBAT" },
+  { value: "RHYTHM", label: "3D RHYTHM / MUSIC" },
   { value: "RACING", label: "RACING / DRIFT" },
   { value: "ARCADE", label: "ARCADE" },
   { value: "PUZZLE", label: "PUZZLE" },

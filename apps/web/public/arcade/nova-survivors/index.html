@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NOVA SURVIVORS 3D — Roguelite Horde Arena</title>
+<style>
+  :root { --c:#00f0ff; --p:#ff2a85; --y:#f3ff00; --g:#22ff88; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#070a14; color:#eef6ff;
+    font-family:system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; display:none; }
+  body.playing #hud { display:block; }
+  #xp-bar { position:fixed; top:0; left:0; right:0; height:6px; background:rgba(255,255,255,.1); }
+  #xp-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--c),var(--g)); box-shadow:0 0 12px var(--c); transition:width .15s; }
+  .top {
+    position:fixed; top:14px; left:14px; right:14px;
+    display:flex; justify-content:space-between; align-items:center; gap:8px;
+  }
+  .pill {
+    padding:7px 12px; border-radius:10px;
+    background:rgba(7,12,26,.76); border:1px solid rgba(0,240,255,.32);
+    font-size:12px; font-weight:800; letter-spacing:.06em;
+  }
+  .pill b { color:var(--y); font-size:15px; margin-left:4px; }
+  .hp-wrap {
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    width:min(280px,70vw); padding:7px 12px; border-radius:12px;
+    background:rgba(7,12,26,.78); border:1px solid rgba(255,42,133,.35);
+  }
+  .bar { height:8px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; margin-top:4px; }
+  #hp-fill { height:100%; width:100%; background:linear-gradient(90deg,#ff2a85,#ff884d); transition:width .12s; }
+
+  /* Floating virtual joystick indicator on touch */
+  #joy-ring {
+    position:fixed; width:104px; height:104px; margin:-52px 0 0 -52px; border-radius:50%;
+    border:2px solid rgba(0,240,255,.55); background:rgba(0,240,255,.08);
+    display:none; pointer-events:none; z-index:15;
+  }
+  #joy-dot {
+    position:absolute; left:50%; top:50%; width:38px; height:38px; margin:-19px 0 0 -19px;
+    border-radius:50%; background:rgba(0,240,255,.85);
+  }
+
+  .screen {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(5,8,18,.86); backdrop-filter:blur(8px); padding:16px;
+  }
+  .screen.hidden { display:none; }
+  .card {
+    width:min(480px,94vw); padding:24px 20px; border-radius:20px;
+    background:rgba(9,14,28,.95); border:1px solid rgba(0,240,255,.4);
+    text-align:center; box-shadow:0 24px 60px rgba(0,0,0,.6);
+  }
+  .card h1 { font-size:clamp(26px,6vw,36px); font-weight:900; color:#fff; margin-bottom:8px; }
+  .card p { font-size:13px; color:#b6c8e4; line-height:1.5; margin-bottom:18px; }
+  .cta {
+    width:100%; padding:14px; border:0; border-radius:12px; cursor:pointer;
+    background:linear-gradient(90deg,var(--c),var(--g)); color:#04121b;
+    font:900 15px/1 system-ui,sans-serif; letter-spacing:.1em;
+  }
+  .upg-grid { display:grid; gap:10px; text-align:left; }
+  .ubtn {
+    width:100%; padding:13px 14px; border-radius:12px; cursor:pointer;
+    border:1px solid rgba(0,240,255,.4); background:rgba(0,240,255,.09); color:#fff;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+  }
+  .ubtn:hover, .ubtn:active { background:rgba(0,240,255,.24); }
+  .ubtn strong { display:block; font-size:15px; color:var(--y); }
+  .ubtn small { font-size:12px; color:#cbd5e1; }
+  .ubtn span { font-size:22px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="xp-bar"><div id="xp-fill"></div></div>
+  <div class="top">
+    <div class="pill">LV <b id="lv-v">1</b> · KILLS <b id="kill-v">0</b></div>
+    <div class="pill">TIME <b id="time-v">0:00</b> · SCORE <b id="score-v">0</b></div>
+  </div>
+  <div class="hp-wrap">
+    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700"><span>EXO-SUIT HP</span><span id="hp-txt">100/100</span></div>
+    <div class="bar"><div id="hp-fill"></div></div>
+  </div>
+</div>
+
+<div id="joy-ring"><div id="joy-dot"></div></div>
+
+<div id="start-scr" class="screen">
+  <div class="card">
+    <h1>NOVA SURVIVORS 3D</h1>
+    <p>3D instanced horde roguelite! Move with <b>WASD / Arrows</b> or <b>1-finger drag anywhere</b>. Your exo-suit auto-fires plasma bolts — collect XP crystals to evolve Orbiting Blades, Chain Lightning &amp; Orbital Lasers!</p>
+    <button class="cta" id="play-btn">ENTER ARENA</button>
+  </div>
+</div>
+
+<div id="lvl-scr" class="screen hidden">
+  <div class="card">
+    <h1 style="color:#f3ff00;font-size:24px">LEVEL UP! CHOOSE EVOLUTION</h1>
+    <p style="margin-bottom:12px">Select 1 cybernetic upgrade</p>
+    <div class="upg-grid" id="upg-list"></div>
+  </div>
+</div>
+
+<div id="over-scr" class="screen hidden">
+  <div class="card">
+    <h1>SWARM OVERWHELMED</h1>
+    <p id="over-p">SCORE 0 · KILLS 0</p>
+    <button class="cta" id="retry-btn">SURVIVE AGAIN</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070b18);
+scene.fog = new THREE.FogExp2(0x070b18, 0.015);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
+scene.add(new THREE.HemisphereLight(0x88e8ff, 0x240b38, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(16, 32, 18); scene.add(sun);
+
+// Procedural Hex Grid Ground
+const gcv = document.createElement('canvas'); gcv.width = 256; gcv.height = 256;
+const gx = gcv.getContext('2d');
+gx.fillStyle = '#090e1f'; gx.fillRect(0,0,256,256);
+gx.strokeStyle = 'rgba(0,240,255,0.2)'; gx.lineWidth = 2;
+gx.strokeRect(0,0,128,128); gx.strokeRect(128,128,128,128);
+gx.strokeStyle = 'rgba(255,42,133,0.12)'; gx.strokeRect(128,0,128,128); gx.strokeRect(0,128,128,128);
+const gtex = new THREE.CanvasTexture(gcv);
+gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(36, 36);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), new THREE.MeshStandardMaterial({ map: gtex, roughness: 0.45, metalness: 0.4 }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+// Hero Exo-Suit
+const hero = new THREE.Group();
+const hBody = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.3, 8), new THREE.MeshStandardMaterial({ color: 0x1e2b45, metalness: 0.7, roughness: 0.3 }));
+hBody.position.y = 0.75;
+const hVisor = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+hVisor.position.y = 1.48;
+const hRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 0.98, 24), new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide }));
+hRing.rotation.x = -Math.PI / 2; hRing.position.y = 0.06;
+hero.add(hBody, hVisor, hRing);
+scene.add(hero);
+
+// Orbiting Energy Blades
+const bladesGroup = new THREE.Group();
+hero.add(bladesGroup);
+const bladeMeshes = [];
+function syncBlades(count) {
+  while (bladeMeshes.length < count) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 1.2), new THREE.MeshBasicMaterial({ color: 0xf3ff00 }));
+    bladesGroup.add(m); bladeMeshes.push(m);
+  }
+  bladeMeshes.forEach((m, i) => {
+    const ang = (i / Math.max(1, count)) * Math.PI * 2;
+    m.position.set(Math.cos(ang) * 3.1, 0.9, Math.sin(ang) * 3.1);
+    m.rotation.y = -ang;
+  });
+}
+
+// Instanced Swarm Renderer (up to 320 3D enemies at 60fps!)
+const MAX_E = 320;
+const enemyGeo = new THREE.OctahedronGeometry(0.65, 0);
+const enemyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5 });
+const enemyInst = new THREE.InstancedMesh(enemyGeo, enemyMat, MAX_E);
+enemyInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(enemyInst);
+const dummy = new THREE.Object3D();
+const colNormal = new THREE.Color(0xff2a85);
+const colFast = new THREE.Color(0xff8c1a);
+const colBoss = new THREE.Color(0xf3ff00);
+
+// WebAudio
+let actx = null;
+function beep(f1, f2, dur, vol = 0.07, type = 'triangle') {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (!actx) return;
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.01);
+}
+
+// State
+const state = {
+  mode: 'menu', hp: 100, maxHp: 100, xp: 0, xpNeed: 40, lv: 1,
+  kills: 0, score: 0, best: 0, elapsed: 0,
+  boltLv: 1, bladeLv: 1, zapLv: 0, laserLv: 0, spdLv: 1, magLv: 1,
+  fireCd: 0, zapCd: 0, laserCd: 0, spawnCd: 0, hurtCd: 0
+};
+const enemies = [];
+const bolts = [];
+const gems = [];
+const fxLines = [];
+const keys = new Set();
+const touchV = { x: 0, z: 0 };
+
+const UPGRADES = [
+  { id: 'bolt', icon: '🔫', name: 'Plasma Bolter +', desc: 'More projectiles & faster fire rate' },
+  { id: 'blade', icon: '⚔️', name: 'Orbiting Blades +', desc: 'Add spinning energy blade around suit' },
+  { id: 'zap', icon: '⚡', name: 'Chain Lightning +', desc: 'Arcs electric shocks through nearby foes' },
+  { id: 'laser', icon: '☄️', name: 'Orbital Strike +', desc: 'Calls down AoE plasma beams periodically' },
+  { id: 'spd', icon: '🚀', name: 'Thruster Boost', desc: '+18% movement speed & pickup magnet' },
+  { id: 'heal', icon: '💚', name: 'Nano Repair', desc: '+30 Max HP & restore 45% health' }
+];
+
+function openLevelUp() {
+  state.mode = 'levelup';
+  beep(520, 1040, 0.22, 0.12);
+  const picks = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
+  const box = document.getElementById('upg-list');
+  box.innerHTML = '';
+  picks.forEach(u => {
+    const b = document.createElement('button'); b.className = 'ubtn';
+    b.innerHTML = `<div><strong>${u.name}</strong><small>${u.desc}</small></div><span>${u.icon}</span>`;
+    b.onclick = () => {
+      if (u.id === 'bolt') state.boltLv++;
+      if (u.id === 'blade') { state.bladeLv++; syncBlades(state.bladeLv + 1); }
+      if (u.id === 'zap') state.zapLv++;
+      if (u.id === 'laser') state.laserLv++;
+      if (u.id === 'spd') { state.spdLv++; state.magLv++; }
+      if (u.id === 'heal') { state.maxHp += 30; state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.45); }
+      document.getElementById('lvl-scr').classList.add('hidden');
+      state.mode = 'playing';
+      updateHud();
+    };
+    box.appendChild(b);
+  });
+  document.getElementById('lvl-scr').classList.remove('hidden');
+}
+
+function spawnEnemy() {
+  if (enemies.length >= MAX_E) return;
+  const ang = Math.random() * Math.PI * 2;
+  const dist = 24 + Math.random() * 10;
+  const isBoss = state.elapsed > 35 && Math.random() < 0.04;
+  const isFast = !isBoss && state.elapsed > 15 && Math.random() < 0.28;
+  enemies.push({
+    x: hero.position.x + Math.cos(ang) * dist,
+    z: hero.position.z + Math.sin(ang) * dist,
+    hp: (isBoss ? 180 : (isFast ? 22 : 34)) * (1 + state.elapsed / 95),
+    spd: isBoss ? 3.2 : (isFast ? 6.2 : 4.2),
+    scale: isBoss ? 2.1 : (isFast ? 0.78 : 1.0),
+    type: isBoss ? 2 : (isFast ? 1 : 0),
+    hitCd: 0
+  });
+}
+
+function spawnGem(x, z, big) {
+  const m = new THREE.Mesh(
+    new THREE.OctahedronGeometry(big ? 0.42 : 0.25, 0),
+    new THREE.MeshBasicMaterial({ color: big ? 0xf3ff00 : 0x22ff88 })
+  );
+  m.position.set(x, 0.55, z); scene.add(m);
+  gems.push({ m, val: big ? 35 : 10 });
+}
+
+function addLineFx(pts, color, life = 0.16) {
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color }));
+  scene.add(line); fxLines.push({ obj: line, life });
+}
+
+function damageEnemy(idx, dmg) {
+  const e = enemies[idx];
+  if (!e) return;
+  e.hp -= dmg;
+  if (e.hp <= 0) {
+    spawnGem(e.x, e.z, e.type === 2);
+    enemies.splice(idx, 1);
+    state.kills++; state.score += e.type === 2 ? 500 : 50;
+    if (state.score > state.best) {
+      state.best = state.score;
+      try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: state.best }, '*'); } catch {}
+    }
+  }
+}
+
+function updateHud() {
+  document.getElementById('lv-v').textContent = String(state.lv);
+  document.getElementById('kill-v').textContent = String(state.kills);
+  document.getElementById('score-v').textContent = String(state.score);
+  const m = Math.floor(state.elapsed / 60), s = Math.floor(state.elapsed % 60);
+  document.getElementById('time-v').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  document.getElementById('hp-txt').textContent = `${Math.ceil(state.hp)}/${state.maxHp}`;
+  document.getElementById('hp-fill').style.width = `${(state.hp / state.maxHp) * 100}%`;
+  document.getElementById('xp-fill').style.width = `${Math.min(100, (state.xp / state.xpNeed) * 100)}%`;
+}
+
+function startGame() {
+  enemies.length = 0;
+  bolts.forEach(b => scene.remove(b.m)); bolts.length = 0;
+  gems.forEach(g => scene.remove(g.m)); gems.length = 0;
+  hero.position.set(0, 0, 0);
+  Object.assign(state, {
+    mode: 'playing', hp: 100, maxHp: 100, xp: 0, xpNeed: 40, lv: 1,
+    kills: 0, score: 0, elapsed: 0, boltLv: 1, bladeLv: 1, zapLv: 0, laserLv: 0, spdLv: 1, magLv: 1,
+    fireCd: 0, zapCd: 0, laserCd: 0, spawnCd: 0, hurtCd: 0
+  });
+  bladeMeshes.forEach(m => bladesGroup.remove(m)); bladeMeshes.length = 0;
+  syncBlades(2);
+  document.getElementById('start-scr').classList.add('hidden');
+  document.getElementById('over-scr').classList.add('hidden');
+  document.body.classList.add('playing');
+  updateHud();
+}
+document.getElementById('play-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+
+// Controls (WASD + 1-finger floating joystick anywhere!)
+window.addEventListener('keydown', e => keys.add(e.code));
+window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+const jRing = document.getElementById('joy-ring'), jDot = document.getElementById('joy-dot');
+let jId = null, jx = 0, jy = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.mode !== 'playing') return;
+  jId = e.pointerId; jx = e.clientX; jy = e.clientY;
+  jRing.style.display = 'block'; jRing.style.left = jx + 'px'; jRing.style.top = jy + 'px';
+  jDot.style.transform = '';
+});
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== jId) return;
+  const dx = e.clientX - jx, dy = e.clientY - jy, m = 44, d = Math.hypot(dx, dy), s = d > m ? m / d : 1;
+  jDot.style.transform = `translate(${dx * s}px,${dy * s}px)`;
+  touchV.x = (dx * s) / m; touchV.z = (dy * s) / m;
+});
+const endJ = (e) => { if (e.pointerId !== jId) return; jId = null; jRing.style.display = 'none'; touchV.x = 0; touchV.z = 0; };
+window.addEventListener('pointerup', endJ); window.addEventListener('pointercancel', endJ);
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  if (state.mode === 'playing') {
+    state.elapsed += dt;
+    // Move hero
+    let mx = touchV.x + (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    let mz = touchV.z + (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+    const ml = Math.hypot(mx, mz);
+    if (ml > 1) { mx /= ml; mz /= ml; }
+    const spd = 8.4 * (1 + (state.spdLv - 1) * 0.16);
+    hero.position.x = Math.max(-82, Math.min(82, hero.position.x + mx * spd * dt));
+    hero.position.z = Math.max(-82, Math.min(82, hero.position.z + mz * spd * dt));
+    if (ml > 0.1) hero.rotation.y = Math.atan2(mx, mz);
+    bladesGroup.rotation.y += dt * (3.2 + state.bladeLv * 0.5);
+
+    // Spawn enemies
+    state.spawnCd -= dt;
+    if (state.spawnCd <= 0) {
+      const rate = Math.max(0.1, 0.72 - state.elapsed * 0.004);
+      state.spawnCd = rate;
+      spawnEnemy();
+      if (state.elapsed > 30) spawnEnemy();
+    }
+
+    // Auto-fire Plasma Bolter at nearest enemy
+    state.fireCd -= dt;
+    if (state.fireCd <= 0 && enemies.length > 0) {
+      state.fireCd = Math.max(0.16, 0.52 - state.boltLv * 0.055);
+      let nearest = null, bestD = 26;
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.position.x, e.z - hero.position.z);
+        if (d < bestD) { bestD = d; nearest = e; }
+      }
+      if (nearest) {
+        const baseAng = Math.atan2(nearest.x - hero.position.x, nearest.z - hero.position.z);
+        const count = Math.min(5, state.boltLv);
+        for (let k = 0; k < count; k++) {
+          const ang = baseAng + (k - (count - 1) / 2) * 0.16;
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+          m.position.set(hero.position.x, 1.0, hero.position.z); scene.add(m);
+          bolts.push({ m, vx: Math.sin(ang) * 26, vz: Math.cos(ang) * 26, life: 1.4, dmg: 22 + state.boltLv * 5 });
+        }
+        beep(660, 320, 0.05, 0.04);
+      }
+    }
+
+    // Chain Lightning
+    if (state.zapLv > 0) {
+      state.zapCd -= dt;
+      if (state.zapCd <= 0 && enemies.length > 0) {
+        state.zapCd = Math.max(0.7, 2.0 - state.zapLv * 0.2);
+        const pts = [new THREE.Vector3(hero.position.x, 1.2, hero.position.z)];
+        const targets = enemies.map((e, i) => ({ e, i, d: Math.hypot(e.x - hero.position.x, e.z - hero.position.z) }))
+          .filter(t => t.d < 15).sort((a, b) => a.d - b.d).slice(0, 2 + state.zapLv);
+        if (targets.length) {
+          targets.forEach(t => pts.push(new THREE.Vector3(t.e.x, 1.0, t.e.z)));
+          addLineFx(pts, 0x00f0ff, 0.22);
+          beep(1200, 420, 0.1, 0.06, 'sawtooth');
+          targets.sort((a, b) => b.i - a.i).forEach(t => damageEnemy(t.i, 28 + state.zapLv * 12));
+        }
+      }
+    }
+
+    // Orbital Laser Strike
+    if (state.laserLv > 0) {
+      state.laserCd -= dt;
+      if (state.laserCd <= 0 && enemies.length > 0) {
+        state.laserCd = Math.max(1.2, 3.2 - state.laserLv * 0.35);
+        const pick = enemies[Math.floor(Math.random() * enemies.length)];
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 22, 14), new THREE.MeshBasicMaterial({ color: 0xff2a85, transparent: true, opacity: 0.65 }));
+        beam.position.set(pick.x, 11, pick.z); scene.add(beam);
+        fxLines.push({ obj: beam, life: 0.3 });
+        beep(180, 60, 0.22, 0.1, 'sawtooth');
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          if (Math.hypot(enemies[i].x - pick.x, enemies[i].z - pick.z) < 4.5) damageEnemy(i, 65 + state.laserLv * 25);
+        }
+      }
+    }
+
+    // Update bolts
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i];
+      b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt; b.life -= dt;
+      let hit = b.life <= 0;
+      if (!hit) {
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          if (Math.hypot(b.m.position.x - enemies[j].x, b.m.position.z - enemies[j].z) < 0.85 * enemies[j].scale + 0.3) {
+            damageEnemy(j, b.dmg); hit = true; break;
+          }
+        }
+      }
+      if (hit) { scene.remove(b.m); bolts.splice(i, 1); }
+    }
+
+    // Update enemies + blade collisions + player contact
+    state.hurtCd = Math.max(0, state.hurtCd - dt);
+    const bladeWorld = bladeMeshes.map(m => m.getWorldPosition(new THREE.Vector3()));
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dx = hero.position.x - e.x, dz = hero.position.z - e.z, d = Math.hypot(dx, dz) || 1;
+      e.x += (dx / d) * e.spd * dt; e.z += (dz / d) * e.spd * dt;
+      e.hitCd = Math.max(0, e.hitCd - dt);
+      if (e.hitCd <= 0) {
+        for (const bp of bladeWorld) {
+          if (Math.hypot(e.x - bp.x, e.z - bp.z) < 1.15 * e.scale) {
+            e.hitCd = 0.28; damageEnemy(i, 20 + state.bladeLv * 8); break;
+          }
+        }
+      }
+      if (!enemies[i]) continue;
+      if (d < 0.95 * e.scale + 0.45 && state.hurtCd <= 0) {
+        state.hurtCd = 0.38; state.hp = Math.max(0, state.hp - (e.type === 2 ? 18 : 8));
+        beep(130, 60, 0.12, 0.1, 'sawtooth');
+        if (state.hp <= 0) {
+          state.mode = 'over'; document.body.classList.remove('playing');
+          document.getElementById('over-p').textContent = `SCORE ${state.score} · LEVEL ${state.lv} · KILLS ${state.kills}`;
+          document.getElementById('over-scr').classList.remove('hidden');
+        }
+      }
+    }
+
+    // XP Gems
+    const magR = 4.2 + state.magLv * 1.4;
+    for (let i = gems.length - 1; i >= 0; i--) {
+      const g = gems[i];
+      g.m.rotation.y += dt * 3;
+      const dx = hero.position.x - g.m.position.x, dz = hero.position.z - g.m.position.z, d = Math.hypot(dx, dz);
+      if (d < magR) {
+        g.m.position.x += (dx / (d || 1)) * 18 * dt;
+        g.m.position.z += (dz / (d || 1)) * 18 * dt;
+      }
+      if (d < 1.1) {
+        state.xp += g.val; state.score += g.val;
+        scene.remove(g.m); gems.splice(i, 1);
+        beep(900, 1200, 0.04, 0.03);
+        if (state.xp >= state.xpNeed) {
+          state.xp -= state.xpNeed; state.lv++; state.xpNeed = Math.round(state.xpNeed * 1.38);
+          openLevelUp();
+        }
+      }
+    }
+
+    for (let i = fxLines.length - 1; i >= 0; i--) {
+      fxLines[i].life -= dt;
+      if (fxLines[i].life <= 0) { scene.remove(fxLines[i].obj); fxLines.splice(i, 1); }
+    }
+    updateHud();
+  }
+
+  // Update InstancedMesh transforms
+  enemyInst.count = enemies.length;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    dummy.position.set(e.x, 0.7 * e.scale, e.z);
+    dummy.rotation.set(now * 0.002, now * 0.003 + i, 0);
+    dummy.scale.setScalar(e.scale);
+    dummy.updateMatrix();
+    enemyInst.setMatrixAt(i, dummy.matrix);
+    enemyInst.setColorAt(i, e.type === 2 ? colBoss : (e.type === 1 ? colFast : colNormal));
+  }
+  enemyInst.instanceMatrix.needsUpdate = true;
+  if (enemyInst.instanceColor) enemyInst.instanceColor.needsUpdate = true;
+
+  // Isometric Follow Camera
+  camera.position.set(hero.position.x, 20, hero.position.z + 15);
+  camera.lookAt(hero.position.x, 0.8, hero.position.z);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>
