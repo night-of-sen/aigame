@@ -254,37 +254,59 @@ export function ArcadeCabinetModal({
           )}
         </div>
 
-        {/* Live Per-Game High Score Strip (PostgreSQL + Redis ZSET) */}
+        {/* Live Per-Game Top 10 Leaderboard (PostgreSQL + Redis ZSET) */}
         <div
           className="font-mono"
           style={{
             marginTop: 12,
-            padding: "10px 14px",
-            background: "rgba(9,11,16,0.92)",
-            border: "1px solid var(--hairline)",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
+            padding: "12px 14px",
+            background: "rgba(9,11,16,0.95)",
+            border: "1px solid rgba(243,255,0,0.28)",
+            borderRadius: 6,
             fontSize: 11
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <span style={{ color: "var(--volt)", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <IconTrophy size={13} /> CABINET HIGH SCORES:
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+            <span style={{ color: "var(--volt)", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
+              <IconTrophy size={13} /> LIVE LEADERBOARD · 实时排行榜 (TOP 10)
             </span>
-            {scores.length === 0 ? (
-              <span style={{ color: "var(--ink-muted)" }}>No scores posted yet — score points &amp; click POST SCORE to claim #1!</span>
+            {scoreStatus ? (
+              <span style={{ color: "var(--cyan)", fontWeight: 700 }}>{scoreStatus}</span>
             ) : (
-              scores.slice(0, 5).map((sc, i) => (
-                <span key={sc.id} style={{ color: i === 0 ? "var(--volt)" : "#d5dae6" }}>
-                  #{i + 1} [{sc.countryCode}] {sc.playerName}: <strong>{sc.score.toLocaleString()}</strong>
-                </span>
-              ))
+              <span style={{ color: "var(--ink-muted)" }}>
+                {sdkScore > 0 ? `CURRENT BEST: ${sdkScore.toLocaleString()} — CLICK POST SCORE ABOVE` : "PLAY TO SCORE & CLAIM #1"}
+              </span>
             )}
           </div>
-          {scoreStatus && <span style={{ color: "var(--cyan)", fontWeight: 700 }}>{scoreStatus}</span>}
+          {scores.length === 0 ? (
+            <div style={{ color: "var(--ink-muted)", padding: "4px 0" }}>
+              暂无记录 — 得分后点击右上角 POST SCORE 即可实时上榜！
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: 6 }}>
+              {scores.slice(0, 10).map((sc, i) => (
+                <div
+                  key={sc.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "5px 8px",
+                    borderRadius: 4,
+                    background: i === 0 ? "rgba(243,255,0,0.1)" : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${i === 0 ? "rgba(243,255,0,0.35)" : "rgba(255,255,255,0.08)"}`,
+                    color: i === 0 ? "var(--volt)" : "#d5dae6"
+                  }}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`} [{sc.countryCode}] {sc.playerName}
+                  </span>
+                  <strong>{sc.score.toLocaleString()}</strong>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Slot #4: Game Page Dual Sponsor & Creator Tip Dock */}

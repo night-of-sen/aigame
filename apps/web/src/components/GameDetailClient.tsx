@@ -2,21 +2,23 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { GameRecord, ReviewRecord } from "@synthplay/db";
+import type { GameRecord, ReviewRecord, ScoreRecord } from "@synthplay/db";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { ArcadeCabinetModal } from "./ArcadeCabinetModal";
 import { AdSenseSlot } from "./AdSenseSlot";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { AiToolsShelf } from "./AiToolsShelf";
-import { IconPlay, IconShield, IconSpark } from "./Icons";
+import { IconPlay, IconShield, IconSpark, IconTrophy } from "./Icons";
 
 export function GameDetailClient({
   game,
   initialReviews,
+  initialScores = [],
   relatedGames = []
 }: {
   game: GameRecord;
   initialReviews: ReviewRecord[];
+  initialScores?: ScoreRecord[];
   relatedGames?: GameRecord[];
 }) {
   const [playing, setPlaying] = useState(false);
@@ -24,6 +26,7 @@ export function GameDetailClient({
   const modalPushedRef = useRef(false);
   const [plays, setPlays] = useState(game.totalValidPlays);
   const [reviews, setReviews] = useState<ReviewRecord[]>(initialReviews);
+  const [scores, setScores] = useState<ScoreRecord[]>(initialScores);
   const [gameplayScore, setGameplayScore] = useState(5);
   const [visualScore, setVisualScore] = useState(5);
   const [aiScore, setAiScore] = useState(5);
@@ -34,9 +37,19 @@ export function GameDetailClient({
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  const refreshScores = useCallback(() => {
+    fetch(`/api/scores?gameId=${encodeURIComponent(game.id)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.scores)) setScores(d.scores);
+      })
+      .catch(() => {});
+  }, [game.id]);
+
   useEffect(() => {
     playingRef.current = playing;
-  }, [playing]);
+    if (!playing) refreshScores();
+  }, [playing, refreshScores]);
 
   useEffect(() => {
     setIsFav(readFavoriteIds().includes(game.id));
@@ -206,9 +219,70 @@ export function GameDetailClient({
           </div>
         </div>
 
-        {/* Info + AI Creation Story + Reviews Grid */}
+        {/* Info + Global Leaderboard + Reviews Grid */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 24 }}>
           <div style={{ display: "grid", gap: 20, alignContent: "start" }}>
+            {/* Per-Game Global Leaderboard (Top 15) */}
+            <div className="cab-surface" style={{ padding: 22, borderColor: "rgba(243,255,0,0.3)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
+                <div className="font-mono" style={{ fontSize: 12, fontWeight: 700, color: "var(--volt)", display: "flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
+                  <IconTrophy size={15} />
+                  <span>GLOBAL LEADERBOARD · 全球高分榜 (TOP {Math.max(10, scores.length)})</span>
+                </div>
+                <button type="button" className="btn-volt font-mono" onClick={openCabinet} style={{ padding: "6px 12px", fontSize: 11 }}>
+                  <IconPlay size={11} />
+                  <span>CHALLENGE #1</span>
+                </button>
+              </div>
+
+              {scores.length === 0 ? (
+                <div style={{ padding: "18px 14px", background: "#0a0c12", borderRadius: 8, border: "1px dashed var(--hairline)", textAlign: "center" }}>
+                  <div className="font-display" style={{ fontSize: 15, color: "#fff", marginBottom: 4 }}>
+                    暂无上榜记录 · No High Scores Yet
+                  </div>
+                  <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 12 }}>
+                    立即开玩并点击 POST SCORE 成为本游戏全服第 1 名！
+                  </div>
+                  <button type="button" className="btn-volt font-mono" onClick={openCabinet} style={{ padding: "8px 16px", fontSize: 11 }}>
+                    PLAY &amp; CLAIM #1
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: "grid", gap: 6 }}>
+                  {scores.slice(0, 15).map((sc, idx) => {
+                    const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                    const highlight = idx === 0;
+                    return (
+                      <div
+                        key={sc.id}
+                        className="font-mono"
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "40px 1fr auto",
+                          alignItems: "center",
+                          gap: 10,
+                          padding: "9px 12px",
+                          borderRadius: 6,
+                          background: highlight ? "rgba(243,255,0,0.09)" : "#0a0c12",
+                          border: `1px solid ${highlight ? "rgba(243,255,0,0.4)" : "var(--hairline)"}`,
+                          fontSize: 12
+                        }}
+                      >
+                        <span style={{ fontWeight: 800, color: highlight ? "var(--volt)" : "var(--ink-muted)" }}>{medal}</span>
+                        <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span style={{ color: "var(--cyan)", marginRight: 6 }}>[{sc.countryCode}]</span>
+                          <span style={{ color: "#fff", fontWeight: highlight ? 700 : 500 }}>{sc.playerName}</span>
+                        </div>
+                        <span style={{ fontWeight: 800, color: highlight ? "var(--volt)" : "#e2e8f0", fontVariantNumeric: "tabular-nums" }}>
+                          {sc.score.toLocaleString()}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="cab-surface" style={{ padding: 22 }}>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 10 }}>
                 AI CREATION WORKFLOW &amp; TOOLCHAIN

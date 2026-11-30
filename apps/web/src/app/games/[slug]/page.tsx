@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { loadFullStore } from "@synthplay/db";
+import { getGameHighScores, loadFullStore } from "@synthplay/db";
 import { GameDetailClient } from "@/components/GameDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +131,7 @@ export default async function GameDetailPage({
     ]
   };
 
+  const initialScores = await getGameHighScores(game.id, 15);
   const relatedGames = store.games
     .filter((g) => g.status === "published" && g.id !== game.id)
     .sort((a, b) => (a.category === game.category ? -1 : b.category === game.category ? 1 : 0))
@@ -142,7 +143,12 @@ export default async function GameDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <GameDetailClient game={game} initialReviews={reviews} relatedGames={relatedGames} />
+      <GameDetailClient
+        game={game}
+        initialReviews={reviews}
+        initialScores={initialScores}
+        relatedGames={relatedGames}
+      />
     </>
   );
 }
