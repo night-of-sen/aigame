@@ -1,3 +1,5 @@
+import { SUBPAGE_DICTIONARY } from "./subpages";
+
 export type Locale = "en" | "zh-CN" | "ja" | "es" | "ko" | "pt-BR";
 
 export const SUPPORTED_LOCALES: Array<{ code: Locale; label: string; native: string }> = [
@@ -766,6 +768,10 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
     detailsAndReviews: "AVALIAÇÕES"
   }
 };
+
+for (const code of Object.keys(SUBPAGE_DICTIONARY)) {
+  Object.assign(DICTIONARY[code as Locale], SUBPAGE_DICTIONARY[code]);
+}
 
 export function detectLocaleFromHeader(acceptLanguage: string | null | undefined): Locale {
   if (!acceptLanguage) return "en";

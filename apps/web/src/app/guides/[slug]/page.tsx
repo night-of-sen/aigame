@@ -1,5 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { detectServerLocale } from "@/lib/locale";
+import { SubpageHeader } from "@/components/SubpageHeader";
+import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadFullStore } from "@synthplay/db";
@@ -46,6 +49,7 @@ export default async function GuideArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const locale = await detectServerLocale();
   const article = getGuideBySlug(slug);
   if (!article) notFound();
 
@@ -93,43 +97,20 @@ export default async function GuideArticlePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <header className="sp-header">
-        <div className="sp-header-inner">
-          <Link href="/" className="sp-brand">
-            <div className="sp-logo-mark">
-              <img
-                src="/brand-logo.png"
-                alt="SYNTHPLAY"
-                width={40}
-                height={40}
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-              />
-            </div>
-            <div>
-              <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>SYNTHPLAY</div>
-              <div className="font-mono sp-brand-sub">← BACK TO ARCADE</div>
-            </div>
-          </Link>
-          <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/guides" className="btn-steel sp-ctrl-pill font-mono" style={{ textDecoration: "none" }}>
-              ALL GUIDES
-            </Link>
-            <Link href="/" className="btn-volt sp-signin-btn" style={{ textDecoration: "none" }}>
-              PLAY FREE ▶
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SubpageHeader initialLocale={locale} links={[{ href: "/guides", labelKey: "allGuides", variant: "steel" }, { href: "/", labelKey: "playFreeBtn", variant: "volt" }]} />
 
       <main className="sp-container" style={{ maxWidth: 920, paddingTop: 38, paddingBottom: 76 }}>
         <article className="cab-surface" style={{ padding: "32px 28px" }}>
           <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", marginBottom: 10 }}>
-            {article.category} · {article.readMinutes} MIN READ · PUBLISHED {article.publishedAt}
+            {article.category} · {article.readMinutes} {t(locale, "minRead")} · {t(locale, "published")} {article.publishedAt}
           </div>
           <h1 className="font-display" style={{ margin: "0 0 8px", fontSize: "clamp(1.7rem, 3.6vw, 2.5rem)", lineHeight: 1.15 }}>
             {article.title}
           </h1>
-          <div style={{ fontSize: 14, color: "var(--cyan)", marginBottom: 18 }}>{article.titleZh}</div>
+          {locale === "zh-CN" && <div style={{ fontSize: 14, color: "var(--cyan)", marginBottom: 18 }}>{article.titleZh}</div>}
+          {t(locale, "guideLangNote") && (
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 14 }}>{t(locale, "guideLangNote")}</div>
+          )}
           <p style={{ fontSize: 15, color: "#d5dae6", lineHeight: 1.7, paddingBottom: 20, borderBottom: "1px solid var(--hairline)" }}>
             {article.description}
           </p>
@@ -157,25 +138,25 @@ export default async function GuideArticlePage({
           <section style={{ marginTop: 34 }}>
             <div className="section-bar">
               <div>
-                <div className="section-index">TRY INSTANTLY // ZERO DOWNLOADS</div>
-                <h2 className="section-heading">PLAY FEATURED GAMES FROM THIS GUIDE</h2>
+                <div className="section-index">{t(locale, "tryInstantly")}</div>
+                <h2 className="section-heading">{t(locale, "playFeatured")}</h2>
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
               {recommendedGames.map((g) => (
                 <Link key={g.id} href={`/games/${g.slug}`} className="arcade-card" style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                   <div className="arcade-card-img-wrap">
-                    <img src={g.coverImage} alt={g.title} className="arcade-card-img" />
+                    <img src={g.coverImage} alt={getLocalizedGameTitle(g, locale)} className="arcade-card-img" />
                     <div className="arcade-card-play-overlay">
                       <span className="font-mono" style={{ fontSize: 10, padding: "3px 7px", borderRadius: 4, background: "rgba(6,7,10,0.86)", color: "var(--cyan)" }}>
                         {g.category}
                       </span>
-                      <span className="play-chip">PLAY ▶</span>
+                      <span className="play-chip">{t(locale, "playChip")}</span>
                     </div>
                   </div>
                   <div style={{ padding: 14 }}>
-                    <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{g.title}</div>
-                    <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.5 }}>{g.tagline}</p>
+                    <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{getLocalizedGameTitle(g, locale)}</div>
+                    <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.5 }}>{getLocalizedGameTagline(g, locale)}</p>
                   </div>
                 </Link>
               ))}
@@ -186,7 +167,7 @@ export default async function GuideArticlePage({
         {/* More Guides */}
         <section style={{ marginTop: 36 }}>
           <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 12 }}>
-            MORE SYNTHPLAY GUIDES
+            {t(locale, "moreGuides")}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
             {otherGuides.map((og) => (

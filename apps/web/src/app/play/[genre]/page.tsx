@@ -1,5 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { detectServerLocale } from "@/lib/locale";
+import { SubpageHeader } from "@/components/SubpageHeader";
+import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import type { Metadata } from "next";
 import { loadFullStore } from "@synthplay/db";
 
@@ -52,6 +55,7 @@ export default async function PlayGenreLandingPage({
 }) {
   const { genre } = await params;
   const genreSlug = genre.toLowerCase();
+  const locale = await detectServerLocale();
   const store = await loadFullStore();
   const published = store.games.filter((g) => g.status === "published");
   const allGenres = Array.from(new Set(published.map((g) => normalizeGenreSlug(g.category)))).sort();
@@ -100,41 +104,15 @@ export default async function PlayGenreLandingPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <header className="sp-header">
-        <div className="sp-header-inner">
-          <Link href="/" className="sp-brand">
-            <div className="sp-logo-mark">
-              <img
-                src="/brand-logo.png"
-                alt="SYNTHPLAY"
-                width={40}
-                height={40}
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-              />
-            </div>
-            <div>
-              <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>SYNTHPLAY</div>
-              <div className="font-mono sp-brand-sub">← BACK TO ARCADE HALL</div>
-            </div>
-          </Link>
-          <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/guides" className="btn-steel sp-ctrl-pill font-mono" style={{ textDecoration: "none" }}>
-              GUIDES
-            </Link>
-            <Link href="/" className="btn-volt sp-signin-btn" style={{ textDecoration: "none" }}>
-              ARCADE HOME ▶
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SubpageHeader initialLocale={locale} links={[{ href: "/guides", labelKey: "navGuides", variant: "steel" }, { href: "/", labelKey: "arcadeHome", variant: "volt" }]} />
 
       <main className="sp-container" style={{ paddingTop: 38, paddingBottom: 76 }}>
         <div className="section-bar">
           <div>
-            <div className="section-index">FREE BROWSER COLLECTION // ZERO DOWNLOADS</div>
-            <h1 className="section-heading">FREE ONLINE {label} GAMES ({matching.length})</h1>
+            <div className="section-index">{t(locale, "genreKicker")}</div>
+            <h1 className="section-heading">{t(locale, "genreHeading").replace("{label}", label).replace("{n}", String(matching.length))}</h1>
             <p style={{ color: "var(--ink-muted)", fontSize: 14, maxWidth: 720, marginTop: 8, lineHeight: 1.65 }}>
-              Launch free {label.toLowerCase()} HTML5, WebGL, and AI-crafted games instantly in Chrome, Safari, Edge, or Firefox on desktop, iPad, and mobile.
+              {t(locale, "genreDesc").replace("{label}", label.toLowerCase())}
             </p>
           </div>
         </div>
@@ -142,7 +120,7 @@ export default async function PlayGenreLandingPage({
         {/* Cross-Genre Internal Links */}
         <div className="country-bar" style={{ marginBottom: 24 }}>
           <Link href="/play/all" className={`country-btn ${genreSlug === "all" ? "active" : ""}`} style={{ textDecoration: "none" }}>
-            ALL GAMES
+            {t(locale, "allGamesChip")}
           </Link>
           {allGenres.map((gSlug) => (
             <Link
@@ -160,27 +138,27 @@ export default async function PlayGenreLandingPage({
           {matching.map((g) => (
             <Link key={g.id} href={`/games/${g.slug}`} className="arcade-card" style={{ textDecoration: "none", color: "inherit", display: "block" }}>
               <div className="arcade-card-img-wrap">
-                <img src={g.coverImage} alt={g.title} className="arcade-card-img" />
+                <img src={g.coverImage} alt={getLocalizedGameTitle(g, locale)} className="arcade-card-img" />
                 <div className="arcade-card-play-overlay">
                   <span className="font-mono" style={{ fontSize: 10, padding: "3px 7px", borderRadius: 4, background: "rgba(6,7,10,0.86)", color: "var(--cyan)" }}>
                     [{g.creatorCountryCode}] {g.category}
                   </span>
-                  <span className="play-chip">PLAY NOW ▶</span>
+                  <span className="play-chip">{t(locale, "playNowChip")}</span>
                 </div>
               </div>
               <div style={{ padding: "15px 17px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                   <h2 className="font-display" style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#fff" }}>
-                    {g.title}
+                    {getLocalizedGameTitle(g, locale)}
                   </h2>
                   <span className="font-mono" style={{ fontSize: 12, color: "var(--volt)" }}>★ {g.rating.toFixed(2)}</span>
                 </div>
                 <p style={{ fontSize: 12.5, color: "var(--ink-muted)", margin: "8px 0 12px", lineHeight: 1.5 }}>
-                  {g.tagline}
+                  {getLocalizedGameTagline(g, locale)}
                 </p>
                 <div className="font-mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--ink-muted)", paddingTop: 10, borderTop: "1px solid var(--hairline)" }}>
-                  <span>by @{g.creatorName}</span>
-                  <span style={{ color: "var(--cyan)" }}>{g.aiTools.slice(0, 2).map((t) => `#${t}`).join(" ")}</span>
+                  <span>{t(locale, "byPrefix")}{g.creatorName}</span>
+                  <span style={{ color: "var(--cyan)" }}>{g.aiTools.slice(0, 2).map((tool) => `#${tool}`).join(" ")}</span>
                 </div>
               </div>
             </Link>

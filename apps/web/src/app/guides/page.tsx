@@ -1,5 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { detectServerLocale } from "@/lib/locale";
+import { SubpageHeader } from "@/components/SubpageHeader";
+import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import type { Metadata } from "next";
 import { GUIDE_ARTICLES } from "@/lib/guides";
 
@@ -20,44 +23,24 @@ export const metadata: Metadata = {
   }
 };
 
-export default function GuidesIndexPage() {
+export const dynamic = "force-dynamic";
+
+export default async function GuidesIndexPage() {
+  const locale = await detectServerLocale();
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
-      <header className="sp-header">
-        <div className="sp-header-inner">
-          <Link href="/" className="sp-brand">
-            <div className="sp-logo-mark">
-              <img
-                src="/brand-logo.png"
-                alt="SYNTHPLAY"
-                width={40}
-                height={40}
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-              />
-            </div>
-            <div>
-              <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>SYNTHPLAY</div>
-              <div className="font-mono sp-brand-sub">← BACK TO ARCADE HALL</div>
-            </div>
-          </Link>
-          <div style={{ display: "flex", gap: 8 }}>
-            <a href="/rss.xml" className="btn-steel sp-ctrl-pill font-mono" style={{ textDecoration: "none" }}>
-              RSS FEED ↗
-            </a>
-            <Link href="/" className="btn-volt sp-signin-btn" style={{ textDecoration: "none" }}>
-              PLAY GAMES ▶
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SubpageHeader initialLocale={locale} links={[{ href: "/rss.xml", labelKey: "rssFeed", variant: "steel", external: true }, { href: "/", labelKey: "playGames", variant: "volt" }]} />
 
       <main className="sp-container" style={{ paddingTop: 38, paddingBottom: 76 }}>
+        {t(locale, "guideLangNote") && (
+          <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 14 }}>{t(locale, "guideLangNote")}</div>
+        )}
         <div className="section-bar">
           <div>
-            <div className="section-index">EDITORIAL HUB // AI GAME DEVLOGS &amp; PLAYER GUIDES</div>
-            <h1 className="section-heading">SYNTHPLAY GUIDES &amp; CREATOR PLAYBOOK</h1>
+            <div className="section-index">{t(locale, "guidesKicker")}</div>
+            <h1 className="section-heading">{t(locale, "guidesTitle")}</h1>
             <p style={{ color: "var(--ink-muted)", fontSize: 14, maxWidth: 680, marginTop: 8, lineHeight: 1.6 }}>
-              Practical tutorials for indie &amp; AI HTML5 game developers, deep-dives on browser sandbox architecture, and curated lists of free browser games.
+              {t(locale, "guidesDesc")}
             </p>
           </div>
         </div>
@@ -81,18 +64,18 @@ export default function GuidesIndexPage() {
               <div>
                 <div className="font-mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginBottom: 10 }}>
                   <span style={{ color: "var(--volt)", fontWeight: 700 }}>{article.category}</span>
-                  <span style={{ color: "var(--ink-muted)" }}>{article.readMinutes} MIN READ · {article.publishedAt}</span>
+                  <span style={{ color: "var(--ink-muted)" }}>{article.readMinutes} {t(locale, "minRead")} · {article.publishedAt}</span>
                 </div>
                 <h2 className="font-display" style={{ margin: "0 0 8px", fontSize: 19, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>
                   {article.title}
                 </h2>
-                <div style={{ fontSize: 12, color: "var(--cyan)", marginBottom: 10 }}>{article.titleZh}</div>
+                {locale === "zh-CN" && <div style={{ fontSize: 12, color: "var(--cyan)", marginBottom: 10 }}>{article.titleZh}</div>}
                 <p style={{ margin: 0, fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.6 }}>
                   {article.description}
                 </p>
               </div>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", paddingTop: 12, borderTop: "1px solid var(--hairline)" }}>
-                READ FULL GUIDE →
+                {t(locale, "readFullGuide")} →
               </div>
             </Link>
           ))}
