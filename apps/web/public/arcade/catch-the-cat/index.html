@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Catch The Cat — SYNTHPLAY</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #1d263b 0%, #0d121d 70%, #070a10 100%);
+      color: #f4f7ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(560px, 96vw);
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #f3ff00;
+    }
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      color: #dbe6ff;
+    }
+    .stats b { color: #00f0d4; }
+    #catch-the-cat {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 98vw;
+      max-height: calc(100vh - 82px);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+    #catch-the-cat canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 86px);
+      width: auto !important;
+      height: auto !important;
+      object-fit: contain;
+    }
+    .hint {
+      font-size: 12px;
+      color: rgba(219, 230, 255, 0.72);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">🐱 CATCH THE CAT</span>
+    <div class="stats">
+      <span>WINS <b id="sp-wins">0</b></span>
+      <span>BEST SCORE <b id="sp-best">0</b></span>
+    </div>
+  </div>
+  <div id="catch-the-cat"></div>
+  <div class="hint">Tap dots to place blocks &amp; trap the runaway cat before it escapes the hex board!</div>
+
+  <script src="./phaser.min.js"></script>
+  <script src="./catch-the-cat.js"></script>
+  <script>
+    (function () {
+      const vw = Math.min(window.innerWidth - 20, 620);
+      const vh = window.innerHeight - 96;
+      // Board dimensions are (6.5 + 2*w)*r wide and (6 + sqrt(3)*h)*r tall for w=11, h=11
+      const rW = vw / (6.5 + 22);
+      const rH = vh / (6 + Math.sqrt(3) * 11);
+      const radius = Math.max(11, Math.min(22, Math.floor(Math.min(rW, rH))));
+
+      const game = new window.CatchTheCatGame({
+        w: 11,
+        h: 11,
+        r: radius,
+        initialWallCount: 8,
+        backgroundColor: 0xf4f6fb,
+        parent: "catch-the-cat",
+        statusBarAlign: "center",
+        credit: "SYNTHPLAY · MIT"
+      });
+      window.game = game;
+
+      // Track wins & score via scene state polling (zero invasive fork needed)
+      let wins = 0;
+      let bestScore = 0;
+      let lastState = null;
+      const winsEl = document.getElementById("sp-wins");
+      const bestEl = document.getElementById("sp-best");
+
+      setInterval(() => {
+        try {
+          const sc = game && game.mainScene;
+          if (!sc || !sc.state) return;
+          if (sc.state === "WIN" && lastState !== "WIN") {
+            wins += 1;
+            const steps = sc.recordCoord ? sc.recordCoord.blocks.length : 15;
+            const roundScore = Math.max(100, 1500 - steps * 40) + wins * 250;
+            if (roundScore > bestScore) bestScore = roundScore;
+            winsEl.textContent = String(wins);
+            bestEl.textContent = String(bestScore);
+            window.parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: bestScore }, "*");
+          }
+          lastState = sc.state;
+        } catch {}
+      }, 400);
+    })();
+  </script>
+</body>
+</html>

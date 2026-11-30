@@ -40,6 +40,10 @@ loop();
 
 const CATEGORIES = [
   { value: "SIMULATOR", label: "SIMULATOR / COZY" },
+  { value: "ACTION", label: "3D ACTION / HACK & SLASH" },
+  { value: "SANDBOX", label: "3D SANDBOX / VOXEL" },
+  { value: "ADVENTURE", label: "3D ADVENTURE / EXPLORE" },
+  { value: "TOWER DEFENSE", label: "TOWER DEFENSE" },
   { value: "FPS", label: "3D FPS / SHOOTER" },
   { value: "RACING", label: "RACING / DRIFT" },
   { value: "ARCADE", label: "ARCADE" },

@@ -13,7 +13,7 @@ interface ArcadeCabinetModalProps {
   onOpenSponsor: () => void;
 }
 
-const ARCADE_ASSET_VERSION = "v3";
+const ARCADE_ASSET_VERSION = "v4";
 
 export function ArcadeCabinetModal({
   game,

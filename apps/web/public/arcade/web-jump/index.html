@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Jump Leap — SYNTHPLAY</title>
+  <link rel="stylesheet" href="./bundle.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #c8d2dc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+      touch-action: none;
+    }
+    #sp-hud {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      z-index: 20;
+    }
+    #sp-score {
+      font-size: 28px;
+      font-weight: 900;
+      color: #f3ff00;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    #sp-best-wrap {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+    #sp-best { color: #00f0d4; font-weight: 800; font-size: 14px; }
+    #sp-tip {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      transition: opacity 0.4s;
+      z-index: 20;
+      white-space: nowrap;
+    }
+    #sp-over {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 24, 0.56);
+      backdrop-filter: blur(6px);
+      z-index: 30;
+    }
+    #sp-over.show { display: flex; }
+    .over-card {
+      width: min(320px, 88vw);
+      padding: 26px 22px;
+      border-radius: 20px;
+      background: #101522;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .over-title { font-size: 13px; letter-spacing: 0.16em; color: #94a3b8; text-transform: uppercase; }
+    .over-score { font-size: 52px; font-weight: 900; color: #f3ff00; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+    .over-best { font-size: 13px; color: #00f0d4; margin-bottom: 18px; }
+    .over-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 12px;
+      background: #f3ff00;
+      color: #090b10;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .over-btn:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <div id="sp-hud">
+    <div id="sp-score">0</div>
+    <div id="sp-best-wrap">BEST <span id="sp-best">0</span></div>
+  </div>
+  <div id="sp-tip">HOLD SCREEN / SPACE TO CHARGE · RELEASE TO JUMP</div>
+  <div id="sp-over">
+    <div class="over-card">
+      <div class="over-title">3D JUMP LEAP</div>
+      <div class="over-score" id="sp-final">0</div>
+      <div class="over-best" id="sp-final-best">BEST 0</div>
+      <button class="over-btn" id="sp-retry">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="./bundle.js"></script>
+  <script>
+    (function () {
+      let score = 0;
+      let best = Number(localStorage.getItem("sp_webjump_best") || "0") || 0;
+      const scoreEl = document.getElementById("sp-score");
+      const bestEl = document.getElementById("sp-best");
+      const tipEl = document.getElementById("sp-tip");
+      const overEl = document.getElementById("sp-over");
+      const finalEl = document.getElementById("sp-final");
+      const finalBestEl = document.getElementById("sp-final-best");
+      bestEl.textContent = String(best);
+
+      let audioCtx = null;
+      let chargeOsc = null;
+      let chargeGain = null;
+      function getCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      window.addEventListener("sp:jump-charge", (e) => {
+        const charging = !!e.detail;
+        const ctx = getCtx();
+        if (!ctx) return;
+        if (charging) {
+          tipEl.style.opacity = "0";
+          try {
+            chargeOsc = ctx.createOscillator();
+            chargeGain = ctx.createGain();
+            chargeOsc.type = "sine";
+            chargeOsc.frequency.setValueAtTime(220, ctx.currentTime);
+            chargeOsc.frequency.exponentialRampToValueAtTime(620, ctx.currentTime + 1.4);
+            chargeGain.gain.setValueAtTime(0.06, ctx.currentTime);
+            chargeOsc.connect(chargeGain);
+            chargeGain.connect(ctx.destination);
+            chargeOsc.start();
+          } catch {}
+        } else if (chargeOsc) {
+          try { chargeOsc.stop(); chargeOsc.disconnect(); } catch {}
+          chargeOsc = null;
+        }
+      });
+
+      window.addEventListener("sp:jump-land", () => {
+        score += 10;
+        if (score > best) {
+          best = score;
+          localStorage.setItem("sp_webjump_best", String(best));
+        }
+        scoreEl.textContent = String(score);
+        bestEl.textContent = String(best);
+        try {
+          window.parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: score }, "*");
+        } catch {}
+        const ctx = getCtx();
+        if (ctx) {
+          try {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(520 + Math.min(400, score * 2), ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+            g.gain.setValueAtTime(0.11, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+            osc.connect(g); g.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + 0.16);
+          } catch {}
+        }
+      });
+
+      window.addEventListener("sp:jump-over", () => {
+        finalEl.textContent = String(score);
+        finalBestEl.textContent = "BEST " + best;
+        setTimeout(() => overEl.classList.add("show"), 650);
+      });
+
+      document.getElementById("sp-retry").addEventListener("click", () => {
+        window.location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>

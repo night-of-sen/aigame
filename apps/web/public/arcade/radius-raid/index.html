@@ -1,0 +1,186 @@
+<!doctype html>
+<html>
+	<head>
+		<title>Radius Raid</title>
+		<link rel="shortcut icon" id="favicon" />
+
+		<style>
+			html, body {
+				margin: 0;
+				padding: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+				background: #07080b;
+				touch-action: none;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+
+			#wrap {
+				background: #141824;
+				box-shadow: inset 0 0 0 1px rgba(0,240,212,0.35), 0 0 24px rgba(0,0,0,0.8);
+				left: 50%;
+				opacity: 0;
+				padding: 8px;
+				position: absolute;
+				top: 50%;
+				transition: opacity 0.8s;
+				transform-origin: center center;
+			}
+
+			.loaded #wrap {
+				opacity: 1;
+			}
+
+			#wrap-inner {
+				background: #000;
+				overflow: hidden;
+				position: relative;
+			}
+
+			canvas {
+				cursor: crosshair;
+				display: block;
+				left: 0;
+				position: absolute;
+				top: 0;
+			}
+
+			#rr-touch {
+				position: fixed;
+				inset: 0;
+				z-index: 40;
+				pointer-events: none;
+				display: none;
+			}
+			body.touch-on #rr-touch { display: block; }
+			.rr-stick {
+				position: fixed;
+				bottom: 16px;
+				width: 112px;
+				height: 112px;
+				border-radius: 50%;
+				background: rgba(7,8,11,0.45);
+				pointer-events: auto;
+				touch-action: none;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+			#rr-move { left: 14px; border: 2px solid rgba(0,240,212,0.55); }
+			#rr-aim  { right: 14px; border: 2px solid rgba(243,255,0,0.65); }
+			.rr-nub { width: 42px; height: 42px; border-radius: 50%; pointer-events: none; }
+			#rr-move .rr-nub { background: rgba(0,240,212,0.75); border: 2px solid #F3FF00; }
+			#rr-aim  .rr-nub { background: rgba(255,42,60,0.78); border: 2px solid #F3FF00; }
+		</style>
+	</head>
+	<body>
+		<div id="wrap">
+			<div id="wrap-inner">
+				<canvas id="cbg1"></canvas>
+				<canvas id="cbg2"></canvas>
+				<canvas id="cbg3"></canvas>
+				<canvas id="cbg4"></canvas>
+				<canvas id="cmg"></canvas>
+				<canvas id="cfg"></canvas>
+			</div>
+		</div>
+		<div id="rr-touch">
+			<div id="rr-move" class="rr-stick"><div id="rr-move-nub" class="rr-nub"></div></div>
+			<div id="rr-aim"  class="rr-stick"><div id="rr-aim-nub"  class="rr-nub"></div></div>
+		</div>
+		<script>var $ = {};</script>
+		<script src="js/jsfxr.js"></script>
+		<script src="js/util.js"></script>
+		<script src="js/storage.js"></script>
+		<script src="js/definitions.js"></script>
+		<script src="js/audio.js"></script>		
+		<script src="js/text.js"></script>
+		<script src="js/hero.js"></script>
+		<script src="js/enemy.js"></script>
+		<script src="js/bullet.js"></script>
+		<script src="js/explosion.js"></script>
+		<script src="js/powerup.js"></script>
+		<script src="js/particle.js"></script>
+		<script src="js/particleemitter.js"></script>
+		<script src="js/textpop.js"></script>
+		<script src="js/levelpop.js"></script>
+		<script src="js/button.js"></script>
+		<script src="js/game.js"></script>
+		<script>
+		(function initRadiusRaidSynthPlay() {
+			function fitWrap() {
+				var wrap = document.getElementById('wrap');
+				if (!wrap) return;
+				var bw = ($.cw || 800) + 16;
+				var bh = ($.ch || 600) + 16;
+				var s = Math.min((window.innerWidth - 8) / bw, (window.innerHeight - 8) / bh, 1.35);
+				wrap.style.marginLeft = '0px';
+				wrap.style.marginTop = '0px';
+				wrap.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+			}
+			window.addEventListener('resize', fitWrap);
+			setTimeout(fitWrap, 120);
+			setTimeout(fitWrap, 600);
+
+			// SynthPlay Score SDK reporter
+			var lastReported = 0;
+			setInterval(function() {
+				if ($ && typeof $.score === 'number' && $.score > lastReported) {
+					lastReported = $.score;
+					try { window.parent && window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: $.score }, '*'); } catch (e) {}
+				}
+			}, 1200);
+
+			// Mobile twin-stick touch controls
+			var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+			if (isTouch) document.body.classList.add('touch-on');
+
+			var movePad = document.getElementById('rr-move'), moveNub = document.getElementById('rr-move-nub');
+			var aimPad = document.getElementById('rr-aim'), aimNub = document.getElementById('rr-aim-nub');
+			var mId = null, aId = null;
+
+			function setKey(k, v) { if ($ && $.keys && $.keys.state) $.keys.state[k] = v; }
+			if (movePad) {
+				var onMove = function(t) {
+					var r = movePad.getBoundingClientRect();
+					var dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2), maxR = r.width * 0.38;
+					var d = Math.hypot(dx, dy);
+					if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+					moveNub.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+					var dead = maxR * 0.25;
+					setKey('left', dx < -dead ? 1 : 0);
+					setKey('right', dx > dead ? 1 : 0);
+					setKey('up', dy < -dead ? 1 : 0);
+					setKey('down', dy > dead ? 1 : 0);
+				};
+				var resetM = function() { mId = null; moveNub.style.transform = 'translate(0,0)'; setKey('left',0); setKey('right',0); setKey('up',0); setKey('down',0); };
+				movePad.addEventListener('touchstart', function(e){ e.preventDefault(); if (mId === null && e.changedTouches[0]) { mId = e.changedTouches[0].identifier; onMove(e.changedTouches[0]); } }, { passive: false });
+				movePad.addEventListener('touchmove', function(e){ e.preventDefault(); for (var i=0;i<e.changedTouches.length;i++) if (e.changedTouches[i].identifier === mId) onMove(e.changedTouches[i]); }, { passive: false });
+				movePad.addEventListener('touchend', function(e){ for (var i=0;i<e.changedTouches.length;i++) if (e.changedTouches[i].identifier === mId) resetM(); }, { passive: false });
+				movePad.addEventListener('touchcancel', resetM, { passive: false });
+			}
+			if (aimPad) {
+				var onAim = function(t) {
+					var r = aimPad.getBoundingClientRect();
+					var dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2), maxR = r.width * 0.38;
+					var d = Math.hypot(dx, dy);
+					if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+					aimNub.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+					if ($ && $.mouse && $.hero) {
+						$.mouse.sx = ($.hero.x - $.screen.x) + dx * 3;
+						$.mouse.sy = ($.hero.y - $.screen.y) + dy * 3;
+						$.mouse.down = d > maxR * 0.18 ? 1 : 0;
+					}
+				};
+				var resetA = function() { aId = null; aimNub.style.transform = 'translate(0,0)'; if ($ && $.mouse) $.mouse.down = 0; };
+				aimPad.addEventListener('touchstart', function(e){ e.preventDefault(); if (aId === null && e.changedTouches[0]) { aId = e.changedTouches[0].identifier; onAim(e.changedTouches[0]); } }, { passive: false });
+				aimPad.addEventListener('touchmove', function(e){ e.preventDefault(); for (var i=0;i<e.changedTouches.length;i++) if (e.changedTouches[i].identifier === aId) onAim(e.changedTouches[i]); }, { passive: false });
+				aimPad.addEventListener('touchend', function(e){ for (var i=0;i<e.changedTouches.length;i++) if (e.changedTouches[i].identifier === aId) resetA(); }, { passive: false });
+				aimPad.addEventListener('touchcancel', resetA, { passive: false });
+			}
+		})();
+		</script>
+	</body>
+</html>
