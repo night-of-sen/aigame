@@ -429,6 +429,37 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave7_original_8_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      // Curation pass: upgrade gm-015 to 3D Volumetric Shell-Fur & archive low-visual prototype games to draft
+      const curateFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'curate_3d_fur_and_archive_prototypes_v1'`;
+      if (curateFlag.length === 0) {
+        const seed = getDefaultStoreSnapshot();
+        const cat = seed.games.find((g) => g.id === "gm-015");
+        if (cat) {
+          await sql`
+            UPDATE sp_games
+            SET title = ${cat.title},
+                title_zh = ${cat.titleZh},
+                tagline = ${cat.tagline},
+                tagline_zh = ${cat.taglineZh},
+                translations = ${sql.json((cat.translations || {}) as unknown as postgres.JSONValue)},
+                play_type = ${cat.playType},
+                ai_tools = ${sql.json(cat.aiTools)},
+                ai_prompt_note = ${cat.aiPromptNote},
+                accent_color = ${cat.accentColor},
+                published_at = ${cat.publishedAt}
+            WHERE id = 'gm-015'
+          `;
+        }
+        const archivedIds = [
+          "gm-002", "gm-003", "gm-004",
+          "gm-008", "gm-009", "gm-010", "gm-011",
+          "gm-025", "gm-026",
+          "gm-032", "gm-033", "gm-034", "gm-035", "gm-036", "gm-037", "gm-038", "gm-039"
+        ];
+        await sql`UPDATE sp_games SET status = 'draft' WHERE id = ANY(${archivedIds})`;
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('curate_3d_fur_and_archive_prototypes_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       pgAvailable = true;
       return true;
     } catch {
