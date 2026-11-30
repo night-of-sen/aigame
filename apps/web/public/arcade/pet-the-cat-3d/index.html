@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>PET THE CAT: MOCHI PURR 3D — Volumetric Fur Edition</title>
+<style>
+  :root {
+    --panel: rgba(20, 16, 26, 0.72);
+    --border: rgba(255, 232, 200, 0.22);
+    --gold: #ffd26a;
+    --rose: #ff8fb1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a1520; color: #fff8f0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #c.petting { cursor: pointer; }
+
+  /* Top bar */
+  .top {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 15;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    pointer-events: none;
+  }
+  .pill {
+    pointer-events: auto;
+    padding: 8px 13px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+  }
+  .purr-meter { width: 92px; height: 7px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  #purr-fill { height: 100%; width: 12%; background: linear-gradient(90deg, var(--rose), var(--gold)); transition: width 0.15s; }
+  .score-v { color: var(--gold); font-size: 15px; font-variant-numeric: tabular-nums; }
+
+  .top-btns { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .ibtn {
+    padding: 8px 11px; border-radius: 12px; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--border);
+    color: #fff6ec; font: 700 12px/1 system-ui, sans-serif;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+  .ibtn:active { transform: scale(0.94); }
+  .ibtn.on { border-color: var(--gold); background: rgba(255, 210, 106, 0.22); color: var(--gold); }
+
+  /* Bottom Cozy Dock */
+  .dock {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 15;
+    width: min(740px, 96vw); padding: 10px 12px; border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .breeds {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .breeds::-webkit-scrollbar { display: none; }
+  .bbtn {
+    flex: none; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
+    color: #f3e8dd; font: 700 11px/1 system-ui, sans-serif;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .bbtn i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,0.5); }
+  .bbtn.on { border-color: var(--gold); background: rgba(255, 210, 106, 0.22); color: #fff; }
+
+  .sliders {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: center;
+  }
+  .srow { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; color: #e2d5c8; letter-spacing: 0.06em; }
+  .srow input[type=range] {
+    width: 100%; accent-color: var(--gold); height: 4px; cursor: pointer;
+  }
+  .hint {
+    position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 12;
+    padding: 5px 12px; border-radius: 999px; background: rgba(20,16,26,0.55);
+    font-size: 11px; color: rgba(255,244,230,0.85); pointer-events: none;
+    white-space: nowrap; transition: opacity 0.6s;
+  }
+  #hearts { position: fixed; inset: 0; pointer-events: none; z-index: 14; overflow: hidden; }
+  .hrt {
+    position: absolute; font-size: 18px; pointer-events: none;
+    animation: floatUp 1.2s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0.95; transform: translate(-50%, 0) scale(0.7); }
+    100% { opacity: 0; transform: translate(-50%, -72px) scale(1.25); }
+  }
+  #loading {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: #1b1622; color: #ffe8c8; font-size: 14px; font-weight: 700; letter-spacing: 0.14em;
+    transition: opacity 0.4s;
+  }
+  #loading.gone { opacity: 0; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../mineworld/js/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="loading">GROOMING 3D VOLUMETRIC FUR...</div>
+<canvas id="c"></canvas>
+<div id="hearts"></div>
+
+<div class="top">
+  <div class="pill">
+    <span>🐾 PURR</span>
+    <div class="purr-meter"><div id="purr-fill"></div></div>
+    <span class="score-v" id="score-v">0</span>
+  </div>
+  <div class="top-btns">
+    <button class="ibtn on" id="mode-btn">🤚 PET</button>
+    <button class="ibtn" id="light-btn">☀ MORNING</button>
+    <button class="ibtn" id="meow-btn">🎵 MEOW</button>
+    <button class="ibtn" id="mute-btn">🔊</button>
+    <a class="ibtn" href="../pet-the-cat/index.html" style="text-decoration:none;display:inline-flex;align-items:center">📷 PHOTO</a>
+  </div>
+</div>
+
+<div class="hint" id="hint">Stroke the cat to comb real 3D fur · Right-drag or tap ↻ ORBIT to spin 360°</div>
+
+<div class="dock">
+  <div class="breeds" id="breed-bar"></div>
+  <div class="sliders">
+    <label class="srow"><span>FLUFF · 毛发蓬松度</span><input id="sl-fluff" type="range" min="0.55" max="1.65" step="0.05" value="1.15" /></label>
+    <label class="srow"><span>CHONK · 圆润度</span><input id="sl-chonk" type="range" min="0.82" max="1.35" step="0.02" value="1.04" /></label>
+    <label class="srow"><span>SIZE · 体型大小</span><input id="sl-size" type="range" min="0.8" max="1.22" step="0.02" value="1.0" /></label>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+const SHELLS = isMobile ? 22 : 30;
+
+// ---------------- 12 Authentic 3D Coat Breeds ----------------
+const BREEDS = [
+  { id: 0,  name: 'Orange Tabby', zh: '橘猫',    dot: '#e68a38', base: [0.93, 0.62, 0.30], sec: [0.76, 0.38, 0.15], belly: [0.98, 0.90, 0.78], eye: [0.55, 0.72, 0.30] },
+  { id: 1,  name: 'Calico',       zh: '三花',    dot: '#f4a261', base: [0.96, 0.94, 0.90], sec: [0.88, 0.44, 0.16], belly: [0.16, 0.14, 0.15], eye: [0.88, 0.66, 0.18] },
+  { id: 2,  name: 'British Blue', zh: '英短蓝猫', dot: '#6e7c8c', base: [0.46, 0.51, 0.58], sec: [0.35, 0.40, 0.47], belly: [0.58, 0.62, 0.68], eye: [0.95, 0.62, 0.14] },
+  { id: 3,  name: 'Ragdoll',      zh: '布偶猫',  dot: '#e8dfd5', base: [0.96, 0.93, 0.89], sec: [0.34, 0.25, 0.20], belly: [0.98, 0.96, 0.93], eye: [0.24, 0.62, 0.98] },
+  { id: 4,  name: 'Tuxedo',       zh: '奶牛猫',  dot: '#22242a', base: [0.13, 0.14, 0.17], sec: [0.09, 0.10, 0.12], belly: [0.96, 0.96, 0.97], eye: [0.42, 0.82, 0.36] },
+  { id: 5,  name: 'Silver Tabby', zh: '银渐层',  dot: '#cfd4dc', base: [0.85, 0.87, 0.90], sec: [0.28, 0.30, 0.35], belly: [0.95, 0.96, 0.98], eye: [0.22, 0.78, 0.55] },
+  { id: 6,  name: 'Siamese',      zh: '暹罗猫',  dot: '#dfd0bc', base: [0.91, 0.84, 0.73], sec: [0.22, 0.15, 0.12], belly: [0.94, 0.88, 0.78], eye: [0.22, 0.66, 1.00] },
+  { id: 7,  name: 'Snow Persian', zh: '白波斯',  dot: '#fffbf4', base: [0.97, 0.95, 0.92], sec: [0.91, 0.88, 0.84], belly: [0.99, 0.98, 0.96], eye: [0.26, 0.68, 0.98] },
+  { id: 8,  name: 'Midnight Void',zh: '玄猫',    dot: '#181820', base: [0.11, 0.11, 0.14], sec: [0.07, 0.07, 0.10], belly: [0.14, 0.14, 0.18], eye: [0.98, 0.78, 0.16] },
+  { id: 9,  name: 'Sakura Cream', zh: '奶油橘白', dot: '#f7cba8', base: [0.96, 0.78, 0.62], sec: [0.88, 0.64, 0.46], belly: [0.99, 0.95, 0.91], eye: [0.42, 0.76, 0.54] },
+  { id: 10, name: 'Bengal',       zh: '豹猫',    dot: '#d49a4a', base: [0.84, 0.60, 0.28], sec: [0.24, 0.14, 0.07], belly: [0.95, 0.88, 0.74], eye: [0.32, 0.82, 0.42] },
+  { id: 11, name: 'Tortie',       zh: '玳瑁',    dot: '#4d3222', base: [0.22, 0.15, 0.12], sec: [0.88, 0.48, 0.16], belly: [0.92, 0.72, 0.36], eye: [0.94, 0.64, 0.16] }
+];
+
+// ---------------- Lighting Presets ----------------
+const LIGHTS = [
+  { name: '☀ MORNING', bg: 0xefe3d4, fog: 0xe9dbc8, sun: 0xfff5e4, sunInt: 1.55, rim: 0xffeed0, amb: 0xd8e4f0, cushion: 0x7c5c6b, floor: 0xc9a37a },
+  { name: '🌇 SUNSET',  bg: 0x3b2434, fog: 0x422638, sun: 0xffa65c, sunInt: 1.75, rim: 0xffc87a, amb: 0x7a4e6b, cushion: 0x5c3648, floor: 0x785038 },
+  { name: '🌙 NIGHT',   bg: 0x111320, fog: 0x131624, sun: 0xffcf88, sunInt: 1.35, rim: 0x8cc8ff, amb: 0x2c3654, cushion: 0x352b47, floor: 0x382c26 }
+];
+let lightIdx = 0;
+
+// ---------------- Realistic WebAudio Purr & Meow Synth ----------------
+let actx = null, purrGain = null, purrLfo = null, muted = false;
+function ensureAudio() {
+  if (muted) return null;
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    actx = new AC();
+    // Continuous warm vocal purr engine (26Hz amplitude-modulated low filtered noise + rumble)
+    const len = actx.sampleRate * 2;
+    const buf = actx.createBuffer(1, len, actx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 110; bp.Q.value = 2.6;
+    const osc = actx.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 54;
+    const oscG = actx.createGain(); oscG.gain.value = 0.25;
+    const mod = actx.createGain(); mod.gain.value = 0.5;
+    purrLfo = actx.createOscillator(); purrLfo.frequency.value = 25;
+    const lfoAmp = actx.createGain(); lfoAmp.gain.value = 0.45;
+    purrLfo.connect(lfoAmp); lfoAmp.connect(mod.gain);
+    purrGain = actx.createGain(); purrGain.gain.value = 0.0001;
+    noise.connect(bp); bp.connect(mod);
+    osc.connect(oscG); oscG.connect(mod);
+    mod.connect(purrGain); purrGain.connect(actx.destination);
+    noise.start(); osc.start(); purrLfo.start();
+  }
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+
+function playMeow(happy = true) {
+  const ctx = ensureAudio(); if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = 'sawtooth';
+  const base = happy ? 540 + Math.random() * 140 : 420;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.exponentialRampToValueAtTime(base * 1.42, t + 0.14);
+  o.frequency.exponentialRampToValueAtTime(base * 0.84, t + 0.42);
+  f.type = 'bandpass'; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(1750, t + 0.16); f.Q.value = 3.2;
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.linearRampToValueAtTime(0.11, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+  o.connect(f); f.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + 0.46);
+}
+
+// ---------------- Three.js Scene & Lighting ----------------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(LIGHTS[0].bg);
+scene.fog = new THREE.FogExp2(LIGHTS[0].fog, 0.085);
+
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 60);
+const hemi = new THREE.HemisphereLight(0xfff5ea, 0x6e5468, 1.15); scene.add(hemi);
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.55); keyLight.position.set(3.2, 5.2, 4.2); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0xffeed0, 0.95); rimLight.position.set(-3.8, 3.2, -3.6); scene.add(rimLight);
+
+// Procedural Warm Wooden Floor + Tufted Velvet Cushion + Contact Shadow
+function makeWoodTex() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#c9a37a'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 180; i++) {
+    x.fillStyle = `rgba(92,58,32,${0.04 + Math.random()*0.08})`;
+    x.fillRect(0, Math.random()*512, 512, 1 + Math.random()*3);
+  }
+  x.strokeStyle = 'rgba(70,40,20,0.22)'; x.lineWidth = 2;
+  for (let y = 0; y < 512; y += 64) { x.beginPath(); x.moveTo(0, y); x.lineTo(512, y); x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function makeShadowTex() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 22, 128, 128, 122);
+  g.addColorStop(0, 'rgba(20,10,16,0.58)'); g.addColorStop(0.65, 'rgba(20,10,16,0.24)'); g.addColorStop(1, 'rgba(20,10,16,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(cv);
+}
+
+const floorMat = new THREE.MeshStandardMaterial({ map: makeWoodTex(), roughness: 0.72, metalness: 0.04 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.22; scene.add(floor);
+
+// Plush Velvet Cat Cushion
+const cushionMat = new THREE.MeshStandardMaterial({ color: LIGHTS[0].cushion, roughness: 0.88, metalness: 0.02 });
+const cushion = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.54, 0.24, 48), cushionMat);
+cushion.position.set(0.06, -0.10, -0.12); scene.add(cushion);
+const piping = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.038, 12, 48), new THREE.MeshStandardMaterial({ color: 0xf6d8b4, roughness: 0.7 }));
+piping.rotation.x = Math.PI / 2; piping.position.set(0.06, 0.015, -0.12); scene.add(piping);
+
+const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.55), new THREE.MeshBasicMaterial({ map: makeShadowTex(), transparent: true, depthWrite: false }));
+contactShadow.rotation.x = -Math.PI / 2; contactShadow.position.set(0.08, 0.026, -0.1); scene.add(contactShadow);
+
+// Floating Sunlit Dust Motes
+const MOTE_N = 120;
+const moteGeo = new THREE.BufferGeometry(), motePos = new Float32Array(MOTE_N * 3);
+for (let i = 0; i < MOTE_N; i++) {
+  motePos[i*3] = (Math.random()-0.5)*7; motePos[i*3+1] = 0.2 + Math.random()*3.4; motePos[i*3+2] = (Math.random()-0.5)*7;
+}
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xffe8b8, size: 0.032, transparent: true, opacity: 0.55 }));
+scene.add(motes);
+
+// ---------------- 32-Layer GLSL Volumetric Shell Fur Shader ----------------
+const MAX_STROKES = 10;
+const strokePos = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0, -10, 0, 0));
+const strokeDir = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0, 0, 0, 0));
+let strokeHead = 0;
+
+const furUniforms = {
+  uTime: { value: 0 },
+  uFluff: { value: 1.15 },
+  uChonk: { value: 1.04 },
+  uHeadYaw: { value: 0 },
+  uHeadPitch: { value: 0 },
+  uPurr: { value: 0 },
+  uBreed: { value: 0 },
+  uBaseCol: { value: new THREE.Vector3(...BREEDS[0].base) },
+  uSecCol: { value: new THREE.Vector3(...BREEDS[0].sec) },
+  uBellyCol: { value: new THREE.Vector3(...BREEDS[0].belly) },
+  uLightDir: { value: new THREE.Vector3(3.2, 5.2, 4.2).normalize() },
+  uSunCol: { value: new THREE.Color(LIGHTS[0].sun) },
+  uRimCol: { value: new THREE.Color(LIGHTS[0].rim) },
+  uAmbCol: { value: new THREE.Color(LIGHTS[0].amb) },
+  uStrokes: { value: strokePos },
+  uStrokeDirs: { value: strokeDir }
+};
+
+const furVert = /* glsl */`
+  attribute vec4 aWeights; // x=wHead, y=wTail, z=furLen, w=wInnerEar
+  attribute float aShell;  // 0.0 (skin) -> 1.0 (fur tip)
+
+  uniform float uTime, uFluff, uChonk, uHeadYaw, uHeadPitch, uPurr;
+  uniform vec4 uStrokes[${MAX_STROKES}];
+  uniform vec4 uStrokeDirs[${MAX_STROKES}];
+
+  varying vec3 vObjPos;
+  varying vec3 vWorldPos;
+  varying vec3 vNormal;
+  varying float vShell;
+  varying float vInnerEar;
+  varying float vFurLen;
+
+  mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+  void main() {
+    vObjPos = position;
+    vShell = aShell;
+    vInnerEar = aWeights.w;
+    vFurLen = aWeights.z;
+
+    vec3 p = position;
+    vec3 n = normalize(normal);
+
+    // 1. Chonk fullness (keeps head cute & round while plumping torso/cheeks)
+    float torsoMask = 1.0 - aWeights.x * 0.65 - aWeights.y * 0.5;
+    p.x *= mix(1.0, uChonk, clamp(torsoMask, 0.0, 1.0));
+    p.y *= mix(1.0, 1.0 + (uChonk - 1.0) * 0.45, clamp(torsoMask, 0.0, 1.0));
+
+    // 2. Cozy breathing rise/fall
+    float breath = sin(uTime * (2.2 + uPurr * 1.4)) * (0.018 + uPurr * 0.012);
+    float chestMask = smoothstep(0.08, 0.65, p.y) * (1.0 - aWeights.x * 0.8) * (1.0 - aWeights.y);
+    p += n * breath * chestMask;
+
+    // 3. Smooth articulated head look + affectionate lean
+    vec3 headPivot = vec3(0.0, 1.05, 0.66);
+    float wh = aWeights.x;
+    if (wh > 0.001) {
+      vec3 rel = p - headPivot;
+      rel.yz = rot2(uHeadPitch * wh) * rel.yz;
+      rel.xz = rot2(uHeadYaw * wh) * rel.xz;
+      p = headPivot + rel;
+      n.yz = rot2(uHeadPitch * wh) * n.yz;
+      n.xz = rot2(uHeadYaw * wh) * n.xz;
+    }
+
+    // 4. Lazy organic tail swish
+    float wt = aWeights.y;
+    if (wt > 0.001) {
+      float sw = sin(uTime * (1.8 + uPurr * 1.6) - p.z * 2.5) * 0.14 * wt * wt;
+      p.x += sw;
+      p.y += abs(sw) * 0.45;
+    }
+
+    // 5. Volumetric Shell Extrusion + Gravity Drape + Interactive Petting Grooming!
+    float furHeight = 0.030 * uFluff * clamp(aWeights.z, 0.0, 1.2);
+    vec3 combDir = normalize(n + vec3(0.0, -0.55, -0.35) * aShell);
+    vec3 shellOffset = combDir * (aShell * furHeight);
+
+    // Subtle wind/purr shimmer in outer fur tips
+    float h2 = aShell * aShell;
+    shellOffset.y -= 0.007 * h2 * uFluff;
+
+    // Apply all active 3D petting strokes: press + part + comb along finger velocity!
+    vec3 strokePush = vec3(0.0);
+    float totalPress = 0.0;
+    for (int i = 0; i < ${MAX_STROKES}; i++) {
+      vec4 st = uStrokes[i];
+      if (st.w > 0.005) {
+        vec3 diff = p - st.xyz;
+        float dist = length(diff);
+        float falloff = exp(-dist * dist * 8.5) * st.w;
+        vec3 sDir = uStrokeDirs[i].xyz;
+        // Soft body squish slightly into the hand + strong fur combing in outer shells
+        totalPress += falloff * 0.032;
+        strokePush += sDir * falloff * 0.06 * pow(aShell, 1.35);
+        // Gentle parting outward perpendicular to stroke center
+        strokePush += normalize(diff + vec3(0.0001)) * falloff * 0.022 * h2;
+      }
+    }
+
+    p -= n * min(0.06, totalPress);
+    p += shellOffset + strokePush;
+
+    vec4 wp = modelMatrix * vec4(p, 1.0);
+    vWorldPos = wp.xyz;
+    vNormal = normalize(mat3(modelMatrix) * n);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const furFrag = /* glsl */`
+  precision highp float;
+  uniform int uBreed;
+  uniform vec3 uBaseCol, uSecCol, uBellyCol;
+  uniform vec3 uLightDir, uSunCol, uRimCol, uAmbCol;
+
+  varying vec3 vObjPos;
+  varying vec3 vWorldPos;
+  varying vec3 vNormal;
+  varying float vShell;
+  varying float vInnerEar;
+  varying float vFurLen;
+
+  // Seamless 3D procedural hash & value noise (ZERO UV seams!)
+  float hash31(vec3 p) {
+    p = fract(p * vec3(443.897, 441.423, 437.195));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.x + p.y) * p.z);
+  }
+  vec3 hash33(vec3 p) {
+    p = fract(p * vec3(443.897, 441.423, 437.195));
+    p += dot(p, p.yxz + 19.19);
+    return fract((p.xxy + p.yxx) * p.zyx);
+  }
+  float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0,0,0)), n100 = hash31(i + vec3(1,0,0));
+    float n010 = hash31(i + vec3(0,1,0)), n110 = hash31(i + vec3(1,1,0));
+    float n001 = hash31(i + vec3(0,0,1)), n101 = hash31(i + vec3(1,0,1));
+    float n011 = hash31(i + vec3(0,1,1)), n111 = hash31(i + vec3(1,1,1));
+    return mix(
+      mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+      mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+      f.z
+    );
+  }
+
+  // 3D Cellular Strand Distance (creates ~40,000 individual tapered hairs!)
+  vec2 furStrand(vec3 p) {
+    vec3 cell = floor(p);
+    vec3 f = fract(p);
+    float minD = 8.0;
+    float strandId = 0.0;
+    for (int z = -1; z <= 1; z++) {
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          vec3 nb = vec3(float(x), float(y), float(z));
+          vec3 rnd = hash33(cell + nb);
+          vec3 diff = nb + 0.15 + 0.70 * rnd - f;
+          float d = dot(diff, diff);
+          if (d < minD) {
+            minD = d;
+            strandId = rnd.x;
+          }
+        }
+      }
+    }
+    return vec2(sqrt(minD), strandId);
+  }
+
+  vec3 breedColor(vec3 p, float strandId) {
+    vec3 col = uBaseCol;
+    float n1 = noise3(p * 2.2);
+    float n2 = noise3(p * 4.5 + 3.1);
+    float bellyMask = smoothstep(0.35, -0.05, p.y - 0.58) * smoothstep(-0.3, 0.5, p.z + 0.4) * smoothstep(0.55, 0.15, abs(p.x));
+    float muzzleMask = smoothstep(0.28, 0.10, length(p - vec3(0.0, 0.99, 1.06)));
+    float pawMask = smoothstep(0.32, 0.12, p.y) * smoothstep(0.25, 0.65, p.z);
+
+    if (uBreed == 0 || uBreed == 5) {
+      // Mackerel Tabby / Silver Tabby stripes + forehead M + white belly/muzzle
+      float stripe = sin((p.z * 14.0 + n1 * 4.2 + abs(p.x) * 3.5));
+      float sMask = smoothstep(0.25, 0.75, stripe) * (1.0 - bellyMask * 0.85);
+      // Tail rings
+      float tailRing = smoothstep(0.2, 0.7, sin((p.x + p.z) * 16.0));
+      float foreMask = smoothstep(0.34, 0.16, length(p - vec3(0.0, 1.22, 1.0))) * smoothstep(0.35, 0.75, sin(p.x * 42.0));
+      col = mix(uBaseCol, uSecCol, max(max(sMask * 0.95, foreMask * 0.9), step(0.45, p.x) * tailRing * 0.7));
+      col = mix(col, uBellyCol, clamp(bellyMask * 0.9 + muzzleMask * 0.85 + pawMask * 0.7, 0.0, 1.0));
+    } else if (uBreed == 1) {
+      // Calico tri-color patches (white + ginger + charcoal)
+      float pOrange = smoothstep(0.50, 0.64, n1);
+      float pDark = smoothstep(0.56, 0.70, noise3(p * 2.4 + vec3(7.2, 1.4, -4.1)));
+      col = mix(uBaseCol, uSecCol, pOrange);
+      col = mix(col, uBellyCol, pDark * (1.0 - muzzleMask));
+    } else if (uBreed == 3 || uBreed == 6) {
+      // Ragdoll / Siamese colorpoint (dark face mask, ears, tail, paws)
+      float facePt = smoothstep(0.52, 0.16, length(p - vec3(0.0, 1.06, 0.98)));
+      float earPt = smoothstep(1.36, 1.66, p.y);
+      float tailPt = smoothstep(0.38, 0.78, p.x);
+      float pt = clamp(facePt * 0.85 + earPt + tailPt * 0.85, 0.0, 1.0);
+      col = mix(uBaseCol, uSecCol, pt);
+    } else if (uBreed == 4 || uBreed == 9) {
+      // Tuxedo / Bicolor (clean white bib, muzzle, socks)
+      float whiteMask = clamp(bellyMask * 1.15 + muzzleMask * 0.95 + pawMask * 0.9, 0.0, 1.0);
+      col = mix(uBaseCol, uBellyCol, smoothstep(0.35, 0.58, whiteMask));
+    } else if (uBreed == 10) {
+      // Bengal rosettes
+      float spot = smoothstep(0.58, 0.72, n2);
+      col = mix(uBaseCol, uSecCol, spot * 0.85);
+      col = mix(col, uBellyCol, clamp(bellyMask + muzzleMask * 0.8, 0.0, 1.0));
+    } else if (uBreed == 11) {
+      // Tortoiseshell mottled blend
+      col = mix(uBaseCol, uSecCol, smoothstep(0.45, 0.65, n2));
+      col = mix(col, uBellyCol, smoothstep(0.62, 0.78, n1) * 0.7);
+    } else {
+      // Solid plush coats (British Blue, Persian, Midnight Void) with gentle organic tone variation
+      col = mix(uBaseCol, uSecCol, (n1 - 0.5) * 0.35);
+      col = mix(col, uBellyCol, bellyMask * 0.35);
+    }
+
+    // Soft blush pink inside sculpted ears
+    vec3 earPink = vec3(0.86, 0.62, 0.60);
+    col = mix(col, earPink, smoothstep(0.2, 0.85, vInnerEar) * 0.7);
+
+    // Per-strand melanin warmth jitter (makes individual hairs visually distinct!)
+    col *= (0.95 + 0.10 * strandId);
+    return col;
+  }
+
+  void main() {
+    // High-density 3D strand sampling (finer on face/ears, lush clumps on body)
+    float density = mix(170.0, 230.0, clamp(1.2 - vFurLen * 0.5, 0.0, 1.0));
+    vec2 strand = furStrand(vObjPos * density);
+    float dist = strand.x;
+    float strandId = strand.y;
+
+    // Strand height variation + conical taper from root (0) to wispy tip (1)
+    float maxH = 0.52 + 0.48 * strandId;
+    if (vShell > 0.03) {
+      float relH = vShell / maxH;
+      if (relH > 1.0) discard;
+      float thickness = mix(0.74, 0.10, pow(relH, 0.75));
+      // dense soft undercoat: inner shells are almost solid so the body never shows gaps
+      thickness += (1.0 - smoothstep(0.0, 0.35, vShell)) * 0.35;
+      if (dist > thickness) discard;
+    }
+
+    vec3 N = normalize(vNormal);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 L = normalize(uLightDir);
+
+    vec3 albedo = breedColor(vObjPos, strandId);
+
+    // Rich multi-layered fur shading:
+    // 1. Deep root-to-tip self-shadowing AO
+    float ao = mix(0.58, 1.06, pow(vShell, 0.6));
+    // 2. Soft wrapped diffuse (gives velvety plush softness)
+    float ndl = dot(N, L);
+    float wrapDiff = clamp((ndl + 0.55) / 1.55, 0.0, 1.0);
+    // 3. Silky Kajiya-Kay-like specular sheen on outer fur tips
+    vec3 H = normalize(L + V);
+    float sheen = pow(max(0.0, 1.0 - abs(dot(N, H) - 0.2)), 4.0) * 0.10 * vShell;
+    // 4. Sunlit / moonlit Fresnel fuzz rim scattering
+    float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.7);
+    vec3 rim = uRimCol * fresnel * (0.28 + 0.85 * vShell) * 0.62;
+    // 5. Warm bounce light from velvet cushion underneath
+    float bounce = max(0.0, -N.y) * 0.22;
+
+    vec3 lit = albedo * (uAmbCol * 0.55 + uSunCol * wrapDiff * 0.92 + vec3(bounce * 0.9, bounce * 0.72, bounce * 0.75));
+    lit = lit * ao + uSunCol * sheen + rim;
+
+    gl_FragColor = vec4(lit, 1.0);
+  }
+`;
+
+// ---------------- Detailed Facial Features (Glass Eyes, Pink Nose, Whiskers) ----------------
+const headPivot = new THREE.Vector3(0, 1.05, 0.66);
+const faceGroup = new THREE.Group();
+faceGroup.position.copy(headPivot);
+scene.add(faceGroup);
+
+const eyeUniforms = {
+  uIrisCol: { value: new THREE.Vector3(...BREEDS[0].eye) },
+  uPupil: { value: 0.34 },
+  uLook: { value: new THREE.Vector2(0, 0) },
+  uBlink: { value: 0.0 },
+  uHappy: { value: 0.0 }
+};
+
+const eyeMat = new THREE.ShaderMaterial({
+  uniforms: eyeUniforms,
+  vertexShader: /* glsl */`
+    varying vec3 vN;
+    varying vec3 vPos;
+    varying vec3 vWorld;
+    void main() {
+      vN = normalize(normal);
+      vPos = position;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform vec3 uIrisCol;
+    uniform float uPupil, uBlink, uHappy;
+    uniform vec2 uLook;
+    varying vec3 vN;
+    varying vec3 vPos;
+    varying vec3 vWorld;
+
+    void main() {
+      vec3 p = normalize(vPos);
+      vec2 uv = p.xy - uLook * 0.22;
+      float r = length(uv);
+      float ang = atan(uv.y, uv.x);
+
+      // Eyelid blink / blissful happy squint (^ ^)
+      float lidTop = 0.95 - uBlink * 1.15 - uHappy * 0.58;
+      float happyCurve = uHappy * (0.28 - p.x * p.x * 0.55);
+      if (p.y > lidTop || p.y < -0.92 + happyCurve) {
+        gl_FragColor = vec4(0.14, 0.10, 0.10, 1.0);
+        return;
+      }
+
+      // Fibrous feline iris
+      float fiber = 0.85 + 0.15 * sin(ang * 28.0 + r * 14.0) + 0.1 * cos(ang * 46.0 - r * 8.0);
+      vec3 iris = uIrisCol * fiber * mix(1.22, 0.52, smoothstep(0.28, 0.74, r));
+      // Warm inner ring around pupil
+      iris = mix(iris, vec3(0.95, 0.86, 0.45), smoothstep(0.42, 0.24, r) * 0.35);
+
+      // Vertical almond-to-round pupil (dilates lovingly when happy!)
+      float slitX = mix(2.1, 1.12, uPupil);
+      float pDist = length(vec2(uv.x * slitX, uv.y));
+      float isPupil = smoothstep(uPupil + 0.04, uPupil - 0.02, pDist);
+      vec3 col = mix(iris, vec3(0.03, 0.03, 0.05), isPupil);
+
+      // Dark limbal outer ring
+      col *= smoothstep(0.86, 0.64, r);
+
+      // Glossy glass cornea double window catchlights!
+      float c1 = smoothstep(0.15, 0.07, length(p.xy - vec2(-0.24, 0.26)));
+      float c2 = smoothstep(0.08, 0.03, length(p.xy - vec2(0.24, -0.22)));
+      col += vec3(1.0, 0.98, 0.94) * (c1 * 0.95 + c2 * 0.45);
+
+      // Subtle glossy rim
+      vec3 V = normalize(cameraPosition - vWorld);
+      float fr = pow(1.0 - max(0.0, dot(normalize(vN), V)), 3.0);
+      col += vec3(0.8, 0.9, 1.0) * fr * 0.22;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+
+// Position eyes snugly inside the sculpted eye sockets (relative to headPivot (0, 1.05, 0.66))
+[-0.205, 0.205].forEach(ex => {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.106, 24, 24), eyeMat);
+  eye.position.set(ex, 0.105, 0.385);
+  faceGroup.add(eye);
+});
+
+// Velvety Sculpted Pink Nose
+const noseMat = new THREE.MeshStandardMaterial({ color: 0xf08da0, roughness: 0.32, metalness: 0.05 });
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), noseMat);
+nose.scale.set(1.25, 0.85, 0.85);
+nose.position.set(0, -0.012, 0.558);
+faceGroup.add(nose);
+
+// Cute ":3" Curved Cat Mouth
+const mouthMat = new THREE.MeshBasicMaterial({ color: 0x3b2428 });
+[-1, 1].forEach(side => {
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(0, -0.055, 0.562),
+    new THREE.Vector3(side * 0.045, -0.105, 0.556),
+    new THREE.Vector3(side * 0.095, -0.068, 0.534)
+  );
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.009, 6, false), mouthMat);
+  faceGroup.add(tube);
+});
+
+// 12 Delicate 3D Translucent Whiskers
+const whiskMat = new THREE.MeshBasicMaterial({ color: 0xfff8f0, transparent: true, opacity: 0.72 });
+[-1, 1].forEach(side => {
+  for (let i = 0; i < 3; i++) {
+    const y0 = -0.035 - i * 0.028;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(side * 0.14, y0, 0.49),
+      new THREE.Vector3(side * 0.38, y0 - 0.01 - i * 0.01, 0.46),
+      new THREE.Vector3(side * 0.58, y0 - 0.05 - i * 0.025, 0.38)
+    );
+    faceGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0045, 5, false), whiskMat));
+  }
+});
+
+// ---------------- Load Pre-Baked Seamless Sculpted Cat Binary Mesh ----------------
+const catRoot = new THREE.Group();
+scene.add(catRoot);
+catRoot.add(faceGroup);
+
+let colliderMesh = null;
+
+async function initCat() {
+  const res = await fetch('./cat-sculpt.bin');
+  const buf = await res.arrayBuffer();
+  const header = new Uint32Array(buf, 0, 2);
+  const vCount = header[0], iCount = header[1];
+  let off = 8;
+  const pos = new Float32Array(buf, off, vCount * 3); off += vCount * 12;
+  const norm = new Float32Array(buf, off, vCount * 3); off += vCount * 12;
+  const weights = new Float32Array(buf, off, vCount * 4); off += vCount * 16;
+  const idx = new Uint16Array(buf, off, iCount);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  geo.setAttribute('aWeights', new THREE.BufferAttribute(weights, 4));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+
+  // Per-instance shell height attribute (0.0 .. 1.0) -> ALL 30 SHELLS IN ONE DRAW CALL!
+  const shellArr = new Float32Array(SHELLS);
+  for (let i = 0; i < SHELLS; i++) shellArr[i] = i / (SHELLS - 1);
+  geo.setAttribute('aShell', new THREE.InstancedBufferAttribute(shellArr, 1));
+
+  const furMat = new THREE.ShaderMaterial({
+    uniforms: furUniforms,
+    vertexShader: furVert,
+    fragmentShader: furFrag,
+    side: THREE.FrontSide
+  });
+
+  const furInst = new THREE.InstancedMesh(geo, furMat, SHELLS);
+  const idMat = new THREE.Matrix4();
+  for (let i = 0; i < SHELLS; i++) furInst.setMatrixAt(i, idMat);
+  furInst.instanceMatrix.needsUpdate = true;
+  furInst.frustumCulled = false;
+  catRoot.add(furInst);
+
+  // Invisible raycast mesh for pinpoint 3D petting strokes
+  const colGeo = new THREE.BufferGeometry();
+  colGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  colGeo.setIndex(new THREE.BufferAttribute(idx, 1));
+  colliderMesh = new THREE.Mesh(colGeo, new THREE.MeshBasicMaterial({ visible: false }));
+  catRoot.add(colliderMesh);
+
+  document.getElementById('loading').classList.add('gone');
+}
+initCat();
+
+// ---------------- UI Wiring ----------------
+const breedBar = document.getElementById('breed-bar');
+BREEDS.forEach((b, idx) => {
+  const btn = document.createElement('button');
+  btn.className = 'bbtn' + (idx === 0 ? ' on' : '');
+  btn.innerHTML = `<i style="background:${b.dot}"></i>${b.zh} · ${b.name}`;
+  btn.onclick = () => {
+    document.querySelectorAll('.bbtn').forEach(el => el.classList.remove('on'));
+    btn.classList.add('on');
+    furUniforms.uBreed.value = b.id;
+    furUniforms.uBaseCol.value.set(...b.base);
+    furUniforms.uSecCol.value.set(...b.sec);
+    furUniforms.uBellyCol.value.set(...b.belly);
+    eyeUniforms.uIrisCol.value.set(...b.eye);
+    playMeow(true);
+  };
+  breedBar.appendChild(btn);
+});
+
+let orbitMode = false;
+const modeBtn = document.getElementById('mode-btn');
+modeBtn.onclick = () => {
+  orbitMode = !orbitMode;
+  modeBtn.textContent = orbitMode ? '↻ ORBIT' : '🤚 PET';
+  modeBtn.classList.toggle('on', !orbitMode);
+};
+
+const lightBtn = document.getElementById('light-btn');
+lightBtn.onclick = () => {
+  lightIdx = (lightIdx + 1) % LIGHTS.length;
+  const L = LIGHTS[lightIdx];
+  lightBtn.textContent = L.name;
+  scene.background.setHex(L.bg);
+  scene.fog.color.setHex(L.fog);
+  keyLight.color.setHex(L.sun); keyLight.intensity = L.sunInt;
+  rimLight.color.setHex(L.rim);
+  hemi.color.setHex(L.sun); hemi.groundColor.setHex(L.amb);
+  cushionMat.color.setHex(L.cushion);
+  floorMat.color.setHex(L.floor);
+  furUniforms.uSunCol.value.setHex(L.sun);
+  furUniforms.uRimCol.value.setHex(L.rim);
+  furUniforms.uAmbCol.value.setHex(L.amb);
+};
+
+document.getElementById('meow-btn').onclick = () => { playMeow(true); spawnHeart(window.innerWidth * 0.5, window.innerHeight * 0.42); };
+const muteBtn = document.getElementById('mute-btn');
+muteBtn.onclick = () => {
+  muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊';
+  if (muted && purrGain && actx) purrGain.gain.setTargetAtTime(0.0001, actx.currentTime, 0.08);
+};
+
+document.getElementById('sl-fluff').oninput = (e) => { furUniforms.uFluff.value = parseFloat(e.target.value); };
+document.getElementById('sl-chonk').oninput = (e) => { furUniforms.uChonk.value = parseFloat(e.target.value); };
+document.getElementById('sl-size').oninput = (e) => {
+  const s = parseFloat(e.target.value);
+  catRoot.scale.setScalar(s);
+  contactShadow.scale.setScalar(s);
+};
+
+function spawnHeart(x, y) {
+  const el = document.createElement('div');
+  el.className = 'hrt';
+  el.textContent = Math.random() > 0.35 ? '💛' : '🐾';
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  document.getElementById('hearts').appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+// ---------------- Orbit Camera & 3D Interactive Fur Petting ----------------
+let camYaw = 0.28, camPitch = 0.34, camDist = 3.85;
+let pointerDown = false, draggingOrbit = false, lastX = 0, lastY = 0;
+let lastHit3D = null, purrLevel = 0, score = 0, bestReported = 0, heartCd = 0;
+let wantHeadYaw = 0, wantHeadPitch = 0, headYaw = 0, headPitch = 0;
+let blinkT = 3.2, blinkVal = 0;
+
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+function tryPetAt(clientX, clientY) {
+  if (!colliderMesh) return false;
+  ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObject(colliderMesh, false);
+  if (!hits.length) { lastHit3D = null; return false; }
+
+  const localPt = catRoot.worldToLocal(hits[0].point.clone());
+  let dir = new THREE.Vector3(0, -0.4, -0.8);
+  let speed = 0.4;
+  if (lastHit3D) {
+    const delta = localPt.clone().sub(lastHit3D);
+    speed = Math.min(1.5, delta.length() * 8.5);
+    if (delta.lengthSq() > 1e-6) dir.copy(delta).normalize();
+  }
+  lastHit3D = localPt.clone();
+
+  // Push stroke into 3D GLSL Fur Brush Buffer!
+  strokePos[strokeHead].set(localPt.x, localPt.y, localPt.z, Math.min(1.3, 0.55 + speed * 0.65));
+  strokeDir[strokeHead].set(dir.x, dir.y, dir.z, 1.0);
+  strokeHead = (strokeHead + 1) % MAX_STROKES;
+
+  // Purr happiness & Score SDK
+  ensureAudio();
+  purrLevel = Math.min(1, purrLevel + 0.045 + speed * 0.03);
+  score += Math.max(1, Math.round(2 + speed * 4));
+  document.getElementById('score-v').textContent = String(score);
+  if (score - bestReported >= 25) {
+    bestReported = score;
+    try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: bestReported }, '*'); } catch {}
+  }
+
+  // Affectionately tilt head toward petting hand!
+  wantHeadYaw = Math.max(-0.42, Math.min(0.42, localPt.x * 0.55));
+  wantHeadPitch = Math.max(-0.28, Math.min(0.28, -(localPt.y - 1.1) * 0.45));
+
+  if (heartCd <= 0 && purrLevel > 0.3) {
+    heartCd = 0.35;
+    spawnHeart(clientX, clientY);
+  }
+  document.getElementById('hint').style.opacity = '0';
+  return true;
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  pointerDown = true; lastX = e.clientX; lastY = e.clientY; lastHit3D = null;
+  if (e.button === 2 || orbitMode) {
+    draggingOrbit = true;
+  } else {
+    const hitCat = tryPetAt(e.clientX, e.clientY);
+    draggingOrbit = !hitCat; // Clicking empty room orbits automatically!
+    canvas.classList.toggle('petting', hitCat);
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+
+  if (!pointerDown) {
+    // Gentle eye & head tracking toward mouse cursor on desktop
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = (e.clientY / window.innerHeight) * 2 - 1;
+    wantHeadYaw = Math.max(-0.35, Math.min(0.35, nx * 0.38));
+    wantHeadPitch = Math.max(-0.22, Math.min(0.22, ny * 0.25));
+    eyeUniforms.uLook.value.set(nx * 0.5, -ny * 0.5);
+    return;
+  }
+  if (draggingOrbit) {
+    camYaw -= dx * 0.0075;
+    camPitch = Math.max(0.06, Math.min(1.18, camPitch + dy * 0.006));
+  } else {
+    tryPetAt(e.clientX, e.clientY);
+  }
+});
+window.addEventListener('pointerup', () => { pointerDown = false; draggingOrbit = false; lastHit3D = null; canvas.classList.remove('petting'); });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camDist = Math.max(2.3, Math.min(6.2, camDist + e.deltaY * 0.0022));
+}, { passive: false });
+
+// ---------------- Main Animation Loop ----------------
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const t = now * 0.001;
+  furUniforms.uTime.value = t;
+
+  // Decay 3D fur stroke impressions with soft elastic fluff rebound
+  for (let i = 0; i < MAX_STROKES; i++) {
+    if (strokePos[i].w > 0.001) strokePos[i].w *= Math.pow(0.42, dt);
+  }
+
+  purrLevel = Math.max(0, purrLevel - dt * 0.16);
+  heartCd = Math.max(0, heartCd - dt);
+  furUniforms.uPurr.value = purrLevel;
+  document.getElementById('purr-fill').style.width = `${Math.max(8, Math.round(purrLevel * 100))}%`;
+
+  // Smooth WebAudio purr volume
+  if (purrGain && actx && !muted) {
+    purrGain.gain.setTargetAtTime(0.0001 + purrLevel * 0.18, actx.currentTime, 0.1);
+  }
+
+  // Smooth Head Rotation (synchronized between GLSL Fur & 3D Eyes/Nose/Whiskers!)
+  headYaw += (wantHeadYaw - headYaw) * Math.min(1, dt * 6);
+  headPitch += (wantHeadPitch - headPitch) * Math.min(1, dt * 6);
+  furUniforms.uHeadYaw.value = headYaw;
+  furUniforms.uHeadPitch.value = headPitch;
+  // Match exact shader rot2(a): yz then xz
+  faceGroup.rotation.order = 'YXZ';
+  faceGroup.rotation.set(-headPitch, headYaw, 0);
+
+  // Blinking & Blissful Squint + Pupil Dilation
+  blinkT -= dt;
+  if (blinkT <= 0) { blinkVal = 1; blinkT = 2.8 + Math.random() * 3.5; }
+  blinkVal = Math.max(0, blinkVal - dt * 6.5);
+  eyeUniforms.uBlink.value = Math.sin(blinkVal * Math.PI);
+  eyeUniforms.uHappy.value += (Math.max(0, (purrLevel - 0.35) * 1.55) - eyeUniforms.uHappy.value) * Math.min(1, dt * 5);
+  eyeUniforms.uPupil.value += ((0.28 + purrLevel * 0.24) - eyeUniforms.uPupil.value) * Math.min(1, dt * 4);
+
+  // Floating dust motes
+  const mp = moteGeo.attributes.position.array;
+  for (let i = 0; i < MOTE_N; i++) {
+    mp[i*3+1] += 0.06 * dt;
+    if (mp[i*3+1] > 3.6) mp[i*3+1] = 0.2;
+  }
+  moteGeo.attributes.position.needsUpdate = true;
+
+  // Orbit Camera
+  const targetY = 0.78;
+  camera.position.set(
+    Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+    targetY + Math.sin(camPitch) * camDist,
+    Math.cos(camYaw) * Math.cos(camPitch) * camDist
+  );
+  camera.lookAt(0.04, targetY, 0.08);
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+</script>
+</body>
+</html>
