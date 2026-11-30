@@ -144,7 +144,7 @@ const SHELLS = isMobile ? 22 : 30;
 
 // ---------------- 12 Authentic 3D Coat Breeds ----------------
 const BREEDS = [
-  { id: 0,  name: 'Orange Tabby', zh: '橘猫',    dot: '#e68a38', base: [0.88, 0.50, 0.20], sec: [0.58, 0.25, 0.08], belly: [0.98, 0.90, 0.78], eye: [0.35, 0.78, 0.34] },
+  { id: 0,  name: 'Orange Tabby', zh: '橘猫',    dot: '#e68a38', base: [0.93, 0.62, 0.30], sec: [0.76, 0.38, 0.15], belly: [0.98, 0.90, 0.78], eye: [0.55, 0.72, 0.30] },
   { id: 1,  name: 'Calico',       zh: '三花',    dot: '#f4a261', base: [0.96, 0.94, 0.90], sec: [0.88, 0.44, 0.16], belly: [0.16, 0.14, 0.15], eye: [0.88, 0.66, 0.18] },
   { id: 2,  name: 'British Blue', zh: '英短蓝猫', dot: '#6e7c8c', base: [0.46, 0.51, 0.58], sec: [0.35, 0.40, 0.47], belly: [0.58, 0.62, 0.68], eye: [0.95, 0.62, 0.14] },
   { id: 3,  name: 'Ragdoll',      zh: '布偶猫',  dot: '#e8dfd5', base: [0.96, 0.93, 0.89], sec: [0.34, 0.25, 0.20], belly: [0.98, 0.96, 0.93], eye: [0.24, 0.62, 0.98] },
@@ -361,13 +361,13 @@ const furVert = /* glsl */`
     }
 
     // 5. Volumetric Shell Extrusion + Gravity Drape + Interactive Petting Grooming!
-    float furHeight = 0.082 * uFluff * aWeights.z;
-    vec3 combDir = normalize(n + vec3(0.0, -0.34, -0.26) * aShell);
+    float furHeight = 0.030 * uFluff * clamp(aWeights.z, 0.0, 1.2);
+    vec3 combDir = normalize(n + vec3(0.0, -0.55, -0.35) * aShell);
     vec3 shellOffset = combDir * (aShell * furHeight);
 
     // Subtle wind/purr shimmer in outer fur tips
     float h2 = aShell * aShell;
-    shellOffset.y -= 0.018 * h2 * uFluff;
+    shellOffset.y -= 0.007 * h2 * uFluff;
 
     // Apply all active 3D petting strokes: press + part + comb along finger velocity!
     vec3 strokePush = vec3(0.0);
@@ -381,7 +381,7 @@ const furVert = /* glsl */`
         vec3 sDir = uStrokeDirs[i].xyz;
         // Soft body squish slightly into the hand + strong fur combing in outer shells
         totalPress += falloff * 0.032;
-        strokePush += sDir * falloff * 0.095 * pow(aShell, 1.35);
+        strokePush += sDir * falloff * 0.06 * pow(aShell, 1.35);
         // Gentle parting outward perpendicular to stroke center
         strokePush += normalize(diff + vec3(0.0001)) * falloff * 0.022 * h2;
       }
@@ -472,7 +472,8 @@ const furFrag = /* glsl */`
       float sMask = smoothstep(0.25, 0.75, stripe) * (1.0 - bellyMask * 0.85);
       // Tail rings
       float tailRing = smoothstep(0.2, 0.7, sin((p.x + p.z) * 16.0));
-      col = mix(uBaseCol, uSecCol, max(sMask * 0.75, step(0.45, p.x) * tailRing * 0.6));
+      float foreMask = smoothstep(0.34, 0.16, length(p - vec3(0.0, 1.22, 1.0))) * smoothstep(0.35, 0.75, sin(p.x * 42.0));
+      col = mix(uBaseCol, uSecCol, max(max(sMask * 0.95, foreMask * 0.9), step(0.45, p.x) * tailRing * 0.7));
       col = mix(col, uBellyCol, clamp(bellyMask * 0.9 + muzzleMask * 0.85 + pawMask * 0.7, 0.0, 1.0));
     } else if (uBreed == 1) {
       // Calico tri-color patches (white + ginger + charcoal)
@@ -507,17 +508,17 @@ const furFrag = /* glsl */`
     }
 
     // Soft blush pink inside sculpted ears
-    vec3 earPink = vec3(0.94, 0.62, 0.66);
-    col = mix(col, earPink, smoothstep(0.15, 0.75, vInnerEar));
+    vec3 earPink = vec3(0.86, 0.62, 0.60);
+    col = mix(col, earPink, smoothstep(0.2, 0.85, vInnerEar) * 0.7);
 
     // Per-strand melanin warmth jitter (makes individual hairs visually distinct!)
-    col *= (0.91 + 0.18 * strandId);
+    col *= (0.95 + 0.10 * strandId);
     return col;
   }
 
   void main() {
     // High-density 3D strand sampling (finer on face/ears, lush clumps on body)
-    float density = mix(64.0, 92.0, clamp(1.2 - vFurLen * 0.5, 0.0, 1.0));
+    float density = mix(170.0, 230.0, clamp(1.2 - vFurLen * 0.5, 0.0, 1.0));
     vec2 strand = furStrand(vObjPos * density);
     float dist = strand.x;
     float strandId = strand.y;
@@ -527,7 +528,9 @@ const furFrag = /* glsl */`
     if (vShell > 0.03) {
       float relH = vShell / maxH;
       if (relH > 1.0) discard;
-      float thickness = mix(0.56, 0.04, pow(relH, 0.85));
+      float thickness = mix(0.74, 0.10, pow(relH, 0.75));
+      // dense soft undercoat: inner shells are almost solid so the body never shows gaps
+      thickness += (1.0 - smoothstep(0.0, 0.35, vShell)) * 0.35;
       if (dist > thickness) discard;
     }
 
@@ -539,13 +542,13 @@ const furFrag = /* glsl */`
 
     // Rich multi-layered fur shading:
     // 1. Deep root-to-tip self-shadowing AO
-    float ao = mix(0.32, 1.05, pow(vShell, 0.68));
+    float ao = mix(0.58, 1.06, pow(vShell, 0.6));
     // 2. Soft wrapped diffuse (gives velvety plush softness)
     float ndl = dot(N, L);
     float wrapDiff = clamp((ndl + 0.55) / 1.55, 0.0, 1.0);
     // 3. Silky Kajiya-Kay-like specular sheen on outer fur tips
     vec3 H = normalize(L + V);
-    float sheen = pow(max(0.0, 1.0 - abs(dot(N, H) - 0.2)), 4.0) * 0.16 * vShell;
+    float sheen = pow(max(0.0, 1.0 - abs(dot(N, H) - 0.2)), 4.0) * 0.10 * vShell;
     // 4. Sunlit / moonlit Fresnel fuzz rim scattering
     float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.7);
     vec3 rim = uRimCol * fresnel * (0.28 + 0.85 * vShell) * 0.62;
