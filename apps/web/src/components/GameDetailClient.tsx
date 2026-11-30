@@ -3,7 +3,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { GameRecord, ReviewRecord, ScoreRecord } from "@synthplay/db";
+import {
+  SUPPORTED_LOCALES,
+  getLocalizedAiPromptNote,
+  getLocalizedGameTagline,
+  getLocalizedGameTitle,
+  type Locale,
+  t
+} from "@synthplay/i18n";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
+import { persistClientLocale, readClientLocaleCookie } from "@/lib/localeClient";
 import { ArcadeCabinetModal } from "./ArcadeCabinetModal";
 import { AdSenseSlot } from "./AdSenseSlot";
 import { TurnstileWidget } from "./TurnstileWidget";
@@ -14,13 +23,16 @@ export function GameDetailClient({
   game,
   initialReviews,
   initialScores = [],
-  relatedGames = []
+  relatedGames = [],
+  initialLocale = "en"
 }: {
   game: GameRecord;
   initialReviews: ReviewRecord[];
   initialScores?: ScoreRecord[];
   relatedGames?: GameRecord[];
+  initialLocale?: Locale;
 }) {
+  const [locale, setLocale] = useState<Locale>(initialLocale);
   const [playing, setPlaying] = useState(false);
   const playingRef = useRef(false);
   const modalPushedRef = useRef(false);
@@ -36,6 +48,23 @@ export function GameDetailClient({
   const [isFav, setIsFav] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const displayTitle = getLocalizedGameTitle(game, locale);
+  const displayTagline = getLocalizedGameTagline(game, locale);
+  const displayAiNote = getLocalizedAiPromptNote(game, locale);
+
+  // Keep locale in sync with synthplay_locale cookie across soft navigations / bfcache
+  useEffect(() => {
+    const saved = readClientLocaleCookie();
+    if (saved && saved !== locale) {
+      setLocale(saved);
+    }
+  }, []);
+
+  const handleLocaleChange = (next: Locale) => {
+    setLocale(next);
+    persistClientLocale(next);
+  };
 
   const refreshScores = useCallback(() => {
     fetch(`/api/scores?gameId=${encodeURIComponent(game.id)}`)
@@ -108,9 +137,9 @@ export function GameDetailClient({
       if (res.ok && data.review) {
         setReviews((prev) => [data.review, ...prev]);
         setComment("");
-        setMsg("Review published to PostgreSQL!");
+        setMsg(t(locale, "reviewPublishedMsg"));
       } else {
-        setMsg(data.error || "Could not submit review.");
+        setMsg(data.error || t(locale, "reviewFailedMsg"));
       }
     } finally {
       setSubmitting(false);
@@ -125,9 +154,9 @@ export function GameDetailClient({
   };
 
   const canonicalUrl = `https://synthplay.games/games/${game.slug}`;
-  const shareText = `Play ${game.title} free in your browser on SYNTHPLAY (${game.category}) — zero downloads!`;
+  const shareText = `Play ${displayTitle} free in your browser on SYNTHPLAY (${game.category}) — zero downloads!`;
   const xShareHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalUrl)}`;
-  const redditShareHref = `https://www.reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&title=${encodeURIComponent(`${game.title} — Free AI/HTML5 Browser Game on SYNTHPLAY`)}`;
+  const redditShareHref = `https://www.reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&title=${encodeURIComponent(`${displayTitle} — SYNTHPLAY`)}`;
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
@@ -145,10 +174,22 @@ export function GameDetailClient({
             </div>
             <div>
               <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>SYNTHPLAY</div>
-              <div className="font-mono sp-brand-sub">← BACK TO ARCADE HALL</div>
+              <div className="font-mono sp-brand-sub">← {t(locale, "backToArcade")}</div>
             </div>
           </Link>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <select
+              aria-label="Language"
+              value={locale}
+              onChange={(e) => handleLocaleChange(e.target.value as Locale)}
+              className="sp-select sp-ctrl-select font-mono"
+            >
+              {SUPPORTED_LOCALES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label} · {l.native}
+                </option>
+              ))}
+            </select>
             <a
               href={xShareHref}
               target="_blank"
@@ -156,7 +197,7 @@ export function GameDetailClient({
               className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl font-mono"
               style={{ textDecoration: "none" }}
             >
-              <span>POST ON X ↗</span>
+              <span>{t(locale, "postOnX")} ↗</span>
             </a>
             <a
               href={redditShareHref}
@@ -165,7 +206,7 @@ export function GameDetailClient({
               className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl font-mono"
               style={{ textDecoration: "none" }}
             >
-              <span>REDDIT ↗</span>
+              <span>{t(locale, "shareReddit")} ↗</span>
             </a>
             <button
               type="button"
@@ -176,14 +217,14 @@ export function GameDetailClient({
               }}
               onClick={handleToggleFav}
             >
-              <span>{isFav ? "★ SAVED" : "☆ SAVE"}</span>
+              <span>{isFav ? t(locale, "savedBtn") : t(locale, "saveBtn")}</span>
             </button>
             <button type="button" className="btn-steel sp-ctrl-pill font-mono" onClick={shareUrl}>
-              <span>{copied ? "COPIED!" : "COPY LINK"}</span>
+              <span>{copied ? t(locale, "copiedBtn") : t(locale, "copyLinkBtn")}</span>
             </button>
             <button type="button" className="btn-volt sp-signin-btn" onClick={openCabinet}>
               <IconPlay size={14} />
-              <span>PLAY FREE</span>
+              <span>{t(locale, "playFreeBtn")}</span>
             </button>
           </div>
         </div>
@@ -195,25 +236,25 @@ export function GameDetailClient({
           <div style={{ position: "relative", minHeight: 360, display: "flex", alignItems: "flex-end" }}>
             <img
               src={game.coverImage}
-              alt={game.title}
+              alt={displayTitle}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
             />
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(6,7,10,0.96) 0%, rgba(6,7,10,0.45) 55%, rgba(6,7,10,0.25) 100%)" }} />
             <div style={{ position: "relative", zIndex: 2, padding: 28, width: "100%", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 20 }}>
               <div>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.14em" }}>
-                  [{game.creatorCountryCode}] {game.category} · {game.playType.toUpperCase()} · 100% FREE ONLINE
+                  [{game.creatorCountryCode}] {game.category} · {game.playType.toUpperCase()} · {t(locale, "freeOnlineBadge")}
                 </div>
                 <h1 className="font-display" style={{ margin: "8px 0 10px", fontSize: "clamp(2rem, 4vw, 3.2rem)" }}>
-                  {game.title} <span style={{ color: "var(--ink-muted)", fontSize: "0.6em" }}>· {game.titleZh}</span>
+                  {displayTitle}
                 </h1>
                 <p style={{ maxWidth: 660, color: "#d5dae6", margin: 0, lineHeight: 1.6 }}>
-                  {game.taglineZh} — {game.tagline}
+                  {displayTagline}
                 </p>
               </div>
               <button type="button" className="btn-volt" onClick={openCabinet}>
                 <IconPlay size={16} />
-                <span>BOOT ARCADE CABINET</span>
+                <span>{t(locale, "bootArcadeCabinet")}</span>
               </button>
             </div>
           </div>
@@ -227,24 +268,24 @@ export function GameDetailClient({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
                 <div className="font-mono" style={{ fontSize: 12, fontWeight: 700, color: "var(--volt)", display: "flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
                   <IconTrophy size={15} />
-                  <span>GLOBAL LEADERBOARD · 全球高分榜 (TOP {Math.max(10, scores.length)})</span>
+                  <span>{t(locale, "globalLeaderboard")} (TOP {Math.max(10, scores.length)})</span>
                 </div>
                 <button type="button" className="btn-volt font-mono" onClick={openCabinet} style={{ padding: "6px 12px", fontSize: 11 }}>
                   <IconPlay size={11} />
-                  <span>CHALLENGE #1</span>
+                  <span>{t(locale, "challengeRank1")}</span>
                 </button>
               </div>
 
               {scores.length === 0 ? (
                 <div style={{ padding: "18px 14px", background: "#0a0c12", borderRadius: 8, border: "1px dashed var(--hairline)", textAlign: "center" }}>
                   <div className="font-display" style={{ fontSize: 15, color: "#fff", marginBottom: 4 }}>
-                    暂无上榜记录 · No High Scores Yet
+                    {t(locale, "noHighScoresTitle")}
                   </div>
                   <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 12 }}>
-                    立即开玩并点击 POST SCORE 成为本游戏全服第 1 名！
+                    {t(locale, "noHighScoresDesc")}
                   </div>
                   <button type="button" className="btn-volt font-mono" onClick={openCabinet} style={{ padding: "8px 16px", fontSize: 11 }}>
-                    PLAY &amp; CLAIM #1
+                    {t(locale, "playAndClaim1")}
                   </button>
                 </div>
               ) : (
@@ -285,10 +326,10 @@ export function GameDetailClient({
 
             <div className="cab-surface" style={{ padding: 22 }}>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 10 }}>
-                AI CREATION WORKFLOW &amp; TOOLCHAIN
+                {t(locale, "aiWorkflowTitle")}
               </div>
               <p style={{ margin: "0 0 14px", fontSize: 14, color: "#d5dae6", lineHeight: 1.6 }}>
-                {game.aiPromptNote || "Crafted with modern AI-assisted browser game tooling and hosted on Cloudflare R2 zero-egress edge."}
+                {displayAiNote}
               </p>
               <div className="font-mono" style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 11 }}>
                 {game.aiTools.map((tool) => (
@@ -301,20 +342,20 @@ export function GameDetailClient({
 
             <div className="cab-surface" style={{ padding: 22, display: "grid", gap: 12 }}>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", display: "flex", alignItems: "center", gap: 6 }}>
-                <IconShield size={14} /> SANDBOX VERIFICATION &amp; STATS
+                <IconShield size={14} /> {t(locale, "sandboxStatsTitle")}
               </div>
               <div className="font-mono" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
                 <div style={{ padding: 12, background: "#0a0c12", borderRadius: 6 }}>
                   <div style={{ fontSize: 18, fontWeight: 700, color: "var(--volt)" }}>{plays.toLocaleString()}</div>
-                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>VERIFIED PLAYS</div>
+                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>{t(locale, "verifiedPlays")}</div>
                 </div>
                 <div style={{ padding: 12, background: "#0a0c12", borderRadius: 6 }}>
                   <div style={{ fontSize: 18, fontWeight: 700, color: "var(--cyan)" }}>★ {game.rating.toFixed(2)}</div>
-                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>AVG RATING</div>
+                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>{t(locale, "avgRating")}</div>
                 </div>
                 <div style={{ padding: 12, background: "#0a0c12", borderRadius: 6 }}>
                   <div style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>{game.securityScore}/100</div>
-                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>SANDBOX SCORE</div>
+                  <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>{t(locale, "sandboxScore")}</div>
                 </div>
               </div>
 
@@ -325,9 +366,9 @@ export function GameDetailClient({
                     className="font-display"
                     style={{ fontSize: 14, fontWeight: 700, color: "var(--volt)", textDecoration: "none" }}
                   >
-                    @{game.creatorName} [{game.creatorCountryCode}] — VIEW CREATOR PROFILE ↗
+                    @{game.creatorName} [{game.creatorCountryCode}] — {t(locale, "viewCreatorProfile")} ↗
                   </Link>
-                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>0% platform commission · Direct creator tip</div>
+                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{t(locale, "zeroCommissionTip")}</div>
                 </div>
                 {game.creatorTipUrl && (
                   <a
@@ -337,7 +378,7 @@ export function GameDetailClient({
                     className="btn-crimson"
                     style={{ padding: "8px 14px", fontSize: 12 }}
                   >
-                    <IconSpark size={13} /> TIP CREATOR
+                    <IconSpark size={13} /> {t(locale, "tipCreatorBtn")}
                   </a>
                 )}
               </div>
@@ -347,21 +388,21 @@ export function GameDetailClient({
           {/* Community 4-Dimension Reviews */}
           <div className="cab-surface" style={{ padding: 22, display: "grid", gap: 16, alignContent: "start" }}>
             <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
-              COMMUNITY REVIEWS ({reviews.length})
+              {t(locale, "communityReviews")} ({reviews.length})
             </div>
 
             <form onSubmit={submitReview} style={{ display: "grid", gap: 10, paddingBottom: 14, borderBottom: "1px solid var(--hairline)" }}>
               <div className="font-mono" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, fontSize: 11 }}>
                 <label>
-                  GAMEPLAY: {gameplayScore}★
+                  {t(locale, "ratingGameplay")}: {gameplayScore}★
                   <input type="range" min={1} max={5} value={gameplayScore} onChange={(e) => setGameplayScore(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
                 <label>
-                  VISUALS: {visualScore}★
+                  {t(locale, "ratingVisuals")}: {visualScore}★
                   <input type="range" min={1} max={5} value={visualScore} onChange={(e) => setVisualScore(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
                 <label>
-                  AI MAGIC: {aiScore}★
+                  {t(locale, "ratingAiMagic")}: {aiScore}★
                   <input type="range" min={1} max={5} value={aiScore} onChange={(e) => setAiScore(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
               </div>
@@ -369,7 +410,7 @@ export function GameDetailClient({
                 className="sp-textarea"
                 rows={3}
                 required
-                placeholder="Share your thoughts on gameplay, visuals, or AI mechanics..."
+                placeholder={t(locale, "reviewPlaceholder")}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
@@ -377,7 +418,7 @@ export function GameDetailClient({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>{msg || ""}</span>
                 <button type="submit" className="btn-volt" style={{ padding: "8px 16px", fontSize: 12 }} disabled={submitting}>
-                  <span>{submitting ? "POSTING..." : "POST REVIEW"}</span>
+                  <span>{submitting ? t(locale, "postingReviewBtn") : t(locale, "postReviewBtn")}</span>
                 </button>
               </div>
             </form>
@@ -387,14 +428,16 @@ export function GameDetailClient({
                 <div key={r.id} style={{ padding: 12, borderRadius: 8, background: "#0a0c12", border: "1px solid var(--hairline)" }}>
                   <div className="font-mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 6 }}>
                     <span style={{ color: "#fff", fontWeight: 700 }}>@{r.authorName} [{r.authorCountry}]</span>
-                    <span style={{ color: "var(--volt)" }}>★ {r.rating}.0 (Play {r.gameplayScore} · Art {r.visualScore} · AI {r.aiScore})</span>
+                    <span style={{ color: "var(--volt)" }}>
+                      ★ {r.rating}.0 ({t(locale, "reviewTagPlay")} {r.gameplayScore} · {t(locale, "reviewTagArt")} {r.visualScore} · {t(locale, "reviewTagAi")} {r.aiScore})
+                    </span>
                   </div>
                   <p style={{ margin: 0, fontSize: 13, color: "#cfd5e3", lineHeight: 1.5 }}>{r.comment}</p>
                 </div>
               ))}
               {reviews.length === 0 && (
                 <div className="font-mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                  No reviews yet — be the first to rate this cabinet!
+                  {t(locale, "noReviewsYet")}
                 </div>
               )}
             </div>
@@ -406,48 +449,53 @@ export function GameDetailClient({
           <section style={{ marginTop: 36 }}>
             <div className="section-bar">
               <div>
-                <div className="section-index">NEXT CABINET // ZERO DOWNLOADS</div>
-                <h2 className="section-heading">MORE FREE GAMES TO PLAY NEXT</h2>
+                <div className="section-index">{t(locale, "nextCabinetKicker")}</div>
+                <h2 className="section-heading">{t(locale, "moreFreeGamesHeading")}</h2>
               </div>
               <Link href="/" className="btn-steel font-mono" style={{ padding: "8px 14px", fontSize: 11, textDecoration: "none" }}>
-                ALL GAMES →
+                {t(locale, "allGamesBtn")}
               </Link>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
-              {relatedGames.map((rg) => (
-                <Link
-                  key={rg.id}
-                  href={`/games/${rg.slug}`}
-                  className="arcade-card"
-                  style={{ textDecoration: "none", color: "inherit", display: "block" }}
-                >
-                  <div className="arcade-card-img-wrap">
-                    <img src={rg.coverImage} alt={rg.title} className="arcade-card-img" />
-                    <div className="arcade-card-play-overlay">
-                      <span className="font-mono" style={{ fontSize: 10, padding: "3px 7px", borderRadius: 4, background: "rgba(6,7,10,0.86)", border: "1px solid rgba(0,240,212,0.5)", color: "var(--cyan)" }}>
-                        [{rg.creatorCountryCode}] {rg.category}
-                      </span>
-                      <span className="play-chip">PLAY ▶</span>
+              {relatedGames.map((rg) => {
+                const rgTitle = getLocalizedGameTitle(rg, locale);
+                const rgTagline = getLocalizedGameTagline(rg, locale);
+                return (
+                  <Link
+                    key={rg.id}
+                    href={`/games/${rg.slug}`}
+                    className="arcade-card"
+                    style={{ textDecoration: "none", color: "inherit", display: "block" }}
+                  >
+                    <div className="arcade-card-img-wrap">
+                      <img src={rg.coverImage} alt={rgTitle} className="arcade-card-img" />
+                      <div className="arcade-card-play-overlay">
+                        <span className="font-mono" style={{ fontSize: 10, padding: "3px 7px", borderRadius: 4, background: "rgba(6,7,10,0.86)", border: "1px solid rgba(0,240,212,0.5)", color: "var(--cyan)" }}>
+                          [{rg.creatorCountryCode}] {rg.category}
+                        </span>
+                        <span className="play-chip">{t(locale, "playChip")}</span>
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ padding: "14px 16px" }}>
-                    <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{rg.title}</div>
-                    <p style={{ fontSize: 12, color: "var(--ink-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>{rg.tagline}</p>
-                  </div>
-                </Link>
-              ))}
+                    <div style={{ padding: "14px 16px" }}>
+                      <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{rgTitle}</div>
+                      <p style={{ fontSize: 12, color: "var(--ink-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>{rgTagline}</p>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         )}
 
         <div style={{ marginTop: 28 }}>
-          <AiToolsShelf compact />
+          <AiToolsShelf compact locale={locale} />
         </div>
 
         <AdSenseSlot
           slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_GAME}
           onOpenSponsor={() => { window.location.href = "/"; }}
-          label="GAME CABINET SPONSOR"
+          label={t(locale, "gameCabinetSponsor")}
+          locale={locale}
         />
       </main>
 
@@ -455,6 +503,7 @@ export function GameDetailClient({
         <ArcadeCabinetModal
           game={game}
           playerCountry="JP"
+          locale={locale}
           onClose={closeCabinet}
           onPlayCounted={(_id, total) => setPlays(total)}
           onOpenSponsor={() => { window.location.href = "/"; }}

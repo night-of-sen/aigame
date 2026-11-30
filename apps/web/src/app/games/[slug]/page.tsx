@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getGameHighScores, loadFullStore } from "@synthplay/db";
+import { detectServerLocale } from "@/lib/locale";
 import { GameDetailClient } from "@/components/GameDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ export default async function GameDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const store = await loadFullStore();
+  const [store, initialLocale] = await Promise.all([loadFullStore(), detectServerLocale()]);
   const game = store.games.find((g) => g.slug === slug || g.id === slug);
   if (!game) notFound();
 
@@ -148,6 +149,7 @@ export default async function GameDetailPage({
         initialReviews={reviews}
         initialScores={initialScores}
         relatedGames={relatedGames}
+        initialLocale={initialLocale}
       />
     </>
   );

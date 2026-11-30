@@ -1,12 +1,12 @@
 import React from "react";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import {
   USER_SESSION_COOKIE,
   computeCountryPowerRankings,
   loadFullStore,
   verifySessionToken
 } from "@synthplay/db";
-import { detectLocaleFromHeader, isValidLocale, type Locale } from "@synthplay/i18n";
+import { detectServerLocale } from "@/lib/locale";
 import { SynthPlayApp } from "@/components/SynthPlayApp";
 
 export const dynamic = "force-dynamic";
@@ -33,17 +33,12 @@ const PLATFORM_FAQS = [
 ];
 
 export default async function HomePage() {
-  const [store, cookieStore, headerStore] = await Promise.all([
+  const [store, cookieStore, initialLocale] = await Promise.all([
     loadFullStore(),
     cookies(),
-    headers()
+    detectServerLocale()
   ]);
   const session = verifySessionToken(cookieStore.get(USER_SESSION_COOKIE)?.value);
-
-  const savedLocale = cookieStore.get("synthplay_locale")?.value;
-  const initialLocale: Locale = isValidLocale(savedLocale)
-    ? savedLocale
-    : detectLocaleFromHeader(headerStore.get("accept-language"));
 
   const googleAuthEnabled = Boolean(
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { type Locale, t } from "@synthplay/i18n";
 
 declare global {
   interface Window {
@@ -12,16 +13,19 @@ export function AdSenseSlot({
   slotId,
   isProSupporter = false,
   onOpenSponsor,
-  label = "ARCADE NETWORK SPONSOR"
+  label,
+  locale = "en"
 }: {
   slotId?: string;
   isProSupporter?: boolean;
   onOpenSponsor?: () => void;
   label?: string;
+  locale?: Locale;
 }) {
   const pushedRef = useRef(false);
   const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "ca-pub-9713722525832645";
   const isLive = Boolean(client && client.startsWith("ca-pub-") && slotId);
+  const resolvedLabel = label || t(locale, "gameCabinetSponsor");
 
   useEffect(() => {
     if (!isLive || isProSupporter || pushedRef.current) return;
@@ -50,7 +54,7 @@ export function AdSenseSlot({
         }}
       >
         <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)", marginBottom: 6, letterSpacing: "0.1em" }}>
-          {label} · <button type="button" onClick={onOpenSponsor} style={{ background: "none", border: 0, color: "var(--volt)", cursor: "pointer", fontFamily: "inherit", fontSize: 10 }}>REMOVE ADS WITH PRO</button>
+          {resolvedLabel} · <button type="button" onClick={onOpenSponsor} style={{ background: "none", border: 0, color: "var(--volt)", cursor: "pointer", fontFamily: "inherit", fontSize: 10 }}>{t(locale, "removeAdsPro")}</button>
         </div>
         <ins
           className="adsbygoogle"
@@ -81,9 +85,9 @@ export function AdSenseSlot({
       }}
     >
       <div>
-        <span style={{ color: "var(--volt)", fontWeight: 700 }}>{label}</span>
+        <span style={{ color: "var(--volt)", fontWeight: 700 }}>{resolvedLabel}</span>
         <span style={{ color: "var(--ink-muted)", marginLeft: 10 }}>
-          100% Free Global AI Arcade · Funded by Community Patrons &amp; Non-Intrusive Sponsors
+          {t(locale, "adFreePitch")}
         </span>
       </div>
       {onOpenSponsor && (
@@ -93,7 +97,7 @@ export function AdSenseSlot({
           style={{ padding: "6px 12px", fontSize: 11 }}
           onClick={onOpenSponsor}
         >
-          GO AD-FREE ($3/MO SUPPORTER) / FEATURE YOUR GAME →
+          {t(locale, "adFreeCta")}
         </button>
       )}
     </div>

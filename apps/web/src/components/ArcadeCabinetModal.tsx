@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { GameRecord, ScoreRecord } from "@synthplay/db";
+import { getLocalizedGameTitle, type Locale, t } from "@synthplay/i18n";
 import { IconShield, IconSpark, IconTrophy } from "./Icons";
 import { BuiltInGameRouter } from "./games/BuiltInGameRouter";
 
 interface ArcadeCabinetModalProps {
   game: GameRecord;
   playerCountry: string;
+  locale?: Locale;
   onClose: () => void;
   onPlayCounted: (gameId: string, newTotal: number) => void;
   onOpenSponsor: () => void;
@@ -18,6 +20,7 @@ const ARCADE_ASSET_VERSION = "v7";
 export function ArcadeCabinetModal({
   game,
   playerCountry,
+  locale = "en",
   onClose,
   onPlayCounted,
   onOpenSponsor
@@ -31,6 +34,8 @@ export function ArcadeCabinetModal({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const onCloseRef = useRef(onClose);
   const onPlayCountedRef = useRef(onPlayCounted);
+
+  const displayTitle = getLocalizedGameTitle(game, locale);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -145,7 +150,11 @@ export function ArcadeCabinetModal({
       const data = await res.json();
       if (res.ok) {
         if (Array.isArray(data.scores)) setScores(data.scores);
-        setScoreStatus(data.saved ? `NEW RECORD SAVED: ${data.personalBest.toLocaleString()}!` : `PERSONAL BEST: ${data.personalBest.toLocaleString()}`);
+        setScoreStatus(
+          data.saved
+            ? `${t(locale, "newRecordSaved")}${data.personalBest.toLocaleString()}!`
+            : `${t(locale, "personalBestLabel")}${data.personalBest.toLocaleString()}`
+        );
       }
     } finally {
       setSubmittingScore(false);
@@ -169,23 +178,23 @@ export function ArcadeCabinetModal({
           <div>
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
               <span className="font-mono" style={{ fontSize: 11, padding: "2px 8px", background: "var(--volt)", color: "#07080b", fontWeight: 700 }}>
-                SANDBOX ACTIVE
+                {t(locale, "sandboxActive")}
               </span>
               <span className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>
-                {game.title}
+                {displayTitle}
               </span>
               <span className="font-mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                [{game.creatorCountryCode}] by {game.creatorName}
+                [{game.creatorCountryCode}] {t(locale, "byCreator")}{game.creatorName}
               </span>
             </div>
             <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginTop: 4, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
               <IconShield size={13} />
-              <span>BG WEBGL SUSPENDED · 100% GPU DEDICATED</span>
+              <span>{t(locale, "bgWebglSuspended")}</span>
               <span style={{ color: counted ? "var(--volt)" : "var(--ink-muted)" }}>
-                | HEARTBEAT: {visibleSec}s {counted ? "(VALID PLAY RECORDED)" : "(10s FOR RANK)"}
+                | {t(locale, "heartbeatLabel")}{visibleSec}s {counted ? t(locale, "validPlayRecorded") : t(locale, "tenSecForRank")}
               </span>
               {sdkScore > 0 && (
-                <span style={{ color: "var(--volt)" }}>| BEST RUN: {sdkScore.toLocaleString()}</span>
+                <span style={{ color: "var(--volt)" }}>| {t(locale, "bestRunLabel")}{sdkScore.toLocaleString()}</span>
               )}
             </div>
           </div>
@@ -200,7 +209,7 @@ export function ArcadeCabinetModal({
                 style={{ padding: "8px 14px", fontSize: 11 }}
               >
                 <IconTrophy size={13} />
-                <span>{submittingScore ? "SAVING..." : `POST SCORE (${sdkScore.toLocaleString()})`}</span>
+                <span>{submittingScore ? t(locale, "savingBtn") : `${t(locale, "postScoreBtn")} (${sdkScore.toLocaleString()})`}</span>
               </button>
             )}
             <button
@@ -213,12 +222,12 @@ export function ArcadeCabinetModal({
                 }
               }}
               style={{ padding: "8px 12px", fontSize: 11 }}
-              title="Fullscreen Game"
+              title={t(locale, "fullscreenBtn")}
             >
-              ⛶ FULLSCREEN
+              ⛶ {t(locale, "fullscreenBtn")}
             </button>
             <button className="btn-steel" onClick={onClose} style={{ padding: "8px 14px" }}>
-              ← BACK
+              ← {t(locale, "backBtn")}
             </button>
           </div>
         </div>
@@ -228,7 +237,7 @@ export function ArcadeCabinetModal({
           {resolvedSandboxUrl ? (
             <iframe
               ref={iframeRef}
-              title={game.title}
+              title={displayTitle}
               allow="fullscreen; pointer-lock; autoplay; gamepad"
               allowFullScreen
               sandbox={
@@ -242,7 +251,7 @@ export function ArcadeCabinetModal({
           ) : game.sandboxHtml ? (
             <iframe
               ref={iframeRef}
-              title={game.title}
+              title={displayTitle}
               allow="fullscreen; pointer-lock; autoplay"
               allowFullScreen
               sandbox="allow-scripts allow-pointer-lock"
@@ -268,19 +277,21 @@ export function ArcadeCabinetModal({
         >
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
             <span style={{ color: "var(--volt)", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
-              <IconTrophy size={13} /> LIVE LEADERBOARD · 实时排行榜 (TOP 10)
+              <IconTrophy size={13} /> {t(locale, "liveLeaderboard")} (TOP 10)
             </span>
             {scoreStatus ? (
               <span style={{ color: "var(--cyan)", fontWeight: 700 }}>{scoreStatus}</span>
             ) : (
               <span style={{ color: "var(--ink-muted)" }}>
-                {sdkScore > 0 ? `CURRENT BEST: ${sdkScore.toLocaleString()} — CLICK POST SCORE ABOVE` : "PLAY TO SCORE & CLAIM #1"}
+                {sdkScore > 0
+                  ? `${t(locale, "currentBestPrefix")}${sdkScore.toLocaleString()}${t(locale, "clickPostScoreHint")}`
+                  : t(locale, "playToScoreHint")}
               </span>
             )}
           </div>
           {scores.length === 0 ? (
             <div style={{ color: "var(--ink-muted)", padding: "4px 0" }}>
-              暂无记录 — 得分后点击右上角 POST SCORE 即可实时上榜！
+              {t(locale, "liveLeaderboardEmpty")}
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: 6 }}>
@@ -321,10 +332,10 @@ export function ArcadeCabinetModal({
           <div style={{ padding: "12px 14px", background: "var(--bg-panel)", border: "1px solid var(--hairline)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
               <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
-                DIRECT TIP TO {game.creatorName}
+                {t(locale, "directTipTo")} {game.creatorName}
               </div>
               <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                0% platform cut · Direct Ko-fi / Patreon / PayPal.me
+                {t(locale, "directTipSub")}
               </div>
             </div>
             <a
@@ -334,17 +345,17 @@ export function ArcadeCabinetModal({
               className="btn-crimson"
               style={{ padding: "8px 14px", fontSize: 12, flexShrink: 0 }}
             >
-              TIP CREATOR
+              {t(locale, "tipCreatorBtn")}
             </a>
           </div>
 
           <div style={{ padding: "12px 14px", background: "var(--bg-panel)", border: "1px solid rgba(243,255,0,0.3)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
               <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: "var(--volt)", display: "flex", alignItems: "center", gap: 6 }}>
-                <IconSpark size={14} /> PRO SUPPORTER / SPONSOR SLOT
+                <IconSpark size={14} /> {t(locale, "proSupporterTitle")}
               </div>
               <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                Ad-free cabinets ($3/mo) · Support via Patreon or Ko-fi
+                {t(locale, "proSupporterSub")}
               </div>
             </div>
             <button
@@ -355,7 +366,7 @@ export function ArcadeCabinetModal({
               }}
               style={{ padding: "8px 14px", fontSize: 12, flexShrink: 0 }}
             >
-              BACK SYNTHPLAY
+              {t(locale, "backSynthplayBtn")}
             </button>
           </div>
         </div>

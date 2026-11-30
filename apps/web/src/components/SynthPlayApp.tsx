@@ -1027,7 +1027,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                         <div style={{ padding: "15px 17px" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                             <h3 className="font-display" style={{ margin: 0, fontSize: 16, fontWeight: 700, color: isHovered ? "var(--volt)" : "#fff", transition: "color 0.2s ease" }}>
-                              {g.translations?.[locale]?.title || (locale === "zh-CN" ? `${g.title} · ${g.titleZh}` : g.title)}
+                              {g.translations?.[locale]?.title || (locale === "zh-CN" && g.titleZh ? g.titleZh : g.title)}
                             </h3>
                             <span className="font-mono" style={{ fontSize: 12, color: "var(--volt)", flexShrink: 0 }}>
                               ★ {g.rating.toFixed(2)}
@@ -1057,7 +1057,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                                 onClick={(e) => e.stopPropagation()}
                                 style={{ color: "var(--cyan)", textDecoration: "underline" }}
                               >
-                                {locale === "zh-CN" ? "详情/评价" : "REVIEWS"}
+                                {t(locale, "detailsAndReviews")}
                               </Link>
                               <span style={{ color: "#fff", fontWeight: 700 }}>
                                 {g.totalValidPlays.toLocaleString()}
@@ -1185,7 +1185,8 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HALL}
               isProSupporter={Boolean(currentUser?.isProSupporter)}
               onOpenSponsor={() => navigateView("sponsor", "SPONSOR HUB")}
-              label="ARCADE HALL SPONSOR"
+              label={t(locale, "gameCabinetSponsor")}
+              locale={locale}
             />
 
             {/* SPONSOR SHOWCASE SLOT #2: HALL OF PATRONS */}
@@ -1310,6 +1311,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
         <ArcadeCabinetModal
           game={activeGame}
           playerCountry={country}
+          locale={locale}
           onClose={closeGame}
           onPlayCounted={(gameId, newTotal) => {
             setGames((prev) =>
