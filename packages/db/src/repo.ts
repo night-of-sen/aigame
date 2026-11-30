@@ -377,6 +377,32 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave5_8_games_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      // Wave 6 ultra-lightweight single-file & procedural Three.js 8-game expansion (idempotent)
+      const wave6Flag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'seed_wave6_threejs_8_v1'`;
+      if (wave6Flag.length === 0) {
+        const seed = getDefaultStoreSnapshot();
+        const wave6Ids = new Set(["gm-024", "gm-025", "gm-026", "gm-027", "gm-028", "gm-029", "gm-030", "gm-031"]);
+        const wave6 = seed.games.filter((g) => wave6Ids.has(g.id));
+        for (const g of wave6) {
+          await sql`
+            INSERT INTO sp_games (id, slug, title, title_zh, tagline, tagline_zh, translations, creator_id, creator_name, creator_country_code, play_type, category, is_ai_created, ai_tools, ai_prompt_note, cover_image, accent_color, status, total_valid_plays, plays_24h, rating, country_plays, sandbox_html, sandbox_url, security_score, security_verdict, creator_tip_url, published_at)
+            VALUES (${g.id}, ${g.slug}, ${g.title}, ${g.titleZh}, ${g.tagline}, ${g.taglineZh}, ${sql.json((g.translations || {}) as unknown as postgres.JSONValue)}, ${g.creatorId}, ${g.creatorName}, ${g.creatorCountryCode}, ${g.playType}, ${g.category}, ${g.isAiCreated}, ${sql.json(g.aiTools)}, ${g.aiPromptNote}, ${g.coverImage}, ${g.accentColor}, ${g.status}, ${g.totalValidPlays}, ${g.plays24h}, ${g.rating}, ${sql.json(g.countryPlays)}, ${g.sandboxHtml ?? null}, ${g.sandboxUrl ?? null}, ${g.securityScore}, ${g.securityVerdict}, ${g.creatorTipUrl ?? null}, ${g.publishedAt})
+            ON CONFLICT (id) DO UPDATE SET
+              sandbox_url = EXCLUDED.sandbox_url,
+              cover_image = EXCLUDED.cover_image,
+              title = EXCLUDED.title,
+              title_zh = EXCLUDED.title_zh,
+              tagline = EXCLUDED.tagline,
+              tagline_zh = EXCLUDED.tagline_zh,
+              translations = EXCLUDED.translations,
+              category = EXCLUDED.category,
+              ai_tools = EXCLUDED.ai_tools,
+              ai_prompt_note = EXCLUDED.ai_prompt_note
+          `;
+        }
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave6_threejs_8_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       pgAvailable = true;
       return true;
     } catch {
