@@ -2,6 +2,7 @@ type Dict = Record<string, string>;
 
 export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
   "zh-CN": {
+    legalNote: "本页正文为英文原文,以英文版本为准。",
     navGuides: "攻略",
     arcadeHome: "返回首页",
     playGames: "开始游玩",
@@ -37,6 +38,7 @@ export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
     guideLangNote: "攻略正文目前仅提供英文版本。"
   },
   en: {
+    legalNote: "",
     navGuides: "GUIDES",
     arcadeHome: "ARCADE HOME",
     playGames: "PLAY GAMES",
@@ -72,6 +74,7 @@ export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
     guideLangNote: ""
   },
   ja: {
+    legalNote: "本ページの本文は英語版です。英語版が正本となります。",
     navGuides: "ガイド",
     arcadeHome: "アーケードへ",
     playGames: "ゲームをプレイ",
@@ -107,6 +110,7 @@ export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
     guideLangNote: "ガイド本文は現在英語のみです。"
   },
   ko: {
+    legalNote: "이 페이지의 본문은 영어 원문이며, 영어 버전이 우선합니다.",
     navGuides: "가이드",
     arcadeHome: "아케이드 홈",
     playGames: "게임 플레이",
@@ -142,6 +146,7 @@ export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
     guideLangNote: "가이드 본문은 현재 영어로만 제공됩니다."
   },
   es: {
+    legalNote: "El contenido de esta página está en inglés; prevalece la versión en inglés.",
     navGuides: "GUÍAS",
     arcadeHome: "INICIO ARCADE",
     playGames: "JUGAR",
@@ -177,6 +182,7 @@ export const SUBPAGE_DICTIONARY: Record<string, Dict> = {
     guideLangNote: "El texto de las guías solo está disponible en inglés por ahora."
   },
   "pt-BR": {
+    legalNote: "O conteúdo desta página está em inglês; a versão em inglês prevalece.",
     navGuides: "GUIAS",
     arcadeHome: "INÍCIO ARCADE",
     playGames: "JOGAR",

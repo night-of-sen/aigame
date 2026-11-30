@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { detectServerLocale } from "@/lib/locale";
+import { SubpageHeader } from "@/components/SubpageHeader";
+import { t } from "@synthplay/i18n";
 
 export const metadata: Metadata = {
   title: "Terms of Service — SYNTHPLAY",
   description: "Terms of Service for playing and publishing AI-built web games on SYNTHPLAY."
 };
 
-export default function TermsOfServicePage() {
+export default async function TermsOfServicePage() {
+  const locale = await detectServerLocale();
   return (
+    <>
+    <SubpageHeader initialLocale={locale} links={[{ href: "/", labelKey: "arcadeHome", variant: "volt" }]} />
+    {t(locale, "legalNote") && (
+      <div className="font-mono" style={{ background: "#07080B", color: "#00F0D4", fontSize: 12, padding: "14px 20px 0", maxWidth: 820, margin: "0 auto" }}>{t(locale, "legalNote")}</div>
+    )}
     <main style={{ minHeight: "100vh", background: "#07080B", color: "#F1F3F6", padding: "48px 20px 80px" }}>
       <div style={{ maxWidth: 820, margin: "0 auto" }}>
         <div style={{ marginBottom: 28, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
@@ -96,5 +105,6 @@ export default function TermsOfServicePage() {
         </div>
       </div>
     </main>
+    </>
   );
 }
