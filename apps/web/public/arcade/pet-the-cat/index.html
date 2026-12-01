@@ -123,12 +123,13 @@
     <span class="score-v" id="score-v">0</span>
   </div>
   <div class="top-btns">
+    <button class="ibtn" id="night-btn">🌙</button>
     <button class="ibtn" id="meow-btn">🎵 MEOW</button>
     <button class="ibtn" id="mute-btn">🔊</button>
     <a class="ibtn" href="../pet-the-cat-3d/index.html">🧊 3D</a>
   </div>
 </div>
-<div class="hint" id="hint">Stroke the cat to pet it · 按住拖动抚摸猫咪</div>
+<div class="hint" id="hint">滑动摸背 · 按住捏捏 · 拖尾巴甩尾 (Space / T)</div>
 <div class="dock"><div class="breeds" id="breed-bar"></div></div>
 <script>
 (() => {
@@ -171,9 +172,17 @@ function buildCat(id, img) {
     for (let y = Math.max(0, y0); y < Math.min(mh, y1) && !a; y++) for (let x = Math.max(0, x0); x < Math.min(mw, x1); x++) if (d[(y * mw + x) * 4 + 3] > 8) { a = 1; break; }
     active[cy * COLS + cx] = a;
   }
-  const px = new Float32Array(NV), py = new Float32Array(NV);
-  for (let y = 0; y <= ROWS; y++) for (let x = 0; x <= COLS; x++) { px[y * (COLS + 1) + x] = iw * x / COLS; py[y * (COLS + 1) + x] = ih * y / ROWS; }
-  return { id, img, iw, ih, mw, mh, mask, active, data: d, px, py,
+  const px = new Float32Array(NV), py = new Float32Array(NV), tailW = new Float32Array(NV);
+  for (let y = 0; y <= ROWS; y++) for (let x = 0; x <= COLS; x++) {
+    const idx = y * (COLS + 1) + x;
+    const u = x / COLS, v = y / ROWS;
+    px[idx] = iw * u; py[idx] = ih * v;
+    // Curled tail lies in the bottom-right arc (u: 0.48..1.0, v: 0.62..1.0)
+    const tu = Math.max(0, Math.min(1, (u - 0.46) / 0.34));
+    const tv = Math.max(0, Math.min(1, (v - 0.58) / 0.24));
+    tailW[idx] = tu * tv;
+  }
+  return { id, img, iw, ih, mw, mh, mask, active, data: d, px, py, tailW,
     ox: new Float32Array(NV), oy: new Float32Array(NV), vx: new Float32Array(NV), vy: new Float32Array(NV) };
 }
 
@@ -197,7 +206,9 @@ if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(document.d
 
 // ---- state ----
 const ptr = { x: -999, y: -999, down: false, inside: false, touch: false, id: null, t0: 0, sx: 0, sy: 0, moved: 0 };
-const hand = { x: -999, y: -999, vx: 0, vy: 0, lift: 0, press: 0, visible: 0 };
+const hand = { x: -999, y: -999, vx: 0, vy: 0, lift: 0, press: 0, pinch: 0, visible: 0 };
+const tail = { pulling: false, pullX: 0, pullY: 0, px: 0, py: 0, vx: 0, vy: 0, wag: 0, wagPhase: 0, petTime: 0, idleT: 4.5, flick: 0 };
+let nightMode = false, kbMode = null, kbPhase = 0;
 let purr = 0, score = 0, reported = 0, strokeAcc = 0, heartCd = 0, time = 0, breathPhase = 0;
 const particles = [];
 
@@ -206,6 +217,11 @@ function onCat(sx, sy) {
   const u = (sx - L.x) / L.dw, v = (sy - L.y) / L.dh;
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
   return cur.mask[Math.floor(v * cur.mh) * cur.mw + Math.floor(u * cur.mw)] === 1;
+}
+function onTail(sx, sy) {
+  if (!cur) return false;
+  const u = (sx - L.x) / L.dw, v = (sy - L.y) / L.dh;
+  return u > 0.50 && u < 1.05 && v > 0.62 && v < 1.05 && onCat(sx, sy);
 }
 function sampleColor(sx, sy) {
   const u = (sx - L.x) / L.dw, v = (sy - L.y) / L.dh;
@@ -220,6 +236,7 @@ canvas.addEventListener('pointerdown', (e) => {
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.t0 = performance.now(); ptr.sx = e.clientX; ptr.sy = e.clientY; ptr.moved = 0;
   if (ptr.touch) { hand.x = e.clientX; hand.y = e.clientY; }
   ptr.inside = true;
+  tail.pulling = onTail(e.clientX, e.clientY);
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   document.getElementById('hint').style.opacity = 0;
 });
@@ -230,7 +247,20 @@ canvas.addEventListener('pointermove', (e) => {
   if (ptr.down) {
     const dx = ptr.x - px, dy = ptr.y - py, dist = Math.hypot(dx, dy);
     ptr.moved += dist;
-    if (dist > 0 && onCat(ptr.x, ptr.y)) stroke(dx, dy, dist);
+    const u = cur ? (ptr.x - L.x) / L.dw : 0;
+    if (tail.pulling) {
+      // Slide back left past tail root -> seamlessly return to petting the back
+      if (u < 0.48 && onCat(ptr.x, ptr.y)) {
+        tail.pulling = false;
+      } else {
+        tail.pullX = Math.max(-0.18, Math.min(0.42, (ptr.x - ptr.sx) / Math.max(L.dw, 1)));
+        tail.pullY = Math.max(-0.22, Math.min(0.32, (ptr.y - ptr.sy) / Math.max(L.dh, 1)));
+        if (dist > 0) stroke(dx, dy, dist * 0.85);
+      }
+    } else if (dist > 0 && onCat(ptr.x, ptr.y)) {
+      if (onTail(ptr.x, ptr.y) && dx > 3) { tail.pulling = true; ptr.sx = ptr.x; ptr.sy = ptr.y; }
+      stroke(dx, dy, dist);
+    }
   }
 });
 const up = (e) => {
@@ -238,7 +268,7 @@ const up = (e) => {
     const quick = performance.now() - ptr.t0 < 260 && ptr.moved < 10;
     if (quick && onCat(ptr.x, ptr.y)) { playMeow(false); burstHearts(ptr.x, ptr.y, 4); purr = Math.min(1, purr + 0.12); }
   }
-  ptr.down = false;
+  ptr.down = false; tail.pulling = false; tail.pullX = 0; tail.pullY = 0;
   if (ptr.touch) ptr.inside = false;
 };
 canvas.addEventListener('pointerup', up);
@@ -303,6 +333,17 @@ function playMeow(big) {
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(f); o2.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
 }
+const nightBtn = document.getElementById('night-btn');
+nightBtn.onclick = () => { nightMode = !nightMode; nightBtn.classList.toggle('on', nightMode); nightBtn.textContent = nightMode ? '☀' : '🌙'; };
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space') { e.preventDefault(); initAudio(); kbMode = 'back'; document.getElementById('hint').style.opacity = 0; }
+  else if (e.key === 't' || e.key === 'T') { initAudio(); kbMode = 'tail'; document.getElementById('hint').style.opacity = 0; }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && kbMode === 'back') kbMode = null;
+  if ((e.key === 't' || e.key === 'T') && kbMode === 'tail') { kbMode = null; tail.pulling = false; tail.pullX = 0; tail.pullY = 0; }
+});
 document.getElementById('meow-btn').onclick = () => { initAudio(); playMeow(true); };
 const muteBtn = document.getElementById('mute-btn');
 muteBtn.onclick = () => { initAudio(); muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; if (muted && purrGain) purrGain.gain.value = 0; };
@@ -333,41 +374,86 @@ function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
   if (!cur) return;
 
-  // hand smoothing
-  const showHand = ptr.inside && (ptr.down || !ptr.touch);
+  // keyboard auto-pet (Space = back, T = tail)
+  if (kbMode && !ptr.down) {
+    kbPhase += dt * (kbMode === 'back' ? 3.2 : 2.6);
+    const ox = hand.x, oy = hand.y;
+    if (kbMode === 'back') {
+      ptr.x = L.x + L.dw * (0.48 + Math.sin(kbPhase) * 0.24);
+      ptr.y = L.y + L.dh * (0.44 + Math.cos(kbPhase * 2) * 0.04);
+    } else {
+      ptr.x = L.x + L.dw * (0.76 + Math.sin(kbPhase) * 0.16);
+      ptr.y = L.y + L.dh * (0.80 + Math.cos(kbPhase) * 0.08);
+      tail.pulling = true; tail.pullX = 0.14 + Math.sin(kbPhase) * 0.14; tail.pullY = 0.06 + Math.cos(kbPhase) * 0.06;
+    }
+    const d = Math.hypot(ptr.x - ox, ptr.y - oy);
+    if (ox > -500 && d > 0) stroke(ptr.x - ox, ptr.y - oy, d);
+  }
+  const activeDown = ptr.down || !!kbMode;
+
+  // hand smoothing + pinch/knead detection when holding still
+  const showHand = (ptr.inside && (ptr.down || !ptr.touch)) || !!kbMode;
   const tx = ptr.x, ty = ptr.y;
   if (hand.x < -500) { hand.x = tx; hand.y = ty; }
-  const k = Math.min(1, dt * (ptr.down ? 24 : 14));
+  const k = Math.min(1, dt * (activeDown ? 24 : 14));
   const nx = hand.x + (tx - hand.x) * k, ny = hand.y + (ty - hand.y) * k;
   hand.vx += ((nx - hand.x) / Math.max(dt, 1e-3) - hand.vx) * Math.min(1, dt * 12);
   hand.vy += ((ny - hand.y) / Math.max(dt, 1e-3) - hand.vy) * Math.min(1, dt * 12);
   hand.x = nx; hand.y = ny;
-  const touching = ptr.down && onCat(hand.x, hand.y);
+  const touching = activeDown && (tail.pulling || onCat(hand.x, hand.y));
+  const speed = Math.hypot(hand.vx, hand.vy);
+  const pinching = touching && !tail.pulling && speed < 42;
   hand.press += ((touching ? 1 : 0) - hand.press) * Math.min(1, dt * 12);
-  hand.lift += ((ptr.down ? 0 : 1) - hand.lift) * Math.min(1, dt * 9);
+  hand.pinch += ((pinching ? 1 : 0) - hand.pinch) * Math.min(1, dt * 5.5);
+  hand.lift += ((activeDown ? 0 : 1) - hand.lift) * Math.min(1, dt * 9);
   hand.visible += ((showHand ? 1 : 0) - hand.visible) * Math.min(1, dt * 12);
   if (!touching) { hand.vx *= Math.pow(0.02, dt); hand.vy *= Math.pow(0.02, dt); }
 
-  purr = Math.max(0, purr - dt * (touching ? 0.02 : 0.11));
+  // continuous petting -> auto happy tail wag; idle -> occasional gentle tail flick
+  if (touching) {
+    tail.petTime = Math.min(6, tail.petTime + dt);
+    tail.idleT = 4.0 + Math.random() * 3.5;
+  } else {
+    tail.petTime = Math.max(0, tail.petTime - dt * 0.45);
+    tail.idleT -= dt;
+    if (tail.idleT <= 0) { tail.flick = 1.0; tail.idleT = 4.5 + Math.random() * 4.0; }
+  }
+  tail.flick = Math.max(0, tail.flick - dt * 1.4);
+  const targetWag = tail.petTime > 2.2 ? Math.min(1, (tail.petTime - 2.2) * 0.45 + purr * 0.5) : 0;
+  tail.wag += (targetWag - tail.wag) * Math.min(1, dt * 2.5);
+  tail.wagPhase += dt * (2.6 + purr * 3.8);
+
+  // tail elastic spring (pulling + wagging + idle flick)
+  const wagWave = Math.sin(tail.wagPhase) * tail.wag * 0.055 + Math.sin(time * 9.0) * tail.flick * 0.045;
+  const tGoalX = (tail.pulling ? tail.pullX : 0) + wagWave * 0.8;
+  const tGoalY = (tail.pulling ? tail.pullY : 0) + wagWave * 0.65;
+  tail.vx += ((tGoalX - tail.px) * 95 - tail.vx * 6.5) * dt;
+  tail.vy += ((tGoalY - tail.py) * 95 - tail.vy * 6.5) * dt;
+  tail.px += tail.vx * dt; tail.py += tail.vy * dt;
+
+  purr = Math.max(0, purr - dt * (touching ? 0.015 : 0.10));
   document.getElementById('purr-fill').style.width = (purr * 100).toFixed(1) + '%';
-  if (purrGain && !muted) purrGain.gain.value += ((touching ? 0.05 + purr * 0.5 : purr * 0.15) - purrGain.gain.value) * Math.min(1, dt * 6);
+  if (purrGain && !muted) purrGain.gain.value += ((touching ? 0.06 + purr * 0.52 : purr * 0.15) - purrGain.gain.value) * Math.min(1, dt * 6);
   breathPhase += dt * (2.0 + purr * 1.8);
-  const breath = Math.sin(breathPhase) * (0.007 + purr * 0.006);
+  const breath = Math.sin(breathPhase) * (0.008 + purr * 0.006);
   const jit = purr * L.dw * 0.0009;
 
-  // vertex springs
-  const s = L.s, sig = cur.iw * 0.115, inv = 1 / (2 * sig * sig);
+  // vertex springs: directional stroke shear + fur parting + pinch inward gather + tail pull/wag
+  const s = L.s, sig = cur.iw * 0.125, inv = 1 / (2 * sig * sig);
   const hx = (hand.x - L.x) / s, hy = (hand.y - L.y) / s;
   const hvx = hand.vx / s, hvy = hand.vy / s;
-  const maxS = cur.iw * 0.055;
-  const K = 170, D = 7.5;
+  const maxS = cur.iw * 0.068;
+  const K = 155, D = 7.2;
   for (let i = 0; i < NV; i++) {
     const dx = cur.px[i] - hx, dy = cur.py[i] - hy, d2 = dx * dx + dy * dy;
-    let tX = 0, tY = 0;
-    if (hand.press > 0.01) {
+    let tX = cur.tailW[i] * tail.px * cur.iw;
+    let tY = cur.tailW[i] * tail.py * cur.ih;
+    if (hand.press > 0.01 && !tail.pulling) {
       const w = Math.exp(-d2 * inv) * hand.press, ln = Math.sqrt(d2) + 1;
-      tX = Math.max(-maxS, Math.min(maxS, hvx * 0.06)) * w + dx / ln * w * cur.iw * 0.009;
-      tY = Math.max(-maxS, Math.min(maxS, hvy * 0.06)) * w + dy / ln * w * cur.iw * 0.009;
+      // Stroke shear + outward fur parting when moving; gentle inward gather when holding still (pinch)
+      const radial = (1 - hand.pinch * 1.75) * cur.iw * 0.013;
+      tX += Math.max(-maxS, Math.min(maxS, hvx * 0.072)) * w + (dx / ln) * w * radial;
+      tY += Math.max(-maxS, Math.min(maxS, hvy * 0.072)) * w + (dy / ln) * w * radial;
     }
     cur.vx[i] += ((tX - cur.ox[i]) * K - cur.vx[i] * D) * dt;
     cur.vy[i] += ((tY - cur.oy[i]) * K - cur.vy[i] * D) * dt;
@@ -422,7 +508,7 @@ function frame(now) {
     octx.globalCompositeOperation = 'source-atop';
     const r = L.dw * 0.16;
     const g1 = octx.createRadialGradient(hand.x, hand.y + r * 0.1, r * 0.1, hand.x, hand.y, r * 1.1);
-    g1.addColorStop(0, 'rgba(30,14,6,' + (0.20 * hand.press) + ')'); g1.addColorStop(1, 'rgba(30,14,6,0)');
+    g1.addColorStop(0, 'rgba(30,14,6,' + ((0.20 + 0.14 * hand.pinch) * hand.press) + ')'); g1.addColorStop(1, 'rgba(30,14,6,0)');
     octx.fillStyle = g1; octx.fillRect(hand.x - r * 2.2, hand.y - r * 2.2, r * 4.4, r * 4.4);
     const g2 = octx.createRadialGradient(hand.x - r * 0.5, hand.y - r * 0.55, r * 0.1, hand.x - r * 0.4, hand.y - r * 0.45, r * 1.2);
     g2.addColorStop(0, 'rgba(255,240,220,' + (0.10 * hand.press) + ')'); g2.addColorStop(1, 'rgba(255,240,220,0)');
@@ -444,15 +530,25 @@ function frame(now) {
     ctx.stroke();
   }
 
-  // hand
+  // moonlight ambiance
+  if (nightMode) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 28, 58, 0.36)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // hand (contracts slightly when pinching/kneading or grabbing tail)
   if (handImg && hand.visible > 0.02) {
+    const squeeze = tail.pulling ? 0.14 : hand.pinch * 0.11;
     const hw = L.dw * 0.235 * (1 + 0.10 * hand.lift), hh = hw * handImg.naturalHeight / handImg.naturalWidth;
     ctx.save();
     ctx.globalAlpha = Math.min(1, hand.visible) * (0.9 + 0.1 * (1 - hand.lift));
     ctx.translate(hand.x, hand.y);
     ctx.rotate(Math.max(-0.28, Math.min(0.28, hand.vx * 0.00018)) - 0.06);
-    ctx.shadowColor = 'rgba(25,12,4,' + (0.38 - 0.12 * hand.lift) + ')';
-    ctx.shadowBlur = 10 + 26 * hand.lift; ctx.shadowOffsetX = 4 + 14 * hand.lift; ctx.shadowOffsetY = 6 + 30 * hand.lift;
+    ctx.scale(1 - squeeze, 1 - squeeze * 0.4);
+    ctx.shadowColor = 'rgba(25,12,4,' + (0.40 - 0.14 * hand.lift) + ')';
+    ctx.shadowBlur = 8 + 26 * hand.lift; ctx.shadowOffsetX = 4 + 14 * hand.lift; ctx.shadowOffsetY = 6 + 30 * hand.lift;
     ctx.drawImage(handImg, -hw * 0.5, -hh * 0.42, hw, hh);
     ctx.restore();
   }
