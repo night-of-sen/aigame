@@ -134,11 +134,11 @@
 <script>
 (() => {
 const BREEDS = [
-  { id: 'orange',  zh: '橘猫',   name: 'Orange Tabby', dot: '#e68a38' },
-  { id: 'tuxedo',  zh: '奶牛猫', name: 'Tuxedo',       dot: '#222' },
-  { id: 'calico',  zh: '三花',   name: 'Calico',       dot: '#f4a261' },
-  { id: 'gray',    zh: '狸花',   name: 'Gray Tabby',   dot: '#8b8f96' },
-  { id: 'ragdoll', zh: '布偶',   name: 'Ragdoll',      dot: '#e9d8c0' }
+  { id: 'orange',  zh: '橘猫',   name: 'Orange Tabby', dot: '#e68a38', tail: true },
+  { id: 'tuxedo',  zh: '奶牛猫', name: 'Tuxedo',       dot: '#222',    tail: true },
+  { id: 'calico',  zh: '三花',   name: 'Calico',       dot: '#f4a261', tail: true },
+  { id: 'gray',    zh: '狸花',   name: 'Gray Tabby',   dot: '#8b8f96', tail: true },
+  { id: 'ragdoll', zh: '布偶',   name: 'Ragdoll',      dot: '#e9d8c0', tail: false }
 ];
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -155,7 +155,7 @@ const cats = {};
 let bgImg = null, handImg = null, cur = null;
 let curId = 'orange';
 
-function buildCat(id, img) {
+function buildCat(id, img, tailImg) {
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const mw = 110, mh = Math.round(110 * ih / iw);
   const mc = document.createElement('canvas'); mc.width = mw; mc.height = mh;
@@ -172,17 +172,12 @@ function buildCat(id, img) {
     for (let y = Math.max(0, y0); y < Math.min(mh, y1) && !a; y++) for (let x = Math.max(0, x0); x < Math.min(mw, x1); x++) if (d[(y * mw + x) * 4 + 3] > 8) { a = 1; break; }
     active[cy * COLS + cx] = a;
   }
-  const px = new Float32Array(NV), py = new Float32Array(NV), tailW = new Float32Array(NV);
+  const px = new Float32Array(NV), py = new Float32Array(NV);
   for (let y = 0; y <= ROWS; y++) for (let x = 0; x <= COLS; x++) {
     const idx = y * (COLS + 1) + x;
-    const u = x / COLS, v = y / ROWS;
-    px[idx] = iw * u; py[idx] = ih * v;
-    // Curled tail lies in the bottom-right arc (u: 0.48..1.0, v: 0.62..1.0)
-    const tu = Math.max(0, Math.min(1, (u - 0.46) / 0.34));
-    const tv = Math.max(0, Math.min(1, (v - 0.58) / 0.24));
-    tailW[idx] = tu * tv;
+    px[idx] = iw * x / COLS; py[idx] = ih * y / ROWS;
   }
-  return { id, img, iw, ih, mw, mh, mask, active, data: d, px, py, tailW,
+  return { id, img, tailImg: tailImg || null, iw, ih, mw, mh, mask, active, data: d, px, py,
     ox: new Float32Array(NV), oy: new Float32Array(NV), vx: new Float32Array(NV), vy: new Float32Array(NV) };
 }
 
@@ -196,9 +191,10 @@ function layout() {
   if (!cur) return;
   const dock = document.querySelector('.dock');
   const availH = H - ((dock ? dock.offsetHeight : 90) + 24);
-  const dw = Math.min(W * 0.9, availH * 0.78 * cur.iw / cur.ih, 900);
+  const hasT = !!cur.tailImg;
+  const dw = Math.min(W * (hasT ? 0.72 : 0.88), availH * 0.74 * cur.iw / cur.ih, hasT ? 720 : 860);
   L.dw = dw; L.s = dw / cur.iw; L.dh = cur.ih * L.s;
-  L.x = (W - dw) / 2; L.y = Math.max(52, (availH - L.dh) / 2 + 40);
+  L.x = (W - dw) / 2 - (hasT ? dw * 0.08 : 0); L.y = Math.max(52, (availH - L.dh) / 2 + 40);
 }
 window.addEventListener('resize', layout);
 window.addEventListener('orientationchange', () => setTimeout(layout, 250));
@@ -207,7 +203,7 @@ if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(document.d
 // ---- state ----
 const ptr = { x: -999, y: -999, down: false, inside: false, touch: false, id: null, t0: 0, sx: 0, sy: 0, moved: 0 };
 const hand = { x: -999, y: -999, vx: 0, vy: 0, lift: 0, press: 0, pinch: 0, visible: 0 };
-const tail = { pulling: false, pullX: 0, pullY: 0, px: 0, py: 0, vx: 0, vy: 0, wag: 0, wagPhase: 0, petTime: 0, idleT: 4.5, flick: 0 };
+const tail = { pulling: false, ang: 0.72, angV: 0, bend: 0.95, bendV: 0, ext: 0.92, extV: 0, goalAng: 0.72, goalBend: 0.95, goalExt: 0.92, wag: 0, wagPhase: 0, petTime: 0, idleT: 4.5, flick: 0, spine: [] };
 let nightMode = false, kbMode = null, kbPhase = 0;
 let purr = 0, score = 0, reported = 0, strokeAcc = 0, heartCd = 0, time = 0, breathPhase = 0;
 const particles = [];
@@ -218,15 +214,23 @@ function onCat(sx, sy) {
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
   return cur.mask[Math.floor(v * cur.mh) * cur.mw + Math.floor(u * cur.mw)] === 1;
 }
+function tailRoot() {
+  return [L.x + L.dw * 0.86, L.y + L.dh * 0.56];
+}
 function onTail(sx, sy) {
-  if (!cur) return false;
-  const u = (sx - L.x) / L.dw, v = (sy - L.y) / L.dh;
-  return u > 0.50 && u < 1.05 && v > 0.62 && v < 1.05 && onCat(sx, sy);
+  if (!cur || !cur.tailImg || !tail.spine.length) return false;
+  const rad = L.dw * 0.085;
+  for (let i = 1; i < tail.spine.length; i++) {
+    const pt = tail.spine[i];
+    if (Math.hypot(sx - pt[0], sy - pt[1]) < rad) return true;
+  }
+  return false;
 }
 function sampleColor(sx, sy) {
   const u = (sx - L.x) / L.dw, v = (sy - L.y) / L.dh;
   const ix = Math.min(cur.mw - 1, Math.max(0, Math.floor(u * cur.mw))), iy = Math.min(cur.mh - 1, Math.max(0, Math.floor(v * cur.mh)));
-  const k = (iy * cur.mw + ix) * 4;
+  let k = (iy * cur.mw + ix) * 4;
+  if (cur.data[k + 3] < 40) k = (Math.floor(cur.mh * 0.5) * cur.mw + Math.floor(cur.mw * 0.5)) * 4;
   return [cur.data[k], cur.data[k + 1], cur.data[k + 2]];
 }
 
@@ -247,19 +251,26 @@ canvas.addEventListener('pointermove', (e) => {
   if (ptr.down) {
     const dx = ptr.x - px, dy = ptr.y - py, dist = Math.hypot(dx, dy);
     ptr.moved += dist;
-    const u = cur ? (ptr.x - L.x) / L.dw : 0;
+    const [rx, ry] = tailRoot();
     if (tail.pulling) {
-      // Slide back left past tail root -> seamlessly return to petting the back
-      if (u < 0.48 && onCat(ptr.x, ptr.y)) {
+      // Slide back left of tail root -> seamlessly return to petting the back
+      if (ptr.x < rx - L.dw * 0.08 && onCat(ptr.x, ptr.y)) {
         tail.pulling = false;
       } else {
-        tail.pullX = Math.max(-0.18, Math.min(0.42, (ptr.x - ptr.sx) / Math.max(L.dw, 1)));
-        tail.pullY = Math.max(-0.22, Math.min(0.32, (ptr.y - ptr.sy) / Math.max(L.dh, 1)));
+        const vx = ptr.x - rx, vy = ptr.y - ry;
+        const len = Math.hypot(vx, vy);
+        const rawAng = Math.atan2(vy, Math.max(10, vx));
+        tail.goalAng = Math.max(-0.95, Math.min(1.25, rawAng));
+        tail.goalExt = Math.max(0.85, Math.min(1.22, len / (L.dw * 0.44)));
+        tail.goalBend = Math.max(-0.55, Math.min(0.55, (vy / Math.max(L.dw * 0.5, 1)) * 0.55));
         if (dist > 0) stroke(dx, dy, dist * 0.85);
       }
-    } else if (dist > 0 && onCat(ptr.x, ptr.y)) {
-      if (onTail(ptr.x, ptr.y) && dx > 3) { tail.pulling = true; ptr.sx = ptr.x; ptr.sy = ptr.y; }
-      stroke(dx, dy, dist);
+    } else {
+      if (onTail(ptr.x, ptr.y) && !onCat(ptr.x, ptr.y)) {
+        tail.pulling = true;
+      } else if (dist > 0 && onCat(ptr.x, ptr.y)) {
+        stroke(dx, dy, dist);
+      }
     }
   }
 });
@@ -268,7 +279,7 @@ const up = (e) => {
     const quick = performance.now() - ptr.t0 < 260 && ptr.moved < 10;
     if (quick && onCat(ptr.x, ptr.y)) { playMeow(false); burstHearts(ptr.x, ptr.y, 4); purr = Math.min(1, purr + 0.12); }
   }
-  ptr.down = false; tail.pulling = false; tail.pullX = 0; tail.pullY = 0;
+  ptr.down = false; tail.pulling = false;
   if (ptr.touch) ptr.inside = false;
 };
 canvas.addEventListener('pointerup', up);
@@ -342,7 +353,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && kbMode === 'back') kbMode = null;
-  if ((e.key === 't' || e.key === 'T') && kbMode === 'tail') { kbMode = null; tail.pulling = false; tail.pullX = 0; tail.pullY = 0; }
+  if ((e.key === 't' || e.key === 'T') && kbMode === 'tail') { kbMode = null; tail.pulling = false; }
 });
 document.getElementById('meow-btn').onclick = () => { initAudio(); playMeow(true); };
 const muteBtn = document.getElementById('mute-btn');
@@ -382,9 +393,11 @@ function frame(now) {
       ptr.x = L.x + L.dw * (0.48 + Math.sin(kbPhase) * 0.24);
       ptr.y = L.y + L.dh * (0.44 + Math.cos(kbPhase * 2) * 0.04);
     } else {
-      ptr.x = L.x + L.dw * (0.76 + Math.sin(kbPhase) * 0.16);
-      ptr.y = L.y + L.dh * (0.80 + Math.cos(kbPhase) * 0.08);
-      tail.pulling = true; tail.pullX = 0.14 + Math.sin(kbPhase) * 0.14; tail.pullY = 0.06 + Math.cos(kbPhase) * 0.06;
+      const [rx, ry] = tailRoot();
+      ptr.x = rx + L.dw * (0.28 + Math.sin(kbPhase) * 0.14);
+      ptr.y = ry + L.dh * (0.14 + Math.cos(kbPhase) * 0.18);
+      tail.pulling = !!cur.tailImg;
+      tail.goalAng = 0.25 + Math.sin(kbPhase) * 0.45; tail.goalExt = 1.08; tail.goalBend = Math.cos(kbPhase) * 0.35;
     }
     const d = Math.hypot(ptr.x - ox, ptr.y - oy);
     if (ox > -500 && d > 0) stroke(ptr.x - ox, ptr.y - oy, d);
@@ -423,37 +436,36 @@ function frame(now) {
   tail.wag += (targetWag - tail.wag) * Math.min(1, dt * 2.5);
   tail.wagPhase += dt * (2.6 + purr * 3.8);
 
-  // tail elastic spring (pulling + wagging + idle flick)
-  const wagWave = Math.sin(tail.wagPhase) * tail.wag * 0.055 + Math.sin(time * 9.0) * tail.flick * 0.045;
-  const tGoalX = (tail.pulling ? tail.pullX : 0) + wagWave * 0.8;
-  const tGoalY = (tail.pulling ? tail.pullY : 0) + wagWave * 0.65;
-  tail.vx += ((tGoalX - tail.px) * 95 - tail.vx * 6.5) * dt;
-  tail.vy += ((tGoalY - tail.py) * 95 - tail.vy * 6.5) * dt;
-  tail.px += tail.vx * dt; tail.py += tail.vy * dt;
+  // independent tail spring physics (completely decoupled from cat body!)
+  const wagWave = Math.sin(tail.wagPhase) * tail.wag * 0.42 + Math.sin(time * 9.0) * tail.flick * 0.38;
+  const gAng = tail.pulling ? tail.goalAng : 0.68 + wagWave * 0.55;
+  const gBend = tail.pulling ? tail.goalBend : 0.92 + wagWave * 0.85;
+  const gExt = tail.pulling ? tail.goalExt : 0.92;
+  tail.angV += ((gAng - tail.ang) * 85 - tail.angV * 6.8) * dt;
+  tail.bendV += ((gBend - tail.bend) * 70 - tail.bendV * 6.2) * dt;
+  tail.extV += ((gExt - tail.ext) * 110 - tail.extV * 8.5) * dt;
+  tail.ang += tail.angV * dt; tail.bend += tail.bendV * dt; tail.ext += tail.extV * dt;
 
   purr = Math.max(0, purr - dt * (touching ? 0.015 : 0.10));
   document.getElementById('purr-fill').style.width = (purr * 100).toFixed(1) + '%';
   if (purrGain && !muted) purrGain.gain.value += ((touching ? 0.06 + purr * 0.52 : purr * 0.15) - purrGain.gain.value) * Math.min(1, dt * 6);
   breathPhase += dt * (2.0 + purr * 1.8);
-  const breath = Math.sin(breathPhase) * (0.008 + purr * 0.006);
+  const breath = Math.sin(breathPhase) * (0.007 + purr * 0.006);
   const jit = purr * L.dw * 0.0009;
 
-  // vertex springs: directional stroke shear + fur parting + pinch inward gather + tail pull/wag
-  const s = L.s, sig = cur.iw * 0.125, inv = 1 / (2 * sig * sig);
+  // crisp original body vertex springs (local hand contact ONLY - zero whole-cat stretching!)
+  const s = L.s, sig = cur.iw * 0.115, inv = 1 / (2 * sig * sig);
   const hx = (hand.x - L.x) / s, hy = (hand.y - L.y) / s;
   const hvx = hand.vx / s, hvy = hand.vy / s;
-  const maxS = cur.iw * 0.068;
-  const K = 155, D = 7.2;
+  const maxS = cur.iw * 0.055;
+  const K = 170, D = 7.5;
   for (let i = 0; i < NV; i++) {
     const dx = cur.px[i] - hx, dy = cur.py[i] - hy, d2 = dx * dx + dy * dy;
-    let tX = cur.tailW[i] * tail.px * cur.iw;
-    let tY = cur.tailW[i] * tail.py * cur.ih;
+    let tX = 0, tY = 0;
     if (hand.press > 0.01 && !tail.pulling) {
       const w = Math.exp(-d2 * inv) * hand.press, ln = Math.sqrt(d2) + 1;
-      // Stroke shear + outward fur parting when moving; gentle inward gather when holding still (pinch)
-      const radial = (1 - hand.pinch * 1.75) * cur.iw * 0.013;
-      tX += Math.max(-maxS, Math.min(maxS, hvx * 0.072)) * w + (dx / ln) * w * radial;
-      tY += Math.max(-maxS, Math.min(maxS, hvy * 0.072)) * w + (dy / ln) * w * radial;
+      tX = Math.max(-maxS, Math.min(maxS, hvx * 0.06)) * w + (dx / ln) * w * cur.iw * 0.009;
+      tY = Math.max(-maxS, Math.min(maxS, hvy * 0.06)) * w + (dy / ln) * w * cur.iw * 0.009;
     }
     cur.vx[i] += ((tX - cur.ox[i]) * K - cur.vx[i] * D) * dt;
     cur.vy[i] += ((tY - cur.oy[i]) * K - cur.vy[i] * D) * dt;
@@ -480,6 +492,44 @@ function frame(now) {
   sg.addColorStop(0, 'rgba(40,24,12,0.34)'); sg.addColorStop(1, 'rgba(40,24,12,0)');
   ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, L.dw * 0.5, 0, 6.2832); ctx.fill();
   ctx.restore();
+
+  // independent curved tail strip (drawn beneath the cat rear so the base tucks naturally under the fur)
+  if (cur.tailImg) {
+    const ti = cur.tailImg, tw = ti.naturalWidth, th = ti.naturalHeight;
+    const SEGS = 14;
+    const tailLen = L.dw * 0.46 * tail.ext;
+    const halfH = (tailLen * (th / tw)) * 0.52;
+    const [rx0, ry0] = tailRoot();
+    const sp = [];
+    let cx = rx0, cy = ry0;
+    const segLen = tailLen / SEGS;
+    for (let i = 0; i <= SEGS; i++) {
+      const t = i / SEGS;
+      const a = tail.ang + tail.bend * t * t;
+      sp.push([cx, cy, a]);
+      cx += Math.cos(a) * segLen;
+      cy += Math.sin(a) * segLen;
+    }
+    tail.spine = sp;
+    // Soft shadow under tail
+    ctx.save();
+    ctx.strokeStyle = 'rgba(40,24,12,0.22)'; ctx.lineWidth = halfH * 1.45; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sp[0][0], sp[0][1] + 6);
+    for (let i = 1; i <= SEGS; i++) ctx.lineTo(sp[i][0], sp[i][1] + 6);
+    ctx.stroke();
+    ctx.restore();
+    // Draw textured ribbon segments
+    for (let i = 0; i < SEGS; i++) {
+      const p0 = sp[i], p1 = sp[i + 1];
+      const nx0 = -Math.sin(p0[2]) * halfH, ny0 = Math.cos(p0[2]) * halfH;
+      const nx1 = -Math.sin(p1[2]) * halfH, ny1 = Math.cos(p1[2]) * halfH;
+      const u0 = (i / SEGS) * tw, u1 = ((i + 1) / SEGS) * tw;
+      tri(ctx, ti, p0[0] - nx0, p0[1] - ny0, p1[0] - nx1, p1[1] - ny1, p0[0] + nx0, p0[1] + ny0, u0, 0, u1, 0, u0, th);
+      tri(ctx, ti, p0[0] + nx0, p0[1] + ny0, p1[0] - nx1, p1[1] - ny1, p1[0] + nx1, p1[1] + ny1, u0, th, u1, 0, u1, th);
+    }
+  } else {
+    tail.spine = [];
+  }
 
   // cat mesh -> offscreen
   const m = Math.round(L.dw * 0.07);
@@ -573,9 +623,15 @@ BREEDS.forEach((b) => {
 });
 
 (async () => {
-  const [bg, hd, ...imgs] = await Promise.all([loadImg('img/room.webp'), loadImg('img/hand.webp'), ...BREEDS.map((b) => loadImg('img/' + b.id + '.webp'))]);
+  const [bg, hd, ...all] = await Promise.all([
+    loadImg('img/room.webp'),
+    loadImg('img/hand.webp'),
+    ...BREEDS.map((b) => loadImg('img/' + b.id + '.webp')),
+    ...BREEDS.map((b) => b.tail ? loadImg('img/' + b.id + '-tail.webp') : Promise.resolve(null))
+  ]);
   bgImg = bg; handImg = hd;
-  BREEDS.forEach((b, i) => { if (imgs[i]) cats[b.id] = buildCat(b.id, imgs[i]); });
+  const n = BREEDS.length;
+  BREEDS.forEach((b, i) => { if (all[i]) cats[b.id] = buildCat(b.id, all[i], all[n + i]); });
   selectBreed(cats.orange ? 'orange' : Object.keys(cats)[0], true);
   document.getElementById('loading').classList.add('gone');
   requestAnimationFrame(frame);

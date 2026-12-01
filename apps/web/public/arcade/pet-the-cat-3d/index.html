@@ -18,8 +18,10 @@
     font-family: system-ui, -apple-system, sans-serif;
     user-select: none; -webkit-user-select: none;
   }
-  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
-  canvas#c:active { cursor: grabbing; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: none; }
+  canvas#c.orbit { cursor: grab; }
+  canvas#c.orbit:active { cursor: grabbing; }
+  canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: block; }
   .top {
     position: fixed; top: 12px; left: 12px; right: 12px; z-index: 15;
     display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
@@ -96,6 +98,7 @@
 <body>
 <div id="loading">RECONSTRUCTING 3D PHOTO CAT...</div>
 <canvas id="c"></canvas>
+<canvas id="fx"></canvas>
 <div id="hearts"></div>
 
 <div class="top">
@@ -113,7 +116,7 @@
   </div>
 </div>
 
-<div class="hint" id="hint">滑动抚摸 3D 真猫 · 右键或点 ↻ ORBIT 旋转立体视角</div>
+<div class="hint" id="hint">按住拖动抚摸 · 按住不动捏捏 · 右键或点 ↻ ORBIT 旋转视角</div>
 
 <div class="dock">
   <div class="breeds" id="breed-bar"></div>
@@ -127,10 +130,11 @@
 import * as THREE from 'three';
 
 const BREEDS = [
-  { id: 'orange',  zh: '橘猫',    name: 'Orange Tabby', dot: '#e68a38' },
-  { id: 'ragdoll', zh: '布偶猫',  name: 'Ragdoll',      dot: '#e8dfd5' },
-  { id: 'blue',    zh: '英短蓝猫', name: 'British Blue', dot: '#6e7c8c' }
+  { id: 'orange',  zh: '橘猫',    name: 'Orange Tabby', dot: '#e68a38', furRgb: [215, 138, 66] },
+  { id: 'ragdoll', zh: '布偶猫',  name: 'Ragdoll',      dot: '#e8dfd5', furRgb: [228, 214, 198] },
+  { id: 'blue',    zh: '英短蓝猫', name: 'British Blue', dot: '#6e7c8c', furRgb: [128, 134, 142] }
 ];
+let curBreed = BREEDS[0];
 
 const LIGHTS = [
   { name: '☀ MORNING', bgTop: '#f6ead9', bgBot: '#dcc5a7', sun: 0xfff5e4, rim: 0xffd7a8, amb: 0xe6d6c4, floor: 0xdec7a8, cushion: 0x8b6778, sunInt: 1.05 },
@@ -139,18 +143,23 @@ const LIGHTS = [
 ];
 let lightIdx = 0;
 
-// ---------------- Renderer & Scene ----------------
+// ---------------- Renderer & 2D Hand/Fur FX Overlay ----------------
 const canvas = document.getElementById('c');
+const fxCanvas = document.getElementById('fx');
+const fx = fxCanvas.getContext('2d');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+const handImg = new Image();
+handImg.src = '../pet-the-cat/img/hand.webp';
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 40);
-camera.position.set(0, 0.32, 4.35);
+camera.position.set(0, 0.30, 4.35);
 
-// Cozy gradient room backdrop sphere
+// Cozy gradient backdrop
 const bgUniforms = {
   uTop: { value: new THREE.Color(LIGHTS[0].bgTop) },
   uBot: { value: new THREE.Color(LIGHTS[0].bgBot) }
@@ -167,11 +176,10 @@ const bgMesh = new THREE.Mesh(
 );
 scene.add(bgMesh);
 
-// Warm table/cushion pedestal underneath the 3D cat
+// Pedestal & cushion
 const floorMat = new THREE.MeshStandardMaterial({ color: LIGHTS[0].floor, roughness: 0.88, metalness: 0.0 });
 const floor = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), floorMat);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.88;
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.88;
 scene.add(floor);
 
 const cushionMat = new THREE.MeshStandardMaterial({ color: LIGHTS[0].cushion, roughness: 0.86, metalness: 0.02 });
@@ -179,25 +187,19 @@ const cushion = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.72, 0.22, 48),
 cushion.position.set(0, -0.78, -0.05);
 scene.add(cushion);
 
-// Soft contact shadow decal on cushion
 const shCanvas = document.createElement('canvas');
 shCanvas.width = 128; shCanvas.height = 128;
 const shCtx = shCanvas.getContext('2d');
 const sg = shCtx.createRadialGradient(64, 64, 10, 64, 64, 62);
-sg.addColorStop(0, 'rgba(20,10,6,0.52)');
-sg.addColorStop(0.65, 'rgba(20,10,6,0.20)');
-sg.addColorStop(1, 'rgba(20,10,6,0)');
+sg.addColorStop(0, 'rgba(20,10,6,0.52)'); sg.addColorStop(0.65, 'rgba(20,10,6,0.20)'); sg.addColorStop(1, 'rgba(20,10,6,0)');
 shCtx.fillStyle = sg; shCtx.fillRect(0, 0, 128, 128);
-const shTex = new THREE.CanvasTexture(shCanvas);
 const shadowPlane = new THREE.Mesh(
   new THREE.PlaneGeometry(2.65, 1.85),
-  new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCanvas), transparent: true, depthWrite: false })
 );
-shadowPlane.rotation.x = -Math.PI / 2;
-shadowPlane.position.set(0, -0.665, 0.04);
+shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.position.set(0, -0.665, 0.04);
 scene.add(shadowPlane);
 
-// Ambient + Key lights for room pedestal
 const hemiLight = new THREE.HemisphereLight(LIGHTS[0].sun, LIGHTS[0].amb, 1.15);
 scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(LIGHTS[0].sun, 1.1);
@@ -205,7 +207,7 @@ keyLight.position.set(2.8, 4.2, 4.5);
 scene.add(keyLight);
 
 // Floating warm dust motes
-const moteCount = 55;
+const moteCount = 50;
 const motePos = new Float32Array(moteCount * 3);
 for (let i = 0; i < moteCount; i++) {
   motePos[i * 3] = (Math.random() - 0.5) * 6.5;
@@ -217,12 +219,7 @@ moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
 const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xffe8b8, size: 0.032, transparent: true, opacity: 0.45 }));
 scene.add(motes);
 
-// ---------------- Real-Photo Depth-Reconstructed 3D Cat ----------------
-const MAX_STROKES = 8;
-const strokePos = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0, 0, -10, 0));
-const strokeDir = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0, 0, 0, 0));
-let strokeHead = 0;
-
+// ---------------- Continuous Spring-Damper 3D Soft-Body Cat ----------------
 const texLoader = new THREE.TextureLoader();
 const loadedSets = {};
 
@@ -238,21 +235,27 @@ const catUniforms = {
   uRimCol: { value: new THREE.Color(LIGHTS[0].rim) },
   uAmbCol: { value: new THREE.Color(LIGHTS[0].amb) },
   uLightTint: { value: 0.0 },
-  uStrokes: { value: strokePos },
-  uStrokeDirs: { value: strokeDir }
+  // Continuous 2nd-order spring-damper hand + wake trail
+  uHandPos: { value: new THREE.Vector3(0, 0, 0) },
+  uHandVel: { value: new THREE.Vector2(0, 0) },
+  uHandPress: { value: 0.0 },
+  uHandPinch: { value: 0.0 },
+  uTrailPos: { value: new THREE.Vector3(0, 0, 0) },
+  uTrailPress: { value: 0.0 }
 };
 
 const catVert = /* glsl */`
   uniform sampler2D uDepth;
   uniform float uDepthScale, uSquish, uTime, uPurr;
-  uniform vec4 uStrokes[${MAX_STROKES}];
-  uniform vec4 uStrokeDirs[${MAX_STROKES}];
+  uniform vec3 uHandPos, uTrailPos;
+  uniform vec2 uHandVel;
+  uniform float uHandPress, uHandPinch, uTrailPress;
 
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
   varying float vDepth;
-  varying float vPress;
+  varying float vDent;
 
   float sampleD(vec2 uv) {
     return texture2D(uDepth, clamp(uv, 0.002, 0.998)).r;
@@ -263,7 +266,6 @@ const catVert = /* glsl */`
     float d = sampleD(uv);
     vDepth = d;
 
-    // Smooth central-difference surface normal from 3D depth field
     vec2 eps = vec2(1.0 / 240.0, 1.0 / 180.0);
     float dL = sampleD(uv - vec2(eps.x, 0.0));
     float dR = sampleD(uv + vec2(eps.x, 0.0));
@@ -271,37 +273,45 @@ const catVert = /* glsl */`
     float dU = sampleD(uv + vec2(0.0, eps.y));
 
     vec3 p = position;
-    // Displace along +Z by true anatomical depth (centered around mid-body)
-    float zDisp = (d - 0.35) * uDepthScale;
-    p.z += zDisp;
+    p.z += (d - 0.35) * uDepthScale;
 
-    // Gentle living breath rise in chest/back + subtle purr micro-shiver
+    // Cozy living breath + gentle purr vibration
+    float bodyMask = smoothstep(0.08, 0.28, d);
     float breathMask = smoothstep(0.18, 0.65, d) * smoothstep(0.08, 0.35, uv.y) * smoothstep(0.92, 0.55, uv.y);
-    float breath = sin(uTime * (2.1 + uPurr * 1.6)) * (0.018 + uPurr * 0.014) * breathMask;
+    float breath = sin(uTime * (2.1 + uPurr * 1.6)) * (0.016 + uPurr * 0.014) * breathMask;
     p.y += breath;
-    p.z += breath * 0.8;
+    p.z += breath * 0.7;
     if (uPurr > 0.02) {
-      p.x += sin(uTime * 38.0 + uv.y * 14.0) * 0.003 * uPurr * breathMask;
+      p.x += sin(uTime * 36.0 + uv.y * 14.0) * 0.0025 * uPurr * breathMask;
     }
 
-    // Apply interactive 3D petting strokes: soft inward squish + directional fur shear!
-    float totalPress = 0.0;
-    vec3 shear = vec3(0.0);
-    for (int i = 0; i < ${MAX_STROKES}; i++) {
-      vec4 st = uStrokes[i];
-      if (st.w > 0.005) {
-        vec3 diff = p - st.xyz;
-        float dist2 = dot(diff.xy, diff.xy);
-        float w = exp(-dist2 * 9.5) * st.w * smoothstep(0.05, 0.25, d);
-        totalPress += w;
-        shear.xy += uStrokeDirs[i].xy * w * 0.14 * uSquish;
-        // Soft radial parting around the fingertip
-        shear.xy += normalize(diff.xy + vec2(0.0001)) * w * 0.028 * uSquish;
-      }
+    // Continuous spring-damper 3D plush cushion squish + fur stroke wave
+    float dent = 0.0;
+    if (uHandPress > 0.002 || uTrailPress > 0.002) {
+      vec2 diff = p.xy - uHandPos.xy;
+      float r2 = dot(diff, diff);
+      // Broad plush depression (feels like soft warm fur & cushion, not a sharp poke)
+      float wBroad = exp(-r2 * 4.2) * uHandPress * bodyMask;
+      float wCore = exp(-r2 * 14.0) * uHandPress * bodyMask;
+      // Soft trailing wake behind the stroking hand
+      vec2 tdiff = p.xy - uTrailPos.xy;
+      float wTrail = exp(-dot(tdiff, tdiff) * 5.2) * uTrailPress * bodyMask * 0.55;
+
+      dent = clamp(wBroad * 0.75 + wCore * 0.45 + wTrail * 0.5, 0.0, 1.25);
+
+      // Inward squish along -Z (deeper when holding/pinching)
+      float zSquish = (0.095 + 0.055 * uHandPinch) * uSquish;
+      p.z -= dent * zSquish;
+
+      // Gentle fur-stroke shear along hand velocity + soft parting (protected on high-depth face features so eyes don't smear)
+      float faceProtect = mix(1.0, 0.45, smoothstep(0.72, 0.92, d));
+      vec2 radialDir = normalize(diff + vec2(0.0001));
+      // Outward parting when sliding; gentle inward gather when holding still (pinch)
+      float radialAmt = (0.022 - 0.044 * uHandPinch) * uSquish * faceProtect;
+      p.xy += uHandVel * wBroad * 0.052 * uSquish * faceProtect;
+      p.xy += radialDir * wCore * radialAmt;
     }
-    p.z -= min(0.22, totalPress * 0.14 * uSquish);
-    p += shear;
-    vPress = clamp(totalPress, 0.0, 1.0);
+    vDent = dent;
 
     vec3 n = normalize(vec3((dL - dR) * uDepthScale * 26.0, (dD - dU) * uDepthScale * 26.0, 1.0));
     vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -321,13 +331,12 @@ const catFrag = /* glsl */`
   varying vec3 vNormal;
   varying vec3 vWorldPos;
   varying float vDepth;
-  varying float vPress;
+  varying float vDent;
 
   void main() {
     vec4 tex = texture2D(uPhoto, vUv);
     if (tex.a < 0.08) discard;
 
-    // Subtle micro-fur normal perturbation from photo luminance
     vec2 px = vec2(1.0 / 960.0, 1.0 / 720.0);
     float lC = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
     float lX = dot(texture2D(uPhoto, vUv + vec2(px.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
@@ -337,17 +346,15 @@ const catFrag = /* glsl */`
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(uLightDir);
 
-    // Keep real photo lighting intact while adding subtle 3D directional & rim shading
     float ndl = dot(N, L);
     float wrap = clamp((ndl + 0.85) / 1.85, 0.0, 1.0);
     float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.8);
 
-    // Light-mode color grading (Morning = clean real photo, Sunset = warm gold, Moon = cool indigo)
     vec3 grade = mix(vec3(1.0), uSunCol * 0.72 + uAmbCol * 0.45, uLightTint);
     vec3 col = tex.rgb * grade * mix(0.92, 1.06, wrap);
 
-    // Subtle hand-press dent shading + warm rim glow
-    col *= (1.0 - vPress * 0.16);
+    // Warm plush contact shadow right inside the pressed fur dent
+    col *= (1.0 - vDent * 0.19);
     col += uRimCol * fresnel * (0.14 + 0.18 * uLightTint);
 
     gl_FragColor = vec4(col, tex.a);
@@ -366,13 +373,13 @@ const catMesh = new THREE.Mesh(catGeo, catMat);
 catMesh.position.set(0, 0.14, 0.05);
 scene.add(catMesh);
 
+// Pixel alpha mask for accurate on-cat hit testing (ignores transparent background corners of the plane)
 async function loadBreedSet(id) {
   if (loadedSets[id]) return loadedSets[id];
   const loadT = (url, srgb) => new Promise((res) => {
     texLoader.load(url, (t) => {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      t.minFilter = THREE.LinearFilter;
-      t.magFilter = THREE.LinearFilter;
+      t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
       res(t);
     });
   });
@@ -380,19 +387,29 @@ async function loadBreedSet(id) {
     loadT(`./real/${id}.webp`, true),
     loadT(`./real/${id}_depth.webp`, false)
   ]);
-  loadedSets[id] = { photo, depth };
+  // Build lightweight 120x90 alpha mask for exact hit testing
+  const mw = 120, mh = 90;
+  const mc = document.createElement('canvas'); mc.width = mw; mc.height = mh;
+  const mx = mc.getContext('2d', { willReadFrequently: true });
+  mx.drawImage(photo.image, 0, 0, mw, mh);
+  const data = mx.getImageData(0, 0, mw, mh).data;
+  const mask = new Uint8Array(mw * mh);
+  for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] > 60 ? 1 : 0;
+  loadedSets[id] = { photo, depth, mask, mw, mh };
   return loadedSets[id];
 }
 
+let curSet = null;
 async function selectBreed(id, silent) {
-  const set = await loadBreedSet(id);
-  catUniforms.uPhoto.value = set.photo;
-  catUniforms.uDepth.value = set.depth;
+  curBreed = BREEDS.find((b) => b.id === id) || BREEDS[0];
+  curSet = await loadBreedSet(id);
+  catUniforms.uPhoto.value = curSet.photo;
+  catUniforms.uDepth.value = curSet.depth;
   document.querySelectorAll('.bbtn').forEach((el) => el.classList.toggle('on', el.dataset.id === id));
   if (!silent) playMeow(true);
 }
 
-// ---------------- Audio (WebAudio Purr + Meow) ----------------
+// ---------------- Audio ----------------
 let ac = null, purrGain = null, muted = false;
 function initAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -439,21 +456,18 @@ modeBtn.onclick = () => {
   orbitMode = !orbitMode;
   modeBtn.textContent = orbitMode ? '↻ ORBIT' : '🤚 PET';
   modeBtn.classList.toggle('on', !orbitMode);
+  canvas.classList.toggle('orbit', orbitMode);
 };
 const lightBtn = document.getElementById('light-btn');
 lightBtn.onclick = () => {
   lightIdx = (lightIdx + 1) % LIGHTS.length;
   const L = LIGHTS[lightIdx];
   lightBtn.textContent = L.name;
-  bgUniforms.uTop.value.set(L.bgTop);
-  bgUniforms.uBot.value.set(L.bgBot);
-  floorMat.color.setHex(L.floor);
-  cushionMat.color.setHex(L.cushion);
+  bgUniforms.uTop.value.set(L.bgTop); bgUniforms.uBot.value.set(L.bgBot);
+  floorMat.color.setHex(L.floor); cushionMat.color.setHex(L.cushion);
   hemiLight.color.setHex(L.sun); hemiLight.groundColor.setHex(L.amb);
   keyLight.color.setHex(L.sun); keyLight.intensity = L.sunInt;
-  catUniforms.uSunCol.value.setHex(L.sun);
-  catUniforms.uRimCol.value.setHex(L.rim);
-  catUniforms.uAmbCol.value.setHex(L.amb);
+  catUniforms.uSunCol.value.setHex(L.sun); catUniforms.uRimCol.value.setHex(L.rim); catUniforms.uAmbCol.value.setHex(L.amb);
   catUniforms.uLightTint.value = lightIdx === 0 ? 0.0 : lightIdx === 1 ? 0.52 : 0.78;
 };
 document.getElementById('meow-btn').onclick = () => { initAudio(); playMeow(true); };
@@ -462,11 +476,16 @@ muteBtn.onclick = () => { initAudio(); muted = !muted; muteBtn.textContent = mut
 document.getElementById('sl-depth').oninput = (e) => { catUniforms.uDepthScale.value = parseFloat(e.target.value) * 0.82; };
 document.getElementById('sl-squish').oninput = (e) => { catUniforms.uSquish.value = parseFloat(e.target.value); };
 
-// ---------------- Interaction (3D Petting + Smooth 3D Orbit Parallax) ----------------
+// ---------------- Spring-Damper Interaction + Hand FX ----------------
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
-let dragging = false, orbiting = false, lastX = 0, lastY = 0, downT = 0, moved = 0;
-let camYaw = 0, camPitch = 0.07, targetYaw = 0, targetPitch = 0.07, hoverYaw = 0, hoverPitch = 0;
+const ptr = { x: -999, y: -999, down: false, inside: false, touch: false, orbiting: false, t0: 0, moved: 0 };
+const hand = { x: -999, y: -999, vx: 0, vy: 0, lift: 1, press: 0, pressV: 0, pinch: 0, visible: 0 };
+const h3d = { x: 0, y: 0, z: 0, vx: 0, vy: 0, tx: 0, ty: 0, tz: 0, trailX: 0, trailY: 0, trailP: 0 };
+const lean = { yaw: 0, pitch: 0 };
+const particles = [];
+
+let camYaw = 0, camPitch = 0.07, targetYaw = 0, targetPitch = 0.07;
 let purr = 0, score = 0, reported = 0, heartCd = 0;
 
 function burstHearts(x, y, n) {
@@ -479,75 +498,95 @@ function burstHearts(x, y, n) {
 }
 
 function hitCat(cx, cy) {
+  if (!curSet) return null;
   ndc.x = (cx / window.innerWidth) * 2 - 1;
   ndc.y = -(cy / window.innerHeight) * 2 + 1;
   ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObject(catMesh);
   if (!hits.length) return null;
-  const local = catMesh.worldToLocal(hits[0].point.clone());
-  return local;
+  const uv = hits[0].uv;
+  if (!uv) return null;
+  const ix = Math.min(curSet.mw - 1, Math.max(0, Math.floor(uv.x * curSet.mw)));
+  const iy = Math.min(curSet.mh - 1, Math.max(0, Math.floor((1 - uv.y) * curSet.mh)));
+  if (!curSet.mask[iy * curSet.mw + ix]) return null;
+  return catMesh.worldToLocal(hits[0].point.clone());
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   initAudio();
-  dragging = true;
-  orbiting = orbitMode || e.button === 2;
-  lastX = e.clientX; lastY = e.clientY; downT = performance.now(); moved = 0;
+  ptr.down = true;
+  ptr.touch = e.pointerType === 'touch';
+  ptr.orbiting = orbitMode || e.button === 2;
+  ptr.x = e.clientX; ptr.y = e.clientY; ptr.inside = true;
+  ptr.t0 = performance.now(); ptr.moved = 0;
+  if (ptr.touch) { hand.x = e.clientX; hand.y = e.clientY; }
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   document.getElementById('hint').style.opacity = 0;
 });
 canvas.addEventListener('pointermove', (e) => {
-  const dx = e.clientX - lastX, dy = e.clientY - lastY;
-  // Subtle natural 3D parallax even on hover
-  hoverYaw = ((e.clientX / window.innerWidth) - 0.5) * 0.24;
-  hoverPitch = ((e.clientY / window.innerHeight) - 0.5) * -0.14;
-
-  if (!dragging) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  ptr.x = e.clientX; ptr.y = e.clientY; ptr.inside = true;
+  if (e.pointerType === 'touch') ptr.touch = true;
+  if (!ptr.down) return;
   const dist = Math.hypot(dx, dy);
-  moved += dist;
-  lastX = e.clientX; lastY = e.clientY;
+  ptr.moved += dist;
 
-  if (orbiting) {
+  if (ptr.orbiting) {
     targetYaw = Math.max(-0.46, Math.min(0.46, targetYaw - dx * 0.0055));
     targetPitch = Math.max(-0.22, Math.min(0.32, targetPitch + dy * 0.0045));
     return;
   }
   const hit = hitCat(e.clientX, e.clientY);
   if (hit && dist > 0.5) {
-    strokePos[strokeHead].set(hit.x, hit.y, hit.z, 1.0);
-    strokeDir[strokeHead].set(Math.max(-1, Math.min(1, dx * 0.08)), Math.max(-1, Math.min(1, -dy * 0.08)), 0, 0);
-    strokeHead = (strokeHead + 1) % MAX_STROKES;
-
-    purr = Math.min(1, purr + dist * 0.0014);
+    purr = Math.min(1, purr + dist * 0.0013);
     score += Math.max(1, Math.round(dist / 5));
     document.getElementById('score-v').textContent = String(score);
     if (score - reported >= 25) {
       reported = score;
       try { window.parent.postMessage({ source: 'synthplay-sdk', type: 'SCORE', score: reported }, '*'); } catch {}
     }
+    // Spawn subtle real-colored fur wisps
+    const n = Math.min(2, 1 + Math.floor(dist / 18));
+    const c = curBreed.furRgb;
+    for (let i = 0; i < n; i++) {
+      const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.4;
+      particles.push({
+        x: e.clientX + (Math.random() - 0.5) * 32, y: e.clientY + (Math.random() - 0.5) * 32,
+        vx: Math.cos(a) * (18 + Math.random() * 44), vy: Math.sin(a) * (18 + Math.random() * 44) - 18,
+        life: 1, len: 8 + Math.random() * 11, ang: Math.random() * 6.28, c, spin: (Math.random() - 0.5) * 3
+      });
+    }
+    if (particles.length > 70) particles.splice(0, particles.length - 70);
     heartCd -= dist;
-    if (purr > 0.28 && heartCd <= 0) { burstHearts(e.clientX, e.clientY, 1); heartCd = 110 + Math.random() * 110; }
+    if (purr > 0.28 && heartCd <= 0) { burstHearts(e.clientX, e.clientY, 1); heartCd = 115 + Math.random() * 115; }
   }
 });
 const endDrag = (e) => {
-  if (dragging && !orbiting && performance.now() - downT < 260 && moved < 10) {
+  if (ptr.down && !ptr.orbiting && performance.now() - ptr.t0 < 260 && ptr.moved < 10) {
     if (hitCat(e.clientX, e.clientY)) { playMeow(false); burstHearts(e.clientX, e.clientY, 4); purr = Math.min(1, purr + 0.14); }
   }
-  dragging = false; orbiting = false;
+  ptr.down = false; ptr.orbiting = false;
+  if (ptr.touch) ptr.inside = false;
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { if (!ptr.down) ptr.inside = false; });
 
+let DPR = 1, W = 0, H = 0;
 function onResize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  camera.aspect = w / h;
-  // Pull camera slightly back on narrow portrait mobile so whole 3D cat fits cleanly
-  camera.position.z = w < h ? 5.65 : 4.35;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  camera.aspect = W / H;
+  camera.position.z = W < H ? 5.65 : 4.35;
   camera.updateProjectionMatrix();
-  renderer.setSize(w, h, false);
+  renderer.setSize(W, H, false);
+  fxCanvas.width = Math.round(W * DPR);
+  fxCanvas.height = Math.round(H * DPR);
 }
 window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+if (window.ResizeObserver) new ResizeObserver(() => onResize()).observe(document.documentElement);
 onResize();
 
 // ---------------- Animation Loop ----------------
@@ -558,23 +597,72 @@ function animate(now) {
   lastTime = now;
 
   catUniforms.uTime.value += dt;
-  purr = Math.max(0, purr - dt * (dragging && !orbiting ? 0.02 : 0.11));
+
+  // Hand screen-space smoothing
+  const showHand = !orbitMode && !ptr.orbiting && ptr.inside && (ptr.down || !ptr.touch);
+  if (hand.x < -500 && ptr.x > -500) { hand.x = ptr.x; hand.y = ptr.y; }
+  const hk = Math.min(1, dt * (ptr.down ? 24 : 15));
+  const nx = hand.x + (ptr.x - hand.x) * hk, ny = hand.y + (ptr.y - hand.y) * hk;
+  hand.vx += ((nx - hand.x) / Math.max(dt, 1e-3) - hand.vx) * Math.min(1, dt * 12);
+  hand.vy += ((ny - hand.y) / Math.max(dt, 1e-3) - hand.vy) * Math.min(1, dt * 12);
+  hand.x = nx; hand.y = ny;
+
+  const hit = (ptr.down && !ptr.orbiting) ? hitCat(hand.x, hand.y) : null;
+  const touching = !!hit;
+  const spd = Math.hypot(hand.vx, hand.vy);
+  const pinching = touching && spd < 45;
+
+  // 2nd-order spring-damper for soft plush press & elastic rebound!
+  const targetPress = touching ? 1.0 : 0.0;
+  hand.pressV += ((targetPress - hand.press) * 140 - hand.pressV * 13.5) * dt;
+  hand.press = Math.max(0, hand.press + hand.pressV * dt);
+  hand.pinch += ((pinching ? 1 : 0) - hand.pinch) * Math.min(1, dt * 6);
+  hand.lift += ((ptr.down && !ptr.orbiting ? 0 : 1) - hand.lift) * Math.min(1, dt * 10);
+  hand.visible += ((showHand ? 1 : 0) - hand.visible) * Math.min(1, dt * 12);
+
+  if (touching) {
+    h3d.tx = hit.x; h3d.ty = hit.y; h3d.tz = hit.z;
+    const ox = h3d.x, oy = h3d.y;
+    h3d.x += (h3d.tx - h3d.x) * Math.min(1, dt * 22);
+    h3d.y += (h3d.ty - h3d.y) * Math.min(1, dt * 22);
+    h3d.z += (h3d.tz - h3d.z) * Math.min(1, dt * 22);
+    const dvx = (h3d.x - ox) / Math.max(dt, 1e-3);
+    const dvy = (h3d.y - oy) / Math.max(dt, 1e-3);
+    h3d.vx += (Math.max(-3.5, Math.min(3.5, dvx)) - h3d.vx) * Math.min(1, dt * 10);
+    h3d.vy += (Math.max(-3.5, Math.min(3.5, dvy)) - h3d.vy) * Math.min(1, dt * 10);
+  } else {
+    h3d.vx *= Math.pow(0.015, dt);
+    h3d.vy *= Math.pow(0.015, dt);
+  }
+  // Smooth trailing spring wake behind the hand
+  h3d.trailX += (h3d.x - h3d.trailX) * Math.min(1, dt * 5.5);
+  h3d.trailY += (h3d.y - h3d.trailY) * Math.min(1, dt * 5.5);
+  h3d.trailP += ((touching ? 1 : 0) - h3d.trailP) * Math.min(1, dt * 4.5);
+
+  catUniforms.uHandPos.value.set(h3d.x, h3d.y, h3d.z);
+  catUniforms.uHandVel.value.set(h3d.vx, h3d.vy);
+  catUniforms.uHandPress.value = hand.press;
+  catUniforms.uHandPinch.value = hand.pinch;
+  catUniforms.uTrailPos.value.set(h3d.trailX, h3d.trailY, h3d.z);
+  catUniforms.uTrailPress.value = h3d.trailP;
+
+  // Subtle affectionate lean toward the petting hand
+  const leanGoalYaw = touching ? Math.max(-0.07, Math.min(0.07, h3d.x * 0.055)) : 0;
+  const leanGoalPitch = touching ? Math.max(-0.05, Math.min(0.05, -h3d.y * 0.045)) : 0;
+  lean.yaw += (leanGoalYaw - lean.yaw) * Math.min(1, dt * 4.5);
+  lean.pitch += (leanGoalPitch - lean.pitch) * Math.min(1, dt * 4.5);
+  catMesh.rotation.y = lean.yaw;
+  catMesh.rotation.x = lean.pitch;
+
+  purr = Math.max(0, purr - dt * (touching ? 0.018 : 0.10));
   catUniforms.uPurr.value = purr;
   document.getElementById('purr-fill').style.width = (purr * 100).toFixed(1) + '%';
-  if (purrGain && !muted) purrGain.gain.value += ((dragging && !orbiting ? 0.06 + purr * 0.5 : purr * 0.15) - purrGain.gain.value) * Math.min(1, dt * 6);
+  if (purrGain && !muted) purrGain.gain.value += ((touching ? 0.06 + purr * 0.5 : purr * 0.15) - purrGain.gain.value) * Math.min(1, dt * 6);
 
-  // Decay 3D petting impressions smoothly
-  for (let i = 0; i < MAX_STROKES; i++) {
-    if (strokePos[i].w > 0.001) strokePos[i].w *= Math.pow(0.14, dt);
-  }
-
-  // Smooth camera orbit + gentle idle parallax
-  const goalYaw = orbitMode ? targetYaw : targetYaw + hoverYaw;
-  const goalPitch = orbitMode ? targetPitch : targetPitch + hoverPitch;
-  camYaw += (goalYaw - camYaw) * Math.min(1, dt * 6);
-  camPitch += (goalPitch - camPitch) * Math.min(1, dt * 6);
-
-  const dist = window.innerWidth < window.innerHeight ? 5.65 : 4.35;
+  // Rock-solid camera during petting (zero slippery hover swing!)
+  camYaw += (targetYaw - camYaw) * Math.min(1, dt * 8);
+  camPitch += (targetPitch - camPitch) * Math.min(1, dt * 8);
+  const dist = W < H ? 5.65 : 4.35;
   camera.position.x = Math.sin(camYaw) * dist;
   camera.position.y = 0.25 + Math.sin(camPitch) * dist * 0.7;
   camera.position.z = Math.cos(camYaw) * Math.cos(camPitch) * dist;
@@ -582,12 +670,40 @@ function animate(now) {
 
   motes.rotation.y += dt * 0.03;
   renderer.render(scene, camera);
+
+  // Draw 2D fur wisps + realistic petting hand overlay
+  fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  fx.clearRect(0, 0, W, H);
+  fx.lineCap = 'round';
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.life -= dt * 1.15;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.vy += 40 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.spin * dt;
+    fx.strokeStyle = `rgba(${p.c[0]},${p.c[1]},${p.c[2]},${(0.72 * p.life).toFixed(2)})`;
+    fx.lineWidth = 1.2;
+    fx.beginPath(); fx.moveTo(p.x, p.y);
+    fx.quadraticCurveTo(p.x + Math.cos(p.ang) * p.len * 0.6, p.y + Math.sin(p.ang) * p.len * 0.3, p.x + Math.cos(p.ang + 0.8) * p.len, p.y + Math.sin(p.ang + 0.8) * p.len);
+    fx.stroke();
+  }
+  if (handImg.complete && handImg.naturalWidth > 0 && hand.visible > 0.02) {
+    const baseW = Math.min(W, H) * 0.24;
+    const hw = baseW * (1 + 0.10 * hand.lift), hh = hw * handImg.naturalHeight / handImg.naturalWidth;
+    const squeeze = hand.pinch * 0.10;
+    fx.save();
+    fx.globalAlpha = Math.min(1, hand.visible) * (0.9 + 0.1 * (1 - hand.lift));
+    fx.translate(hand.x, hand.y);
+    fx.rotate(Math.max(-0.26, Math.min(0.26, hand.vx * 0.00018)) - 0.06);
+    fx.scale(1 - squeeze, 1 - squeeze * 0.4);
+    fx.shadowColor = `rgba(25,12,4,${(0.38 - 0.14 * hand.lift).toFixed(2)})`;
+    fx.shadowBlur = 8 + 24 * hand.lift; fx.shadowOffsetX = 4 + 12 * hand.lift; fx.shadowOffsetY = 6 + 26 * hand.lift;
+    fx.drawImage(handImg, -hw * 0.5, -hh * 0.42, hw, hh);
+    fx.restore();
+  }
 }
 
 (async () => {
   await selectBreed('orange', true);
   document.getElementById('loading').classList.add('gone');
-  // Preload the other two breeds quietly in background
   loadBreedSet('ragdoll');
   loadBreedSet('blue');
   requestAnimationFrame(animate);
