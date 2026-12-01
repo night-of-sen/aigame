@@ -32,6 +32,42 @@ export function ArcadeCabinetModal({
   const [scoreStatus, setScoreStatus] = useState<string | null>(null);
   const [submittingScore, setSubmittingScore] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [isFull, setIsFull] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => {
+      const d = document as Document & { webkitFullscreenElement?: Element | null };
+      const active = !!(document.fullscreenElement || d.webkitFullscreenElement);
+      setIsFull(active);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  /** Real Fullscreen API when the browser allows it; otherwise (iOS Safari, in-app browsers) a CSS full-viewport fallback. */
+  const toggleFullscreen = useCallback(async () => {
+    const el = viewportRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!el) return;
+    if (isFull) {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+      } catch {}
+      setIsFull(false);
+      return;
+    }
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      setIsFull(true);
+    } catch {
+      setIsFull(true);
+    }
+  }, [isFull]);
   const onCloseRef = useRef(onClose);
   const onPlayCountedRef = useRef(onPlayCounted);
 
@@ -215,12 +251,7 @@ export function ArcadeCabinetModal({
             <button
               type="button"
               className="btn-steel font-mono"
-              onClick={() => {
-                const target = iframeRef.current;
-                if (target && target.requestFullscreen) {
-                  target.requestFullscreen().catch(() => {});
-                }
-              }}
+              onClick={toggleFullscreen}
               style={{ padding: "8px 12px", fontSize: 11 }}
               title={t(locale, "fullscreenBtn")}
             >
@@ -233,7 +264,24 @@ export function ArcadeCabinetModal({
         </div>
 
         {/* Game Viewport */}
-        <div style={{ position: "relative", border: "1px solid var(--hairline-strong)", background: "#050608", overflow: "hidden" }}>
+        <div
+          ref={viewportRef}
+          style={
+            isFull
+              ? { position: "fixed", inset: 0, zIndex: 100000, width: "100vw", height: "100dvh", background: "#050608", overflow: "hidden" }
+              : { position: "relative", border: "1px solid var(--hairline-strong)", background: "#050608", overflow: "hidden" }
+          }
+        >
+          {isFull && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="btn-steel font-mono"
+              style={{ position: "absolute", left: 8, bottom: 8, zIndex: 5, padding: "6px 10px", fontSize: 11, opacity: 0.85 }}
+            >
+              ✕ {t(locale, "backBtn")}
+            </button>
+          )}
           {resolvedSandboxUrl ? (
             <iframe
               ref={iframeRef}
@@ -246,7 +294,7 @@ export function ArcadeCabinetModal({
                   : "allow-scripts allow-pointer-lock"
               }
               src={resolvedSandboxUrl}
-              style={{ width: "100%", height: "min(68vh, 560px)", minHeight: 420, border: 0, display: "block", background: "#07080b" }}
+              style={{ width: "100%", height: isFull ? "100%" : "min(68vh, 560px)", minHeight: isFull ? 0 : 420, border: 0, display: "block", background: "#07080b" }}
             />
           ) : game.sandboxHtml ? (
             <iframe
@@ -256,7 +304,7 @@ export function ArcadeCabinetModal({
               allowFullScreen
               sandbox="allow-scripts allow-pointer-lock"
               srcDoc={game.sandboxHtml}
-              style={{ width: "100%", height: "min(68vh, 560px)", minHeight: 420, border: 0, display: "block", background: "#07080b" }}
+              style={{ width: "100%", height: isFull ? "100%" : "min(68vh, 560px)", minHeight: isFull ? 0 : 420, border: 0, display: "block", background: "#07080b" }}
             />
           ) : (
             <BuiltInGameRouter game={game} onScore={handleBuiltInScore} />

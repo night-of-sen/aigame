@@ -286,8 +286,23 @@ const strokePos = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0,
 const strokeDir = Array.from({ length: MAX_STROKES }, () => new THREE.Vector4(0, 0, 0, 0));
 let strokeHead = 0;
 
+const texLoader = new THREE.TextureLoader();
+const PHOTO_MAP = { 0: 'albedo/orange.webp', 1: 'albedo/calico.webp', 3: 'albedo/ragdoll.webp', 4: 'albedo/tuxedo.webp', 5: 'albedo/gray.webp' };
+const photoTextures = {};
+const fallbackTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+fallbackTex.needsUpdate = true;
+for (const [bid, path] of Object.entries(PHOTO_MAP)) {
+  const t = texLoader.load(path);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  photoTextures[bid] = t;
+}
+
 const furUniforms = {
   uTime: { value: 0 },
+  uPhotoTex: { value: photoTextures[0] || fallbackTex },
+  uHasPhoto: { value: 1.0 },
   uFluff: { value: 1.15 },
   uChonk: { value: 1.04 },
   uHeadYaw: { value: 0 },
@@ -331,10 +346,15 @@ const furVert = /* glsl */`
     vec3 p = position;
     vec3 n = normalize(normal);
 
-    // 1. Chonk fullness (keeps head cute & round while plumping torso/cheeks)
+    // 1. Chonk fullness + gentler natural ear silhouette
     float torsoMask = 1.0 - aWeights.x * 0.65 - aWeights.y * 0.5;
     p.x *= mix(1.0, uChonk, clamp(torsoMask, 0.0, 1.0));
     p.y *= mix(1.0, 1.0 + (uChonk - 1.0) * 0.45, clamp(torsoMask, 0.0, 1.0));
+    if (p.y > 1.38) {
+      float earT = (p.y - 1.38);
+      p.y = 1.38 + earT * 0.78;
+      p.x *= 1.0 + earT * 0.14;
+    }
 
     // 2. Cozy breathing rise/fall
     float breath = sin(uTime * (2.2 + uPurr * 1.4)) * (0.018 + uPurr * 0.012);
@@ -403,6 +423,8 @@ const furFrag = /* glsl */`
   uniform int uBreed;
   uniform vec3 uBaseCol, uSecCol, uBellyCol;
   uniform vec3 uLightDir, uSunCol, uRimCol, uAmbCol;
+  uniform sampler2D uPhotoTex;
+  uniform float uHasPhoto;
 
   varying vec3 vObjPos;
   varying vec3 vWorldPos;
@@ -508,12 +530,24 @@ const furFrag = /* glsl */`
       col = mix(col, uBellyCol, bellyMask * 0.35);
     }
 
-    // Soft blush pink inside sculpted ears
-    vec3 earPink = vec3(0.86, 0.62, 0.60);
-    col = mix(col, earPink, smoothstep(0.2, 0.85, vInnerEar) * 0.7);
+    // Blend real photographic fur albedo on top/back/crown (fade out on front muzzle & steep vertical faces to avoid UV stretch)
+    if (uHasPhoto > 0.5) {
+      vec2 puv = vec2(
+        clamp(0.5 - (p.z - 0.02) * 0.40, 0.04, 0.96),
+        clamp(0.5 + (p.x - 0.08) * 0.54, 0.06, 0.94)
+      );
+      vec3 photoCol = pow(texture2D(uPhotoTex, puv).rgb, vec3(1.15)) * 1.18;
+      float faceAvoid = 1.0 - smoothstep(0.86, 1.06, p.z) * smoothstep(1.22, 0.92, p.y);
+      float topMask = smoothstep(0.18, 0.72, p.y) * faceAvoid * (1.0 - muzzleMask * 0.95);
+      col = mix(col, photoCol, topMask * 0.78);
+    }
 
-    // Per-strand melanin warmth jitter (makes individual hairs visually distinct!)
-    col *= (0.95 + 0.10 * strandId);
+    // Soft blush pink inside sculpted ears (subtle, natural skin tone)
+    vec3 earPink = vec3(0.84, 0.62, 0.58);
+    col = mix(col, earPink, smoothstep(0.28, 0.90, vInnerEar) * 0.48);
+
+    // Subtle per-strand warmth & root-to-tip gradient
+    col *= (0.96 + 0.08 * strandId);
     return col;
   }
 
@@ -541,22 +575,17 @@ const furFrag = /* glsl */`
 
     vec3 albedo = breedColor(vObjPos, strandId);
 
-    // Rich multi-layered fur shading:
-    // 1. Deep root-to-tip self-shadowing AO
-    float ao = mix(0.58, 1.06, pow(vShell, 0.6));
-    // 2. Soft wrapped diffuse (gives velvety plush softness)
+    // Soft realistic fur shading with gentle root AO & warm wrap scattering
+    float ao = mix(0.72, 1.04, pow(vShell, 0.55));
     float ndl = dot(N, L);
-    float wrapDiff = clamp((ndl + 0.55) / 1.55, 0.0, 1.0);
-    // 3. Silky Kajiya-Kay-like specular sheen on outer fur tips
+    float wrapDiff = clamp((ndl + 0.72) / 1.72, 0.0, 1.0);
     vec3 H = normalize(L + V);
-    float sheen = pow(max(0.0, 1.0 - abs(dot(N, H) - 0.2)), 4.0) * 0.10 * vShell;
-    // 4. Sunlit / moonlit Fresnel fuzz rim scattering
-    float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.7);
-    vec3 rim = uRimCol * fresnel * (0.28 + 0.85 * vShell) * 0.62;
-    // 5. Warm bounce light from velvet cushion underneath
-    float bounce = max(0.0, -N.y) * 0.22;
+    float sheen = pow(max(0.0, 1.0 - abs(dot(N, H) - 0.18)), 5.0) * 0.07 * vShell;
+    float fresnel = pow(1.0 - max(0.0, dot(N, V)), 3.2);
+    vec3 rim = uRimCol * fresnel * (0.18 + 0.55 * vShell) * 0.38;
+    float bounce = max(0.0, -N.y) * 0.24;
 
-    vec3 lit = albedo * (uAmbCol * 0.55 + uSunCol * wrapDiff * 0.92 + vec3(bounce * 0.9, bounce * 0.72, bounce * 0.75));
+    vec3 lit = albedo * (uAmbCol * 0.52 + uSunCol * wrapDiff * 0.86 + vec3(bounce * 0.95, bounce * 0.80, bounce * 0.74));
     lit = lit * ao + uSunCol * sheen + rim;
 
     gl_FragColor = vec4(lit, 1.0);
@@ -606,38 +635,39 @@ const eyeMat = new THREE.ShaderMaterial({
       float r = length(uv);
       float ang = atan(uv.y, uv.x);
 
-      // Eyelid blink / blissful happy squint (^ ^)
-      float lidTop = 0.95 - uBlink * 1.15 - uHappy * 0.58;
-      float happyCurve = uHappy * (0.28 - p.x * p.x * 0.55);
-      if (p.y > lidTop || p.y < -0.92 + happyCurve) {
-        gl_FragColor = vec4(0.14, 0.10, 0.10, 1.0);
+      // Natural almond feline eyelid opening (warm fur-toned lid instead of black void)
+      float arch = 0.62 - p.x * p.x * 0.55;
+      float lidTop = arch - uBlink * 0.95 - uHappy * 0.44;
+      float lidBot = -0.58 + p.x * p.x * 0.42 + uHappy * (0.28 - p.x * p.x * 0.35);
+      if (p.y > lidTop || p.y < lidBot) {
+        // Soft dark-brown lash line right at the rim, warm coat-colored eyelid beyond
+        float rimDist = min(abs(p.y - lidTop), abs(p.y - lidBot));
+        vec3 lidCol = mix(vec3(0.14, 0.10, 0.08), vec3(0.62, 0.46, 0.32), smoothstep(0.02, 0.10, rimDist));
+        gl_FragColor = vec4(lidCol, 1.0);
         return;
       }
 
-      // Fibrous feline iris
-      float fiber = 0.85 + 0.15 * sin(ang * 28.0 + r * 14.0) + 0.1 * cos(ang * 46.0 - r * 8.0);
-      vec3 iris = uIrisCol * fiber * mix(1.22, 0.52, smoothstep(0.28, 0.74, r));
-      // Warm inner ring around pupil
-      iris = mix(iris, vec3(0.95, 0.86, 0.45), smoothstep(0.42, 0.24, r) * 0.35);
+      // Soft natural feline iris (larger fill, no black outer void)
+      float fiber = 0.90 + 0.10 * sin(ang * 24.0 + r * 10.0) + 0.06 * cos(ang * 40.0 - r * 6.0);
+      vec3 iris = uIrisCol * fiber * mix(1.08, 0.68, smoothstep(0.22, 0.72, r));
+      iris = mix(iris, vec3(0.88, 0.78, 0.44), smoothstep(0.38, 0.18, r) * 0.28);
 
-      // Vertical almond-to-round pupil (dilates lovingly when happy!)
-      float slitX = mix(2.1, 1.12, uPupil);
+      // Vertical almond pupil
+      float slitX = mix(2.2, 1.18, uPupil);
       float pDist = length(vec2(uv.x * slitX, uv.y));
-      float isPupil = smoothstep(uPupil + 0.04, uPupil - 0.02, pDist);
-      vec3 col = mix(iris, vec3(0.03, 0.03, 0.05), isPupil);
+      float isPupil = smoothstep(uPupil + 0.035, uPupil - 0.02, pDist);
+      vec3 col = mix(iris, vec3(0.04, 0.035, 0.045), isPupil);
 
-      // Dark limbal outer ring
-      col *= smoothstep(0.86, 0.64, r);
+      // Subtle upper eyelid cast shadow across top of iris for realism
+      float topShadow = smoothstep(lidTop - 0.22, lidTop, p.y);
+      col *= mix(1.0, 0.55, topShadow);
+      // Gentle thin limbal ring at edge
+      col *= mix(1.0, 0.45, smoothstep(0.68, 0.88, r));
 
-      // Glossy glass cornea double window catchlights!
-      float c1 = smoothstep(0.15, 0.07, length(p.xy - vec2(-0.24, 0.26)));
-      float c2 = smoothstep(0.08, 0.03, length(p.xy - vec2(0.24, -0.22)));
-      col += vec3(1.0, 0.98, 0.94) * (c1 * 0.95 + c2 * 0.45);
-
-      // Subtle glossy rim
-      vec3 V = normalize(cameraPosition - vWorld);
-      float fr = pow(1.0 - max(0.0, dot(normalize(vN), V)), 3.0);
-      col += vec3(0.8, 0.9, 1.0) * fr * 0.22;
+      // Natural window catchlights
+      float c1 = smoothstep(0.14, 0.06, length(p.xy - vec2(-0.22, 0.20)));
+      float c2 = smoothstep(0.07, 0.03, length(p.xy - vec2(0.20, -0.18)));
+      col += vec3(1.0, 0.98, 0.94) * (c1 * 0.85 + c2 * 0.35);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -748,6 +778,12 @@ BREEDS.forEach((b, idx) => {
     document.querySelectorAll('.bbtn').forEach(el => el.classList.remove('on'));
     btn.classList.add('on');
     furUniforms.uBreed.value = b.id;
+    if (photoTextures[b.id]) {
+      furUniforms.uPhotoTex.value = photoTextures[b.id];
+      furUniforms.uHasPhoto.value = 1.0;
+    } else {
+      furUniforms.uHasPhoto.value = 0.0;
+    }
     furUniforms.uBaseCol.value.set(...b.base);
     furUniforms.uSecCol.value.set(...b.sec);
     furUniforms.uBellyCol.value.set(...b.belly);

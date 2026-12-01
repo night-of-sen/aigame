@@ -102,6 +102,12 @@
   }
   #loading.gone { opacity: 0; pointer-events: none; }
 
+  @media (max-width: 720px) {
+    .breeds { flex-wrap: wrap; justify-content: center; overflow: visible; }
+    .bbtn { padding: 7px 11px; }
+    .bbtn .en { display: none; }
+    .dock { padding: 8px 8px; }
+  }
   a.ibtn { text-decoration: none; display: inline-flex; align-items: center; }
   canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: none; display: block; }
 </style>
@@ -179,12 +185,15 @@ function layout() {
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   oc.width = canvas.width; oc.height = canvas.height;
   if (!cur) return;
-  const availH = H - 150;
+  const dock = document.querySelector('.dock');
+  const availH = H - ((dock ? dock.offsetHeight : 90) + 24);
   const dw = Math.min(W * 0.9, availH * 0.78 * cur.iw / cur.ih, 900);
   L.dw = dw; L.s = dw / cur.iw; L.dh = cur.ih * L.s;
   L.x = (W - dw) / 2; L.y = Math.max(52, (availH - L.dh) / 2 + 40);
 }
 window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 250));
+if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(document.documentElement);
 
 // ---- state ----
 const ptr = { x: -999, y: -999, down: false, inside: false, touch: false, id: null, t0: 0, sx: 0, sy: 0, moved: 0 };
@@ -462,7 +471,7 @@ const bar = document.getElementById('breed-bar');
 BREEDS.forEach((b) => {
   const btn = document.createElement('button');
   btn.className = 'bbtn'; btn.dataset.id = b.id;
-  btn.innerHTML = '<i style="background:' + b.dot + '"></i>' + b.zh + ' · ' + b.name;
+  btn.innerHTML = '<i style="background:' + b.dot + '"></i>' + b.zh + '<span class="en"> · ' + b.name + '</span>';
   btn.onclick = () => { initAudio(); selectBreed(b.id, false); };
   bar.appendChild(btn);
 });
