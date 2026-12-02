@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import postgres from "postgres";
 import Redis from "ioredis";
 import {
@@ -10,6 +11,8 @@ import {
   type GameTranslationEntry,
   type ReviewRecord,
   type ScoreRecord,
+  type SeoArticleRecord,
+  type SeoArticleStatus,
   type SponsorOrderRecord,
   type SponsorSlotRecord,
   type SynthPlayStore,
@@ -209,6 +212,29 @@ async function ensurePgReady(): Promise<boolean> {
           PRIMARY KEY (user_id, game_id)
         );
       `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS seo_articles (
+          id TEXT PRIMARY KEY,
+          slug TEXT NOT NULL UNIQUE,
+          site_id TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'draft',
+          title TEXT NOT NULL,
+          meta_title TEXT NOT NULL DEFAULT '',
+          meta_description TEXT NOT NULL DEFAULT '',
+          focus_keyword TEXT NOT NULL DEFAULT '',
+          featured_image_url TEXT,
+          featured_image_alt TEXT,
+          featured_image_credit TEXT,
+          content_html TEXT NOT NULL DEFAULT '',
+          faq_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+          tags_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+          published_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_seo_articles_status_published ON seo_articles (status, published_at DESC, created_at DESC);`;
 
       // Seed once if sp_games is empty
       const existing = await sql<{ count: string }[]>`SELECT COUNT(*)::text AS count FROM sp_games`;
@@ -1044,3 +1070,254 @@ export async function loadCloudGameState(userId: string, gameId: string): Promis
     updatedAt: new Date(rows[0].updated_at).toISOString()
   };
 }
+
+export interface SeoArticleUpsertInput {
+  siteId: string;
+  status: SeoArticleStatus;
+  title: string;
+  slug: string;
+  metaTitle: string;
+  metaDescription: string;
+  focusKeyword: string;
+  featuredImageUrl: string | null;
+  featuredImageAlt: string | null;
+  featuredImageCredit?: string | null;
+  contentHtml: string;
+  faqJson: unknown[];
+  tagsJson: string[];
+  publishedAt: string | null;
+}
+
+function mapSeoArticleRow(r: Record<string, unknown>): SeoArticleRecord {
+  return {
+    id: String(r.id),
+    slug: String(r.slug),
+    siteId: String(r.site_id || ""),
+    status: r.status === "publish" ? "publish" : "draft",
+    title: String(r.title || ""),
+    metaTitle: String(r.meta_title || ""),
+    metaDescription: String(r.meta_description || ""),
+    focusKeyword: String(r.focus_keyword || ""),
+    featuredImageUrl: r.featured_image_url ? String(r.featured_image_url) : null,
+    featuredImageAlt: r.featured_image_alt ? String(r.featured_image_alt) : null,
+    featuredImageCredit: r.featured_image_credit ? String(r.featured_image_credit) : null,
+    contentHtml: String(r.content_html || ""),
+    faqJson: Array.isArray(r.faq_json) ? (r.faq_json as unknown[]) : [],
+    tagsJson: Array.isArray(r.tags_json) ? (r.tags_json as unknown[]).map(String) : [],
+    publishedAt: r.published_at ? new Date(String(r.published_at)).toISOString() : null,
+    createdAt: new Date(String(r.created_at || new Date().toISOString())).toISOString(),
+    updatedAt: new Date(String(r.updated_at || new Date().toISOString())).toISOString()
+  };
+}
+
+export async function upsertSeoArticle(input: SeoArticleUpsertInput): Promise<SeoArticleRecord> {
+  const now = new Date().toISOString();
+  const normalizedPublishedAt =
+    input.publishedAt && !Number.isNaN(Date.parse(input.publishedAt))
+      ? new Date(input.publishedAt).toISOString()
+      : input.status === "publish"
+        ? now
+        : null;
+  const generatedId = `seo_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    const list = store.seoArticles || [];
+    const idx = list.findIndex((a) => a.slug === input.slug);
+    if (idx >= 0) {
+      const existing = list[idx];
+      const updated: SeoArticleRecord = {
+        ...existing,
+        siteId: input.siteId,
+        status: input.status,
+        title: input.title,
+        metaTitle: input.metaTitle,
+        metaDescription: input.metaDescription,
+        focusKeyword: input.focusKeyword,
+        featuredImageUrl: input.featuredImageUrl,
+        featuredImageAlt: input.featuredImageAlt,
+        featuredImageCredit: input.featuredImageCredit ?? null,
+        contentHtml: input.contentHtml,
+        faqJson: input.faqJson,
+        tagsJson: input.tagsJson,
+        publishedAt: normalizedPublishedAt ?? existing.publishedAt,
+        updatedAt: now
+      };
+      list[idx] = updated;
+      store.seoArticles = list;
+      writeStore(store);
+      return updated;
+    }
+    const created: SeoArticleRecord = {
+      id: generatedId,
+      slug: input.slug,
+      siteId: input.siteId,
+      status: input.status,
+      title: input.title,
+      metaTitle: input.metaTitle,
+      metaDescription: input.metaDescription,
+      focusKeyword: input.focusKeyword,
+      featuredImageUrl: input.featuredImageUrl,
+      featuredImageAlt: input.featuredImageAlt,
+      featuredImageCredit: input.featuredImageCredit ?? null,
+      contentHtml: input.contentHtml,
+      faqJson: input.faqJson,
+      tagsJson: input.tagsJson,
+      publishedAt: normalizedPublishedAt,
+      createdAt: now,
+      updatedAt: now
+    };
+    list.unshift(created);
+    store.seoArticles = list;
+    writeStore(store);
+    return created;
+  }
+
+  const rows = await sql`
+    INSERT INTO seo_articles (
+      id, slug, site_id, status, title, meta_title, meta_description, focus_keyword,
+      featured_image_url, featured_image_alt, featured_image_credit,
+      content_html, faq_json, tags_json, published_at, created_at, updated_at
+    )
+    VALUES (
+      ${generatedId},
+      ${input.slug},
+      ${input.siteId},
+      ${input.status},
+      ${input.title},
+      ${input.metaTitle},
+      ${input.metaDescription},
+      ${input.focusKeyword},
+      ${input.featuredImageUrl},
+      ${input.featuredImageAlt},
+      ${input.featuredImageCredit ?? null},
+      ${input.contentHtml},
+      ${sql.json(input.faqJson as unknown as postgres.JSONValue)},
+      ${sql.json(input.tagsJson as unknown as postgres.JSONValue)},
+      ${normalizedPublishedAt},
+      ${now},
+      ${now}
+    )
+    ON CONFLICT (slug) DO UPDATE SET
+      site_id = EXCLUDED.site_id,
+      status = EXCLUDED.status,
+      title = EXCLUDED.title,
+      meta_title = EXCLUDED.meta_title,
+      meta_description = EXCLUDED.meta_description,
+      focus_keyword = EXCLUDED.focus_keyword,
+      featured_image_url = EXCLUDED.featured_image_url,
+      featured_image_alt = EXCLUDED.featured_image_alt,
+      featured_image_credit = EXCLUDED.featured_image_credit,
+      content_html = EXCLUDED.content_html,
+      faq_json = EXCLUDED.faq_json,
+      tags_json = EXCLUDED.tags_json,
+      published_at = COALESCE(EXCLUDED.published_at, seo_articles.published_at),
+      updated_at = EXCLUDED.updated_at
+    RETURNING *
+  `;
+  return mapSeoArticleRow(rows[0] as unknown as Record<string, unknown>);
+}
+
+export async function listPublishedSeoArticles(options?: {
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  items: SeoArticleRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}> {
+  const page = Math.max(1, Math.floor(options?.page || 1));
+  const pageSize = Math.max(1, Math.min(50, Math.floor(options?.pageSize || 12)));
+  const offset = (page - 1) * pageSize;
+
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    const published = (store.seoArticles || [])
+      .filter((a) => a.status === "publish")
+      .sort((a, b) => Date.parse(b.publishedAt || b.createdAt) - Date.parse(a.publishedAt || a.createdAt));
+    const total = published.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    return {
+      items: published.slice(offset, offset + pageSize),
+      total,
+      page,
+      pageSize,
+      totalPages
+    };
+  }
+
+  const [countRows, rows] = await Promise.all([
+    sql<{ count: string }[]>`SELECT COUNT(*)::text AS count FROM seo_articles WHERE status = 'publish'`,
+    sql`
+      SELECT *
+      FROM seo_articles
+      WHERE status = 'publish'
+      ORDER BY COALESCE(published_at, created_at) DESC, created_at DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `
+  ]);
+  const total = Number(countRows[0]?.count || 0);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return {
+    items: rows.map((r) => mapSeoArticleRow(r as unknown as Record<string, unknown>)),
+    total,
+    page,
+    pageSize,
+    totalPages
+  };
+}
+
+export async function listAllPublishedSeoArticleSlugs(): Promise<
+  Array<{ slug: string; publishedAt: string; updatedAt: string }>
+> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    return (store.seoArticles || [])
+      .filter((a) => a.status === "publish")
+      .sort((a, b) => Date.parse(b.publishedAt || b.createdAt) - Date.parse(a.publishedAt || a.createdAt))
+      .map((a) => ({
+        slug: a.slug,
+        publishedAt: a.publishedAt || a.createdAt,
+        updatedAt: a.updatedAt || a.createdAt
+      }));
+  }
+
+  const rows = await sql`
+    SELECT slug, COALESCE(published_at, created_at) AS published_at, updated_at
+    FROM seo_articles
+    WHERE status = 'publish'
+    ORDER BY COALESCE(published_at, created_at) DESC
+  `;
+  return rows.map((r) => ({
+    slug: String(r.slug),
+    publishedAt: new Date(String(r.published_at)).toISOString(),
+    updatedAt: new Date(String(r.updated_at)).toISOString()
+  }));
+}
+
+export async function getPublishedSeoArticleBySlug(slug: string): Promise<SeoArticleRecord | null> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    return (store.seoArticles || []).find((a) => a.slug === slug && a.status === "publish") || null;
+  }
+
+  const rows = await sql`
+    SELECT *
+    FROM seo_articles
+    WHERE slug = ${slug} AND status = 'publish'
+    LIMIT 1
+  `;
+  if (rows.length === 0) return null;
+  return mapSeoArticleRow(rows[0] as unknown as Record<string, unknown>);
+}
+

@@ -137,3 +137,24 @@ export const auditLogs = pgTable("audit_logs", {
   details: text("details").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
 });
+
+export const seoArticles = pgTable("seo_articles", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  siteId: text("site_id").notNull().default(""),
+  status: varchar("status", { length: 16 }).notNull().default("draft"), // publish | draft
+  title: text("title").notNull(),
+  metaTitle: text("meta_title").notNull().default(""),
+  metaDescription: text("meta_description").notNull().default(""),
+  focusKeyword: text("focus_keyword").notNull().default(""),
+  featuredImageUrl: text("featured_image_url"),
+  featuredImageAlt: text("featured_image_alt"),
+  featuredImageCredit: text("featured_image_credit"),
+  contentHtml: text("content_html").notNull().default(""),
+  faqJson: jsonb("faq_json").$type<unknown[]>().notNull().default([]),
+  tagsJson: jsonb("tags_json").$type<string[]>().notNull().default([]),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
+});
+

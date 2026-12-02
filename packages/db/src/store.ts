@@ -127,6 +127,28 @@ export interface CloudSaveRecord {
   updatedAt: string;
 }
 
+export type SeoArticleStatus = "publish" | "draft";
+
+export interface SeoArticleRecord {
+  id: string;
+  slug: string;
+  siteId: string;
+  status: SeoArticleStatus;
+  title: string;
+  metaTitle: string;
+  metaDescription: string;
+  focusKeyword: string;
+  featuredImageUrl: string | null;
+  featuredImageAlt: string | null;
+  featuredImageCredit?: string | null;
+  contentHtml: string;
+  faqJson: unknown[];
+  tagsJson: string[];
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SynthPlayStore {
   users: UserRecord[];
   games: GameRecord[];
@@ -136,6 +158,7 @@ export interface SynthPlayStore {
   auditLogs: AuditLogRecord[];
   scores?: ScoreRecord[];
   cloudSaves?: CloudSaveRecord[];
+  seoArticles?: SeoArticleRecord[];
   monthlyFundingGoalUsd: number;
   monthlyFundingRaisedUsd: number;
 }
