@@ -498,6 +498,13 @@
     jar: jarURL(),
     rares: rares
   };
+  window.ART.pip = 'art/pip.png';
+  window.ART.chief = 'art/chief.png';
+  window.ART.angry = 'art/chief.png';
+  window.ART.menu = 'art/chief.png';
+  window.ART.small = 'art/pip.png';
+  window.ART.big = 'art/pip.png';
+  window.ART.button = 'art/pip.png';
 
   var laugh = document.getElementById('sheetImg');
   if (laugh) laugh.src = window.ART.sheet;

@@ -8,7 +8,10 @@
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
   html, body { margin:0; height:100%; overflow:hidden; background:#16130f; color:#241c16; font-family:ui-sans-serif, system-ui, sans-serif; touch-action:none; }
-  #app { height:100%; display:flex; flex-direction:column; background:linear-gradient(#efe4d4, #d9c7ae); }
+  #app { height:100%; display:flex; flex-direction:column; background:#d9c7ae url('art/studio.jpg') center/cover; }
+  button { box-shadow:0 3px 0 rgba(36,28,22,.25); transition:transform .12s ease; }
+  button:active { transform:translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }
   header, footer { display:flex; gap:8px; align-items:center; padding:8px 10px; flex-wrap:wrap; }
   header { justify-content:space-between; }
   footer { justify-content:center; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
@@ -222,9 +225,11 @@
     const c = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
     return `rgb(${c(r)},${c(g)},${c(b)})`;
   }
+  const studioArt = new Image();
+  studioArt.src = 'art/studio.jpg';
   function drawTable() {
     if (form !== 'cloth') return;
-    ctx.fillStyle = '#8d5a34';
+    ctx.fillStyle = 'rgba(141,90,52,.35)';
     round(W * 0.08, H * 0.12, W * 0.84, H * 0.76, 18);
     ctx.fill();
     ctx.fillStyle = '#a56b3e';
@@ -252,6 +257,7 @@
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    if (studioArt.complete && studioArt.naturalWidth) ctx.drawImage(studioArt, 0, 0, W, H);
     drawTable();
     drawRod();
     const f = FABRICS[fabric];

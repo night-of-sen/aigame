@@ -8,7 +8,10 @@
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
   html, body { margin:0; height:100%; overflow:hidden; background:#1d160f; color:#2a2118; font-family:ui-sans-serif, system-ui, sans-serif; touch-action:none; }
-  #app { height:100%; display:flex; flex-direction:column; background:radial-gradient(circle at 50% 40%, #f3e2c4, #e7c99a 70%, #c9a36e); }
+  #app { height:100%; display:flex; flex-direction:column; background:#e7c99a url('art/barn.jpg') center/cover; }
+  button { box-shadow:0 3px 0 rgba(42,33,24,.25); transition:transform .12s ease; }
+  button:active { transform:translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }
   header, footer { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 10px; }
   header { justify-content:space-between; }
   footer { justify-content:center; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
@@ -211,17 +214,24 @@
     ctx.restore();
   }
 
+  const birdArt = new Image();
+  birdArt.src = 'art/rooster.png';
+  const barnArt = new Image();
+  barnArt.src = 'art/barn.jpg';
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function draw() {
     const c = center();
     const R = bodyR();
     ctx.clearRect(0, 0, W, H);
+    if (barnArt.complete && barnArt.naturalWidth) ctx.drawImage(barnArt, 0, 0, W, H);
     ctx.fillStyle = 'rgba(120,78,32,.18)';
     ctx.beginPath(); ctx.ellipse(c.x, c.y + 8, R * 2.4, R * 1.8, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(90,60,20,.25)';
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 2.6, R * 2.05, 0, 0, Math.PI * 2); ctx.stroke();
 
-    for (const t of tail) {
+    const artOn = birdArt.complete && birdArt.naturalWidth;
+    if (!artOn) for (const t of tail) {
       const tip = t.chain[t.chain.length - 1];
       const ang = Math.atan2(tip.y - (c.y + R * 0.2), tip.x - c.x);
       const len = Math.max(36, Math.hypot(tip.x - c.x, tip.y - (c.y + R * 0.3)));
@@ -229,11 +239,18 @@
     }
     for (const f of feathers) {
       if (Math.sin(f.a) < -0.15) continue;
-      const x = c.x + Math.cos(f.a) * R * 0.78;
-      const y = c.y + Math.sin(f.a) * R * 0.55;
-      quill(x, y, f.a - Math.PI / 2, R * f.len * (1.15 - f.press * 0.65), 9, breed.wing, f.press);
+      const x = c.x + Math.cos(f.a) * R * (artOn ? 0.55 : 0.78);
+      const y = c.y + Math.sin(f.a) * R * (artOn ? 0.32 : 0.55);
+      const len = artOn ? R * 0.28 * (1.1 - f.press * 0.45) : R * f.len * (1.15 - f.press * 0.65);
+      quill(x, y, f.a - Math.PI / 2, len, artOn ? 6 : 9, breed.wing, f.press);
     }
 
+    if (birdArt.complete && birdArt.naturalWidth) {
+      const press = feathers.reduce((s, f) => s + f.press, 0) / Math.max(1, feathers.length);
+      const w = R * 2.5 * (1 + press * 0.05);
+      const h = R * 2.7 * (1 - press * 0.05);
+      ctx.drawImage(birdArt, c.x - w / 2, c.y - h * 0.58 + (reduceMotion ? 0 : bob), w, h);
+    } else {
     ctx.fillStyle = breed.body;
     ctx.beginPath(); ctx.ellipse(c.x, c.y + bob * 0.2, R * 0.92, R * 0.78, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(40,24,16,.25)'; ctx.lineWidth = 2; ctx.stroke();
@@ -270,6 +287,7 @@
     ctx.beginPath(); ctx.ellipse(c.x + R * 0.1, headY, 3.2, 3.2 * eyeOpen + 0.6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = breed.comb;
     ctx.beginPath(); ctx.ellipse(c.x - R * 0.12, headY + R * 0.22, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   let lastCluck = 0;

@@ -18,7 +18,13 @@ function roundRect(x, y, w, h, r){
   ctx.closePath();
 }
 
+var quarryBg = new Image();
+quarryBg.src = 'art/quarry.jpg';
 function drawBg(){
+  if(quarryBg.complete && quarryBg.naturalWidth){
+    ctx.drawImage(quarryBg, 0, 0, W, H);
+    return;
+  }
   var sky = ctx.createLinearGradient(0, 0, 0, 152);
   sky.addColorStop(0, '#a9dcff'); sky.addColorStop(1, '#e7f6ff');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 152);
