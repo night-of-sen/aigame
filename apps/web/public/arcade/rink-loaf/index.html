@@ -15,7 +15,10 @@
   button.act { pointer-events:auto; position:fixed; z-index:2; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); border:0; background:#fde68a; color:#1c1408; font:inherit; font-weight:900; letter-spacing:.06em; border-radius:999px; padding:12px 18px; min-height:44px; cursor:pointer; }
   #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:3; background:rgba(4,12,20,.45); }
   #overlay.hidden { display:none; }
-  .card { width:min(420px,92vw); text-align:center; background:#0d2230; border:1px solid rgba(253,230,138,.4); border-radius:18px; padding:20px; }
+  .card { width:min(420px,92vw); text-align:center; background:linear-gradient(180deg, rgba(13,34,48,.2), rgba(13,34,48,.82)), url('art/rink.jpg') center/cover; border:1px solid rgba(253,230,138,.4); border-radius:18px; padding:20px; box-shadow:0 16px 36px rgba(0,0,0,.35); }
+  button.act { box-shadow:0 4px 0 #8a5a12; transition:transform .12s ease; }
+  button.act:active { transform:translateX(-50%) translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { button.act { transition:none; } }
   h1 { margin:0 0 8px; letter-spacing:.08em; }
   p { color:#d5e8f6; line-height:1.45; }
 </style>
@@ -186,10 +189,17 @@
     }
   }
 
+  const loafArt = new Image();
+  loafArt.src = 'art/loaf.png';
+  const rinkArt = new Image();
+  rinkArt.src = 'art/rink.jpg';
   function drawLoaf(st, alpha) {
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.fillStyle = 'rgba(0,0,0,.25)';
     ctx.beginPath(); ctx.ellipse(st.x, st.y + 16, 28, 8, 0, 0, Math.PI*2); ctx.fill();
+    if (loafArt.complete && loafArt.naturalWidth) {
+      ctx.drawImage(loafArt, st.x - 40, st.y - 30, 80, 62);
+    } else {
     ctx.fillStyle = '#e7b15a';
     ctx.beginPath(); ctx.arc(st.x, st.y, 26, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = '#f6e2b8';
@@ -210,11 +220,13 @@
     for (const w of [[-16, 14],[16,14],[-16,-6],[16,-6]]) {
       ctx.beginPath(); ctx.arc(st.x + w[0], st.y + w[1], 5, 0, Math.PI*2); ctx.fill();
     }
+    }
     ctx.restore();
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#0b1c28'; ctx.fillRect(0, 0, W, H);
+    if (rinkArt.complete && rinkArt.naturalWidth) ctx.drawImage(rinkArt, 0, 0, W, H);
+    else { ctx.fillStyle = '#0b1c28'; ctx.fillRect(0, 0, W, H); }
     const s = sheet();
     ctx.fillStyle = '#d7ecf8';
     ctx.fillRect(s.x - 16, s.y - 10, s.w + 32, s.h + 20);

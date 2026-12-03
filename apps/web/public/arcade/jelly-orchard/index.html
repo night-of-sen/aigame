@@ -15,7 +15,10 @@
   button { pointer-events:auto; border:0; background:#ffe27a; color:#2a1a10; font:inherit; font-weight:800; border-radius:999px; padding:8px 12px; cursor:pointer; min-height:36px; }
   #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(12,6,16,.55); z-index:3; padding:18px; }
   #overlay.hidden { display:none; }
-  .card { width:min(420px, 94vw); background:rgba(32,18,36,.94); border:1px solid rgba(255,226,122,.4); border-radius:20px; padding:22px; text-align:center; }
+  .card { width:min(420px, 94vw); background:linear-gradient(180deg, rgba(32,18,36,.35), rgba(32,18,36,.88)), url('art/orchard.jpg') center/cover; border:1px solid rgba(255,226,122,.4); border-radius:20px; padding:22px; text-align:center; box-shadow:0 18px 40px rgba(0,0,0,.35); }
+  button { box-shadow:0 4px 0 #8a5a12; transition:transform .12s ease; }
+  button:active { transform:translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }
   .card h1 { margin:0 0 8px; font-size:clamp(26px, 6vw, 36px); letter-spacing:.04em; }
   .card p { margin:0 0 14px; color:#f0d9c8; line-height:1.45; font-size:14px; }
   .card .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
@@ -251,8 +254,34 @@
     }
   }
 
+  const cherryArt = new Image(); cherryArt.src = 'art/jelly-cherry.png';
+  const orangeArt = new Image(); orangeArt.src = 'art/jelly-orange.png';
+  const orchardArt = new Image(); orchardArt.src = 'art/orchard.jpg';
   function drawFruit(f) {
     const t = TIERS[f.tier];
+    const img = f.tier % 2 ? orangeArt : cherryArt;
+    if (img.complete && img.naturalWidth) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of f.pts) {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].x, f.pts[0].y);
+      for (let i = 1; i < NPTS; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+      ctx.closePath();
+      ctx.clip();
+      ctx.filter = 'hue-rotate(' + (f.tier * 32) + 'deg) saturate(1.2)';
+      ctx.drawImage(img, minX - 4, minY - 4, (maxX - minX) + 8, (maxY - minY) + 8);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(f.c.x - f.r * 0.25, f.c.y - f.r * 0.35, f.r * 0.18, f.r * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     ctx.moveTo(f.pts[0].x, f.pts[0].y);
     for (let i = 1; i < NPTS; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
@@ -290,9 +319,10 @@
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    if (orchardArt.complete && orchardArt.naturalWidth) ctx.drawImage(orchardArt, 0, 0, W, H);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#2a1438'); sky.addColorStop(1, '#120910');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    if (!(orchardArt.complete && orchardArt.naturalWidth)) { ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
     ctx.fillStyle = 'rgba(255,255,255,.05)';
     for (let i = 0; i < 18; i++) {
       const x = (i * 97) % W, y = (i * 53) % (H * 0.4);
