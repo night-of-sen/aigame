@@ -11,11 +11,11 @@
   #app{height:100%;display:flex;flex-direction:column}
   header,footer{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
   canvas{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}
-  .pill{background:rgba(255,250,240,.8);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill{backdrop-filter:blur(8px);background:rgba(255,250,240,.8);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
   .pill b{color:#9a3412}
   button{border:0;background:#9a3412;color:#fff7ea;border-radius:999px;padding:8px 12px;min-height:40px;font:inherit;font-weight:800;cursor:pointer}
   button:disabled{opacity:.45}
-</style>
+button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
 <div id="app">
@@ -32,6 +32,13 @@
 </div>
 <script>
 (() => {
+
+  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  const spoonArt=new Image(); spoonArt.src='art/spoon.png';
+  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
+  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
+  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
+
   const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   const TOOLS=[
     {name:'Spoon',r:16,pay:8,cost:0},
@@ -96,12 +103,13 @@
   }
   function draw(){
     ctx.clearRect(0,0,W,H);
-    ctx.fillStyle='#e7d7b4'; ctx.fillRect(0,0,W,H);
+    if(!paintScene(W,H)){ctx.fillStyle='#e7d7b4'; ctx.fillRect(0,0,W,H);}
     ctx.fillStyle='#c4a574'; ctx.fillRect(0,H-24,W,24);
     for(const g of grains){ ctx.fillStyle=g.c; ctx.beginPath(); ctx.arc(g.x,g.y,g.r,0,Math.PI*2); ctx.fill(); }
     if(pointer){
-      ctx.strokeStyle='#9a3412'; ctx.lineWidth=3;
-      ctx.beginPath(); ctx.arc(pointer.x,pointer.y,TOOLS[tool].r,0,Math.PI*2); ctx.stroke();
+      const r=TOOLS[tool].r;
+      if(spoonArt.complete) ctx.drawImage(spoonArt, pointer.x-r, pointer.y-r*1.4, r*2.2, r*2.6);
+      else { ctx.strokeStyle='#9a3412'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(pointer.x,pointer.y,r,0,Math.PI*2); ctx.stroke(); }
     }
     if(!grains.length){
       ctx.fillStyle='#2c2416'; ctx.font='700 20px system-ui'; ctx.textAlign='center';

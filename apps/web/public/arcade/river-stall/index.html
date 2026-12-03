@@ -2,89 +2,140 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
 <title>RIVER STALL</title>
 <link rel="icon" href="data:,">
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100%;background:#fef3c7;color:#451a03;font-family:ui-serif,Georgia,serif}
-  main{max-width:640px;margin:0 auto;padding:16px}
-  .row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:ui-sans-serif,system-ui,sans-serif}
-  .pill{background:#fff;border-radius:999px;padding:6px 10px;font-weight:800}
-  .good{background:#fff7ed;border:1px solid #fdba74;border-radius:16px;padding:10px;margin:8px 0}
-  input{width:100%}
-  button{border:0;background:#9a3412;color:#fff;border-radius:999px;padding:10px 14px;min-height:44px;font:inherit;font-weight:800;cursor:pointer}
-  #cust{min-height:72px;background:#fff;border-radius:16px;padding:12px;margin-top:8px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1c140c;font-family:ui-rounded,"Segoe UI",system-ui,sans-serif}
+  canvas{width:100%;height:100%;display:block;touch-action:none}
 </style>
 </head>
 <body>
-<main>
-  <div class="row">
-    <div class="pill">CASH <b id="cash">30</b></div>
-    <div class="pill">DAY <b id="day">1</b></div>
-    <div class="pill">STALL <b id="stall">Mat</b></div>
-  </div>
-  <p>A river-market stall in a made-up Song-style town. Buy at dawn, set a price, serve whoever stops.</p>
-  <div id="goods"></div>
-  <div id="cust">The lane is quiet.</div>
-  <p><button id="dawn" type="button">OPEN THE LANE</button> <button id="grow" type="button">WIDEN STALL · 40</button></p>
-</main>
+<canvas id="c"></canvas>
 <script>
 (() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+  const bg=new Image(); bg.src='art/bg.jpg';
+  const guest=new Image(); guest.src='art/guest.png';
   const CATALOG=[
     {id:'tea', name:'Leaf cakes', cost:4},
     {id:'fan', name:'Paper fans', cost:6},
     {id:'ink', name:'Ink sticks', cost:9},
     {id:'silk', name:'Ribbon scraps', cost:12}
   ];
-  let cash=30, day=1, slots=2, stock={}, price={}, open=false, cust=null;
-  function saveScore(){ try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:Math.floor(cash)},'*');}catch(e){} }
-  function ui(){
-    document.getElementById('cash').textContent=Math.floor(cash);
-    document.getElementById('day').textContent=day;
-    document.getElementById('stall').textContent=slots<=2?'Mat':slots===3?'Awning':'Two tables';
-    const g=document.getElementById('goods'); g.innerHTML='';
-    CATALOG.slice(0, slots).forEach(item=>{
-      const d=document.createElement('div'); d.className='good';
-      d.innerHTML=`<b>${item.name}</b> · cost ${item.cost} · stock ${stock[item.id]||0}<br>
-        <button data-buy="${item.id}" type="button">Buy 1</button>
-        Price <b class="pr">${price[item.id]||item.cost+2}</b>
-        <input data-price="${item.id}" type="range" min="${item.cost}" max="${item.cost*4}" value="${price[item.id]||item.cost+2}">`;
-      g.appendChild(d);
+  CATALOG.forEach((it,i)=>{ it.img=new Image(); it.img.src='art/good-'+i+'.png'; });
+  let W=800,H=600,cash=30,day=1,slots=2,stock={},price={},cust=null,note='The lane is quiet.', bits=[];
+  function resize(){
+    const r=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+    W=r.width; H=r.height; canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize);
+  function tone(f){
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume();
+    const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18);
+  }
+  function save(){ try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:Math.floor(cash)},'*');}catch(e){} }
+  function tiles(){
+    const n=Math.min(slots, CATALOG.length);
+    const w=Math.min(150,(W-40)/n-8);
+    return CATALOG.slice(0,n).map((it,i)=>({it, x:20+i*(w+10), y:H*0.34, w, h:w*0.92}));
+  }
+  function hit(p,b){ return p.x>b.x&&p.x<b.x+b.w&&p.y>b.y&&p.y<b.y+b.h; }
+  function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function draw(){
+    if(bg.complete) ctx.drawImage(bg,0,0,W,H); else ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(255,248,236,.9)'; round(12,12,W-24,46,16); ctx.fill();
+    ctx.fillStyle='#451a03'; ctx.font='800 14px ui-rounded,system-ui'; ctx.textAlign='left';
+    ctx.fillText('CASH '+Math.floor(cash), 28, 40);
+    ctx.textAlign='center'; ctx.fillText('DAY '+day, W/2, 40);
+    ctx.textAlign='right'; ctx.fillText(slots<=2?'Mat':slots===3?'Awning':'Two tables', W-28, 40);
+    if(guest.complete) ctx.drawImage(guest, 16, H*0.16, Math.min(160,W*0.28), Math.min(210,H*0.32));
+    ctx.fillStyle='rgba(255,251,245,.92)'; round(W*0.28, H*0.16, W*0.68, 72, 16); ctx.fill();
+    ctx.fillStyle='#451a03'; ctx.textAlign='left'; ctx.font='700 15px ui-rounded,system-ui';
+    wrap(note, W*0.3, H*0.16+28, W*0.62);
+    tiles().forEach(t=>{
+      ctx.fillStyle='rgba(255,247,237,.92)'; round(t.x,t.y,t.w,t.h+78,16); ctx.fill();
+      if(t.it.img.complete) ctx.drawImage(t.it.img, t.x+8, t.y+8, t.w-16, t.h-36);
+      ctx.fillStyle='#451a03'; ctx.font='800 13px ui-rounded,system-ui'; ctx.textAlign='center';
+      ctx.fillText(t.it.name, t.x+t.w/2, t.y+t.h-8);
+      ctx.font='700 12px ui-rounded,system-ui';
+      ctx.fillText('stock '+(stock[t.it.id]||0)+'  ·  '+ (price[t.it.id]||t.it.cost+2), t.x+t.w/2, t.y+t.h+16);
+      chip(t.x+8, t.y+t.h+26, 36, 32, '−');
+      chip(t.x+t.w-44, t.y+t.h+26, 36, 32, '+');
+      chip(t.x+8, t.y+t.h+62, t.w-16, 32, 'BUY');
     });
-    g.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
-      const item=CATALOG.find(x=>x.id===b.dataset.buy);
-      if(cash<item.cost) return; cash-=item.cost; stock[item.id]=(stock[item.id]||0)+1; ui();
+    chip(16, H-64, 150, 44, 'NEXT GUEST');
+    chip(176, H-64, 170, 44, 'WIDEN · 40');
+    if(cust) chip(W-150, H-64, 130, 44, 'SERVE');
+    bits.forEach(p=>{ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle='#f6c453'; ctx.beginPath(); ctx.arc(p.x,p.y,3,0,7); ctx.fill(); });
+    ctx.globalAlpha=1;
+  }
+  function chip(x,y,w,h,label){
+    ctx.fillStyle='#9a3412'; round(x,y,w,h,14); ctx.fill();
+    ctx.fillStyle='#fff7ed'; ctx.font='800 13px ui-rounded,system-ui'; ctx.textAlign='center';
+    ctx.fillText(label, x+w/2, y+h/2+5);
+  }
+  function wrap(text,x,y,max){
+    const words=text.split(' '); let line='', yy=y;
+    ctx.textAlign='left';
+    for(const w of words){
+      const t=line?line+' '+w:w;
+      if(ctx.measureText(t).width>max){ ctx.fillText(line,x,yy); line=w; yy+=18; }
+      else line=t;
+    }
+    ctx.fillText(line,x,yy);
+  }
+  function buttons(){
+    const list=[];
+    tiles().forEach(t=>{
+      list.push({x:t.x+8,y:t.y+t.h+26,w:36,h:32, act:'down', id:t.it.id});
+      list.push({x:t.x+t.w-44,y:t.y+t.h+26,w:36,h:32, act:'up', id:t.it.id});
+      list.push({x:t.x+8,y:t.y+t.h+62,w:t.w-16,h:32, act:'buy', id:t.it.id});
     });
-    g.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{
-      price[inp.dataset.price]=+inp.value; inp.parentElement.querySelector('.pr').textContent=inp.value;
-    });
-    saveScore();
+    list.push({x:16,y:H-64,w:150,h:44, act:'guest'});
+    list.push({x:176,y:H-64,w:170,h:44, act:'grow'});
+    if(cust) list.push({x:W-150,y:H-64,w:130,h:44, act:'serve'});
+    return list;
   }
   function customer(){
-    const item=CATALOG[Math.floor(Math.random()*Math.min(slots, CATALOG.length))];
+    const item=CATALOG[Math.floor(Math.random()*Math.min(slots,CATALOG.length))];
     const budget=item.cost+2+Math.floor(Math.random()*item.cost*2);
-    cust={item, budget, name:['Chen','Wu','Lin','Zhao','Zhou'][Math.floor(Math.random()*5)]};
-    const box=document.getElementById('cust');
+    cust={item,budget,name:['Chen','Wu','Lin','Zhao','Zhou'][Math.floor(Math.random()*5)]};
     const ask=price[item.id]||item.cost+2;
-    box.innerHTML=`<b>${cust.name}</b> looks at ${item.name}. Their purse stops around ${budget}. Your price is ${ask}.
-      <p><button id="sell" type="button">Serve</button></p>`;
-    document.getElementById('sell').onclick=()=>{
-      if((stock[item.id]||0)<=0){ box.textContent='You have none left.'; return; }
-      if(ask>budget){ box.textContent=cust.name+' walks on.'; }
-      else { stock[item.id]--; cash+=ask; box.textContent=`Sold. +${ask}`; }
-      cust=null; ui();
-    };
+    note=cust.name+' looks at '+item.name+'. Purse about '+budget+'. Your price '+ask+'.';
   }
-  document.getElementById('dawn').onclick=()=>{
-    open=true; day++;
-    document.getElementById('dawn').textContent='NEXT PASSER';
-    customer(); ui();
-  };
-  document.getElementById('grow').onclick=()=>{
-    if(cash<40||slots>=4) return; cash-=40; slots++; ui();
-  };
-  ui();
+  function burst(x,y){ if(reduce) return; for(let i=0;i<8;i++) bits.push({x,y,vx:(Math.random()-.5)*3,vy:-2-Math.random()*2,life:0.8}); }
+  canvas.addEventListener('pointerdown', e=>{
+    const r=canvas.getBoundingClientRect();
+    const p={x:e.clientX-r.left,y:e.clientY-r.top};
+    const b=buttons().find(b=>hit(p,b));
+    if(!b) return;
+    tone(b.act==='serve'?640:480);
+    if(b.act==='down'){ const it=CATALOG.find(x=>x.id===b.id); price[b.id]=Math.max(it.cost,(price[b.id]||it.cost+2)-1); }
+    if(b.act==='up'){ const it=CATALOG.find(x=>x.id===b.id); price[b.id]=Math.min(it.cost*4,(price[b.id]||it.cost+2)+1); }
+    if(b.act==='buy'){ const it=CATALOG.find(x=>x.id===b.id); if(cash>=it.cost){ cash-=it.cost; stock[it.id]=(stock[it.id]||0)+1; burst(p.x,p.y);} }
+    if(b.act==='guest'){ day++; customer(); }
+    if(b.act==='grow'){ if(cash>=40 && slots<4){ cash-=40; slots++; } }
+    if(b.act==='serve' && cust){
+      const ask=price[cust.item.id]||cust.item.cost+2;
+      if((stock[cust.item.id]||0)<=0) note='You have none left.';
+      else if(ask>cust.budget) note=cust.name+' walks on.';
+      else { stock[cust.item.id]--; cash+=ask; note='Sold. +'+ask; burst(p.x,p.y); }
+      cust=null;
+    }
+    save();
+  });
+  function hit(p,b){ return p.x>b.x&&p.x<b.x+b.w&&p.y>b.y&&p.y<b.y+b.h; }
+  function frame(){
+    bits=bits.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.life-=0.02;return p.life>0;});
+    draw(); requestAnimationFrame(frame);
+  }
+  resize(); requestAnimationFrame(frame);
 })();
 </script>
 </body>

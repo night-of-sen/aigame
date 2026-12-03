@@ -7,8 +7,8 @@
 <link rel="icon" href="data:,">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;min-height:100%;background:#fdf2f8;color:#4a044e;font-family:ui-sans-serif,system-ui,sans-serif}
-  main{max-width:720px;margin:0 auto;padding:16px}
+  body{margin:0;min-height:100%;background:#fdf2f8 url('art/bg.jpg') center/cover fixed;color:#4a044e;font-family:ui-sans-serif,system-ui,sans-serif}
+  main{max-width:720px;margin:16px auto;padding:16px;background:rgba(255,247,250,.9);border-radius:20px;box-shadow:0 16px 40px rgba(80,20,40,.16)}
   .banner{background:#fbcfe8;border-radius:12px;padding:10px 12px;font-weight:800}
   .row{display:flex;gap:12px;flex-wrap:wrap}
   label{flex:1;min-width:140px;display:flex;flex-direction:column;gap:4px;font-weight:700}
@@ -22,7 +22,7 @@
   .card{width:120px;height:150px;border-radius:12px;background:#86198f;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;cursor:pointer;font-weight:700}
   .card.open{background:#fff;color:#4a044e;border:1px solid #f9a8d4}
   #pct{font-size:42px;text-align:center;margin:8px 0}
-</style>
+button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
 <main>
@@ -47,16 +47,26 @@
 </main>
 <script>
 (() => {
+
+  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
+  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
+  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
+
   const looks=[{hue:320,hat:0},{hue:200,hat:1}];
   function hash(s){let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0;}
+  const busts=[new Image(), new Image()];
+  busts[0].src='art/bust-a.png'; busts[1].src='art/bust-b.png';
   function draw(id, look, name){
     const c=document.getElementById(id), x=c.getContext('2d');
+    const who=id==='c2'?1:0;
     x.clearRect(0,0,140,160);
-    x.fillStyle=`hsl(${look.hue} 55% 55%)`;
-    x.beginPath(); x.arc(70,78,28,0,Math.PI*2); x.fill();
-    x.fillRect(48,100,44,36);
-    if(look.hat){ x.fillStyle='#111'; x.fillRect(46,42,48,12); x.fillRect(58,28,24,16); }
-    x.fillStyle='#1c140f'; x.font='14px system-ui'; x.textAlign='center'; x.fillText(name||'',70,152);
+    const img=busts[who];
+    if(img.complete && img.naturalWidth){
+      x.save(); x.filter='hue-rotate('+look.hue+'deg)';
+      x.drawImage(img, 18, 8, 104, 120); x.restore();
+    }
+    x.fillStyle='#1c140f'; x.font='700 14px ui-rounded,system-ui'; x.textAlign='center'; x.fillText(name||'',70,152);
   }
   function paint(){ draw('c1', looks[0], document.getElementById('a').value); draw('c2', looks[1], document.getElementById('b').value); }
   document.querySelectorAll('button.g').forEach(b=>b.onclick=()=>{
