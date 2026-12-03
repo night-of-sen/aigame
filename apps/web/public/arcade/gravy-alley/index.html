@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>GRAVY ALLEY</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#120c12; color:#fff6ea; font-family:ui-sans-serif, system-ui, sans-serif; touch-action:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+  .hud { position:fixed; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; gap:8px; z-index:2; pointer-events:none; }
+  .pill { pointer-events:auto; background:rgba(18,10,16,.78); border:1px solid rgba(255,214,140,.35); border-radius:999px; padding:6px 12px; font-weight:800; font-size:13px; }
+  .pill b { color:#ffd27a; }
+  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(10,6,10,.55); z-index:3; padding:16px; }
+  #overlay.hidden { display:none; }
+  .card { width:min(440px, 94vw); background:#24141c; border:1px solid rgba(255,210,120,.45); border-radius:20px; padding:22px; text-align:center; }
+  h1 { margin:0 0 8px; letter-spacing:.08em; font-size:clamp(28px, 6vw, 40px); }
+  p { color:#f0d7c4; line-height:1.45; }
+  button { border:0; background:#ffd27a; color:#2a160c; font:inherit; font-weight:900; border-radius:999px; padding:12px 16px; min-height:44px; cursor:pointer; letter-spacing:.06em; }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="pill">GRAVY <b id="score">0</b></div>
+  <div class="pill" id="phase">FEED</div>
+  <div class="pill">WEIGHT <b id="weight">1</b></div>
+</div>
+<div id="overlay">
+  <div class="card">
+    <h1>GRAVY ALLEY</h1>
+    <p>Feed Biscuit until the belly means business, then brawl the alley cats. Heavier hits harder and moves slower. No blood, just gravy stars.</p>
+    <div class="row"><button id="go" type="button">START FEEDING</button></div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const phaseEl = document.getElementById('phase');
+  const weightEl = document.getElementById('weight');
+  const overlay = document.getElementById('overlay');
+  let W = 800, H = 600, dpr = 1;
+  let mode = 'menu';
+  let score = 0, reported = 0;
+  let weight = 1;
+  let foods = [];
+  let spawn = 0;
+  let player, enemy, sparks = [];
+  let joy = { on:false, dx:0, dy:0, id:null };
+  let punchCd = 0, aiCd = 0, round = 1;
+  const keys = new Set();
+
+  function powerOf() { return 0.75 + (weight - 1) * 0.22; }
+  function speedOf() { return 250 - (weight - 1) * 28; }
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(2, r.width); H = Math.max(2, r.height);
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize);
+
+  function project(x, z) {
+    const depth = (z + 1.2) / 2.4;
+    const sy = H * 0.38 + depth * H * 0.42;
+    const spread = 0.55 + depth * 0.9;
+    return { x: W * 0.5 + x * W * 0.28 * spread, y: sy, s: 0.75 + depth * 0.7, depth };
+  }
+  function makeCat(name, x, z, color, belly) {
+    return { name, x, z, vx:0, vz:0, color, belly, hp:100, r:0.22, hit:0, facing:1 };
+  }
+  function startFeed() {
+    mode = 'feed'; weight = 1; foods = []; score = 0; round = 1;
+    player = makeCat('Biscuit', 0, 0.2, '#e07a3d', '#f3c9a0');
+    overlay.classList.add('hidden');
+    phaseEl.textContent = 'FEED';
+  }
+  function startFight() {
+    mode = 'fight';
+    player.hp = 100; player.x = -0.45; player.z = 0.3;
+    const rivals = [
+      { name:'Pickle', color:'#7d9a62', belly:'#d7e2b8' },
+      { name:'Miso', color:'#c45c6a', belly:'#f3c3c8' },
+      { name:'Noodle', color:'#d8b15a', belly:'#fff0c9' }
+    ];
+    const rv = rivals[Math.min(rivals.length - 1, round - 1)];
+    enemy = makeCat(rv.name, 0.5, -0.1, rv.color, rv.belly);
+    enemy.hp = 90 + round * 15;
+    phaseEl.textContent = 'VS ' + rv.name.toUpperCase();
+  }
+  function report() {
+    const n = Math.floor(score);
+    if (n < reported + 10) return;
+    reported = n;
+    try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score:n }, '*'); } catch (e) {}
+  }
+  function burst(x, z, color) {
+    const p = project(x, z);
+    for (let i = 0; i < 8; i++) sparks.push({ x:p.x, y:p.y, vx:(Math.random()-0.5)*180, vy:-40-Math.random()*80, life:0.6, color });
+  }
+  function punch(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    const reach = a.r + b.r + 0.12 + (a === player ? (weight - 1) * 0.02 : 0);
+    if (dist > reach) return false;
+    const dmg = (a === player ? 14 * powerOf() : 10 + round * 2);
+    b.hp -= dmg;
+    const kb = (a === player ? 0.18 * powerOf() : 0.12) ;
+    const n = dist || 1;
+    b.x += (dx / n) * kb; b.z += (dz / n) * kb;
+    b.hit = 0.25;
+    burst(b.x, b.z, '#ffd27a');
+    if (a === player) score += Math.round(dmg);
+    return true;
+  }
+
+  function step(dt) {
+    if (mode === 'feed') {
+      spawn -= dt;
+      if (spawn <= 0 && foods.length < 4) {
+        foods.push({ x:(Math.random()-0.5)*1.2, z:-0.9, vy:0.55 + Math.random()*0.3, kind: Math.random()<0.5?'burger':'dumpling' });
+        spawn = 0.8;
+      }
+      for (const f of foods) f.z += f.vy * dt;
+      foods = foods.filter(f => f.z < 1.3);
+    } else if (mode === 'fight') {
+      punchCd = Math.max(0, punchCd - dt);
+      aiCd = Math.max(0, aiCd - dt);
+      let mx = 0, mz = 0;
+      if (keys.has('arrowleft') || keys.has('a')) mx -= 1;
+      if (keys.has('arrowright') || keys.has('d')) mx += 1;
+      if (keys.has('arrowup') || keys.has('w')) mz -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) mz += 1;
+      if (joy.on) { mx += joy.dx; mz += joy.dy; }
+      const mag = Math.hypot(mx, mz) || 1;
+      const sp = speedOf();
+      player.x += (mx / mag) * sp * dt * 0.0022 * (Math.abs(mx)+Math.abs(mz) ? 1 : 0);
+      player.z += (mz / mag) * sp * dt * 0.0022 * (Math.abs(mx)+Math.abs(mz) ? 1 : 0);
+      if (mx) player.facing = Math.sign(mx);
+      player.x = Math.max(-1.15, Math.min(1.15, player.x));
+      player.z = Math.max(-0.95, Math.min(1.05, player.z));
+      const dx = player.x - enemy.x, dz = player.z - enemy.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const chase = dist > 0.38 ? 1 : 0;
+      enemy.x += (dx / dist) * chase * (0.55 + round * 0.05) * dt;
+      enemy.z += (dz / dist) * chase * (0.55 + round * 0.05) * dt;
+      enemy.facing = Math.sign(dx || 1);
+      if (dist < 0.42 && aiCd <= 0) { punch(enemy, player); aiCd = 0.85; }
+      player.hit = Math.max(0, player.hit - dt);
+      enemy.hit = Math.max(0, enemy.hit - dt);
+      if (player.hp <= 0 || enemy.hp <= 0) endFight();
+    }
+    for (const s of sparks) { s.x += s.vx*dt; s.y += s.vy*dt; s.vy += 180*dt; s.life -= dt; }
+    sparks = sparks.filter(s => s.life > 0);
+    weightEl.textContent = weight.toFixed(1);
+    scoreEl.textContent = Math.floor(score).toLocaleString();
+    report();
+  }
+  function endFight() {
+    mode = 'result';
+    const win = player.hp > 0;
+    if (win) score += 80 + Math.round(weight * 10);
+    try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score: Math.floor(score) }, '*'); } catch (e) {}
+    const card = overlay.querySelector('.card');
+    card.querySelector('h1').textContent = win ? 'ALLEY CLEARED' : 'FLOORED';
+    card.querySelector('p').textContent = win
+      ? `Biscuit wins at weight ${weight.toFixed(1)}. Score ${Math.floor(score)}. Another rival is waiting.`
+      : `Biscuit is full and flat. Score ${Math.floor(score)}. Feed again or rematch lighter on your feet.`;
+    overlay.querySelector('#go').textContent = win ? 'NEXT RIVAL' : 'BACK TO THE ALLEY';
+    overlay.querySelector('#go').onclick = () => {
+      if (win) { round++; startFight(); overlay.classList.add('hidden'); }
+      else startFeed();
+    };
+    overlay.classList.remove('hidden');
+    phaseEl.textContent = win ? 'WIN' : 'DOWN';
+  }
+
+  function catRadius(cat) {
+    const bulk = cat === player ? 1 + (weight - 1) * 0.16 : 1;
+    return cat.r * bulk;
+  }
+  function drawCat(cat) {
+    const p = project(cat.x, cat.z);
+    const bulk = cat === player ? 1 + (weight - 1) * 0.18 : 1;
+    const rad = 28 * p.s * bulk;
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + rad * 0.85, rad * 0.9, rad * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(p.x - rad*0.3, p.y - rad*0.4, rad*0.2, p.x, p.y, rad);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.35, cat.color); g.addColorStop(1, '#3a2418');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, rad * 0.92, rad, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = cat.belly;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + rad * 0.25, rad * 0.48 * bulk, rad * 0.42 * bulk, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = cat.color;
+    ctx.beginPath(); ctx.moveTo(p.x - rad*0.55, p.y - rad*0.55); ctx.lineTo(p.x - rad*0.2, p.y - rad*1.15); ctx.lineTo(p.x - rad*0.05, p.y - rad*0.5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.x + rad*0.55, p.y - rad*0.55); ctx.lineTo(p.x + rad*0.2, p.y - rad*1.15); ctx.lineTo(p.x + rad*0.05, p.y - rad*0.5); ctx.fill();
+    ctx.fillStyle = '#1c140f';
+    const blink = cat.hit > 0.12;
+    ctx.beginPath(); ctx.ellipse(p.x - rad*0.28, p.y - rad*0.1, 4*p.s, blink ? 1.2 : 5*p.s, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x + rad*0.28, p.y - rad*0.1, 4*p.s, blink ? 1.2 : 5*p.s, 0, 0, Math.PI*2); ctx.fill();
+    if (cat.hit > 0) {
+      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x + cat.facing * rad, p.y, rad * 0.7, -0.8, 0.8); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff6ea'; ctx.font = `700 ${Math.max(11, 12*p.s)}px system-ui`; ctx.textAlign = 'center';
+    ctx.fillText(cat.name, p.x, p.y - rad - 16);
+    if (mode === 'fight') {
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillRect(p.x - 24, p.y - rad - 12, 48, 5);
+      ctx.fillStyle = cat.hp > 30 ? '#86efac' : '#fca5a5';
+      ctx.fillRect(p.x - 24, p.y - rad - 12, 48 * Math.max(0, cat.hp) / (cat === enemy ? 90 + round * 15 : 100), 5);
+    }
+  }
+  function drawAlley() {
+    ctx.fillStyle = '#1a1018'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#3a242c';
+    ctx.beginPath();
+    ctx.moveTo(W*0.08, H*0.22); ctx.lineTo(W*0.92, H*0.22); ctx.lineTo(W*0.98, H); ctx.lineTo(W*0.02, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,210,140,.15)';
+    for (let i = 0; i < 8; i++) {
+      const z = -1 + i * 0.3;
+      const a = project(-1.3, z), b = project(1.3, z);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.fillStyle = '#2a1818';
+    ctx.fillRect(W*0.06, H*0.08, W*0.18, H*0.28);
+    ctx.fillStyle = '#ffb703';
+    ctx.font = '800 14px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('GRAVY', W*0.08, H*0.16);
+  }
+  function drawFood(f) {
+    const p = project(f.x, f.z);
+    if (f.kind === 'burger') {
+      ctx.fillStyle = '#c47a3a'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 22*p.s, 12*p.s, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#6b8f3c'; ctx.fillRect(p.x-16*p.s, p.y-6*p.s, 32*p.s, 6*p.s);
+      ctx.fillStyle = '#e8c07a'; ctx.beginPath(); ctx.ellipse(p.x, p.y-8*p.s, 22*p.s, 11*p.s, 0, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#f2d2a2'; ctx.beginPath(); ctx.arc(p.x, p.y, 16*p.s, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#d98a3a'; ctx.fillRect(p.x-2, p.y-6*p.s, 4, 10*p.s);
+    }
+  }
+  function drawControls() {
+    if (mode !== 'fight' && mode !== 'feed') return;
+    const jx = 78, jy = H - 86, jr = 46;
+    ctx.fillStyle = 'rgba(255,255,255,.08)';
+    ctx.beginPath(); ctx.arc(jx, jy, jr, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,122,.85)';
+    ctx.beginPath(); ctx.arc(jx + joy.dx * 26, jy + joy.dy * 26, 18, 0, Math.PI*2); ctx.fill();
+    if (mode === 'fight') {
+      ctx.fillStyle = punchCd > 0 ? 'rgba(255,255,255,.2)' : '#ffd27a';
+      ctx.beginPath(); ctx.arc(W - 78, H - 86, 40, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#2a160c'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('PAW', W - 78, H - 82);
+    } else {
+      ctx.fillStyle = '#ffd27a';
+      roundBtn(W - 148, H - 116, 124, 48);
+      ctx.fillStyle = '#2a160c'; ctx.font = '800 13px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('FIGHT', W - 86, H - 86);
+    }
+  }
+  function roundBtn(x, y, w, h) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 24); ctx.fill();
+  }
+  function draw() {
+    drawAlley();
+    if (mode === 'feed' || mode === 'fight' || mode === 'result') {
+      const list = [];
+      if (player) list.push(player);
+      if (mode !== 'feed' && enemy) list.push(enemy);
+      list.sort((a, b) => a.z - b.z);
+      for (const f of foods) drawFood(f);
+      for (const c of list) drawCat(c);
+    }
+    for (const s of sparks) {
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x, s.y, 4, 4);
+      ctx.globalAlpha = 1;
+    }
+    drawControls();
+    if (mode === 'feed') {
+      ctx.fillStyle = '#fff6ea'; ctx.font = '600 14px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('Tap the falling snacks. Then hit FIGHT.', W/2, 56);
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000); last = now;
+    if (mode === 'feed' || mode === 'fight') step(dt);
+    else if (sparks.length) step(0);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function local(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function inJoy(p) { return Math.hypot(p.x - 78, p.y - (H - 86)) < 70; }
+  function inFightBtn(p) {
+    if (mode === 'feed') return p.x > W - 156 && p.x < W - 16 && p.y > H - 124 && p.y < H - 60;
+    return Math.hypot(p.x - (W - 78), p.y - (H - 86)) < 48;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode !== 'feed' && mode !== 'fight') return;
+    const p = local(e);
+    if (inJoy(p) || (mode === 'fight' && p.x < W * 0.45 && p.y > H * 0.55)) {
+      joy.on = true; joy.id = e.pointerId;
+      joy.dx = Math.max(-1, Math.min(1, (p.x - 78) / 36));
+      joy.dy = Math.max(-1, Math.min(1, (p.y - (H - 86)) / 36));
+      return;
+    }
+    if (inFightBtn(p)) {
+      if (mode === 'feed') startFight();
+      else if (punchCd <= 0 && enemy) { punch(player, enemy); punchCd = 0.38; }
+      return;
+    }
+    if (mode === 'feed') {
+      const hit = foods.findIndex(f => {
+        const q = project(f.x, f.z);
+        return Math.hypot(q.x - p.x, q.y - p.y) < 42;
+      });
+      if (hit >= 0) {
+        foods.splice(hit, 1);
+        weight = Math.min(6, weight + 0.5);
+        score += 5;
+        burst(player.x, player.z, '#f3c9a0');
+        player.hit = 0.1;
+      }
+    } else if (mode === 'fight') {
+      const q = project(player.x, player.z);
+      const dx = p.x - q.x, dy = p.y - q.y;
+      joy.dx = Math.max(-1, Math.min(1, dx / 80));
+      joy.dy = Math.max(-1, Math.min(1, dy / 80));
+      if (punchCd <= 0) { punch(player, enemy); punchCd = 0.38; }
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!joy.on || e.pointerId !== joy.id) return;
+    const p = local(e);
+    joy.dx = Math.max(-1, Math.min(1, (p.x - 78) / 36));
+    joy.dy = Math.max(-1, Math.min(1, (p.y - (H - 86)) / 36));
+  });
+  function endJoy(e) { if (e.pointerId === joy.id) { joy.on = false; joy.id = null; joy.dx = 0; joy.dy = 0; } }
+  canvas.addEventListener('pointerup', endJoy);
+  canvas.addEventListener('pointercancel', endJoy);
+  addEventListener('keydown', (e) => {
+    keys.add(e.key.toLowerCase());
+    if ((e.key === ' ' || e.key === 'j') && mode === 'fight' && punchCd <= 0) { punch(player, enemy); punchCd = 0.38; e.preventDefault(); }
+    if (e.key === 'Enter' && mode === 'feed') startFight();
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+  document.getElementById('go').addEventListener('click', () => { if (mode !== 'result') startFeed(); });
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
