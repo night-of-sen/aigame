@@ -296,20 +296,8 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
   const activeAccent = hoverAccent || heroGame?.accentColor || "#F3FF00";
 
   return (
-    <div style={{ minHeight: "100vh", position: "relative" }}>
-      {/* Cyberpunk Neural Boot Curtain & View-Switch Laser Shutter */}
-      <CyberBootLoader />
-      <CyberPageShutter active={shutter.active} label={shutter.label} />
-
-      {/* Full-Bleed WebGL GLSL Fluid Shader + Kinetic Spark & Reticle Canvas */}
-      <ArcadeShaderBg
-        accentHex={activeAccent}
-        paused={Boolean(activeGame)}
-        quality={quality}
-        onFps={setFps}
-      />
-
-      {/* Sticky Hardware Navigation Header */}
+    <div style={{ minHeight: "100vh", position: "relative", background: "var(--bg-void)", color: "var(--ink)" }}>
+      {/* Clean Modern Platform Navigation Header */}
       <header className="sp-header">
         <div className="sp-header-inner">
           <div className="sp-header-left">
@@ -317,23 +305,23 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               type="button"
               className="sp-brand"
               style={{ background: "none", border: 0, cursor: "pointer", padding: 0, textAlign: "left" }}
-              onClick={() => navigateView("arcade", "ARCADE HALL")}
+              onClick={() => navigateView("arcade", "DISCOVER")}
             >
-              <div className="sp-logo-mark">
+              <div className="sp-logo-mark" style={{ borderRadius: 10, overflow: "hidden" }}>
                 <img
                   src="/brand-logo.png"
                   alt="SYNTHPLAY"
-                  width={40}
-                  height={40}
+                  width={36}
+                  height={36}
                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                 />
               </div>
               <div className="sp-brand-text">
-                <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1, color: "#fff" }}>
-                  SYNTHPLAY
+                <div className="font-display" style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.05, color: "#fff" }}>
+                  SynthPlay
                 </div>
-                <div className="font-mono sp-brand-sub">
-                  SYNTHPLAY.GAMES // FREE AI ARCADE
+                <div style={{ fontSize: 11, color: "var(--ink-muted)", fontWeight: 500 }}>
+                  {locale === "zh-CN" ? "独立网页游戏发行平台" : "Indie Web Game Platform"}
                 </div>
               </div>
             </button>
@@ -342,55 +330,55 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               <button
                 type="button"
                 className={`sp-nav-link ${view === "arcade" ? "active" : ""}`}
-                onClick={() => navigateView("arcade", "ARCADE HALL")}
+                onClick={() => navigateView("arcade", "DISCOVER")}
               >
-                {t(locale, "navArcade")}
+                {locale === "zh-CN" ? "发现游戏" : "Discover"}
               </button>
-              <button
-                type="button"
-                className={`sp-nav-link ${view === "studio" ? "active" : ""}`}
-                onClick={() => navigateView("studio", "UPLOAD BAY")}
-              >
-                {t(locale, "navStudio")}
-              </button>
+              <a href="/guides" className="sp-nav-link">
+                {locale === "zh-CN" ? "攻略与资讯" : "Guides"}
+              </a>
+              <a href="/embed-games" className="sp-nav-link">
+                {locale === "zh-CN" ? "免费嵌入" : "Embed"}
+              </a>
               <button
                 type="button"
                 className={`sp-nav-link ${view === "dashboard" ? "active" : ""}`}
                 onClick={() => navigateView("dashboard", "CREATOR STUDIO")}
               >
-                {t(locale, "navDashboard")}
+                {locale === "zh-CN" ? "开发者后台" : "Creators"}
               </button>
               <button
                 type="button"
                 className={`sp-nav-link ${view === "sponsor" ? "active" : ""}`}
                 onClick={() => navigateView("sponsor", "SPONSOR HUB")}
               >
-                {t(locale, "navSponsor")}
+                {locale === "zh-CN" ? "赞助合作" : "Sponsors"}
               </button>
-              <a
-                href={process.env.NEXT_PUBLIC_ADMIN_DOMAIN || "http://localhost:3001"}
-                target="_blank"
-                rel="noreferrer"
-                className="sp-nav-link"
-                style={{ color: "var(--cyan)" }}
-              >
-                {t(locale, "navAdmin")} ↗
-              </a>
             </nav>
           </div>
 
-          {/* Right Controls: Compact Language Dropdown, SFX, GPU/FPS (wide desktop), Account, Mobile Drawer Toggle */}
+          {/* Right Controls: Publish CTA, Language, Account, Mobile Menu */}
           <div className="sp-header-controls">
+            <button
+              type="button"
+              className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl"
+              onClick={() => navigateView("studio", "PUBLISH GAME")}
+              style={{ padding: "8px 14px", fontSize: 12.5, borderColor: "rgba(99,102,241,0.5)", color: "#fff" }}
+            >
+              <IconUpload size={14} />
+              <span>{locale === "zh-CN" ? "发布游戏" : "Publish Game"}</span>
+            </button>
+
             <select
               aria-label="Language"
               value={locale}
               onChange={(e) => {
                 const next = e.target.value as Locale;
-                arcadeAudio.playSwitch();
                 setLocale(next);
                 document.cookie = `synthplay_locale=${next}; path=/; max-age=31536000; samesite=lax`;
               }}
-              className="sp-select sp-ctrl-select font-mono"
+              className="sp-select sp-ctrl-select"
+              style={{ fontSize: 12 }}
             >
               {SUPPORTED_LOCALES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -399,46 +387,11 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               ))}
             </select>
 
-            <button
-              type="button"
-              onClick={toggleSfx}
-              className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl font-mono"
-              style={{ color: sfxOn ? "var(--volt)" : "var(--ink-muted)" }}
-              title="Arcade Web Audio SFX"
-            >
-              <IconVolume on={sfxOn} size={14} />
-              <span>{sfxOn ? "SFX ON" : "SFX"}</span>
-            </button>
-
-            <select
-              aria-label="Graphics Quality Tier"
-              value={quality}
-              onChange={(e) => setQuality(e.target.value as "ultra" | "balanced" | "lite")}
-              className="sp-select sp-ctrl-select sp-desktop-only-ctrl font-mono"
-            >
-              <option value="ultra">GPU: ULTRA</option>
-              <option value="balanced">GPU: BALANCED</option>
-              <option value="lite">GPU: LITE</option>
-            </select>
-
-            <div
-              className="sp-fps-pill sp-desktop-only-ctrl font-mono"
-              style={{
-                borderColor: activeGame ? "var(--amber)" : "rgba(0,240,212,0.4)",
-                background: activeGame ? "rgba(255,159,28,0.12)" : "rgba(0,240,212,0.08)",
-                color: activeGame ? "var(--amber)" : "var(--cyan)",
-                boxShadow: activeGame ? "none" : "0 0 14px rgba(0,240,212,0.15)"
-              }}
-            >
-              <IconCpu size={13} />
-              <span>{activeGame ? "PAUSED" : `${fps} FPS`}</span>
-            </div>
-
             {currentUser ? (
               <div className="sp-user-group">
                 <button
                   type="button"
-                  className="btn-steel sp-user-pill font-mono"
+                  className="btn-steel sp-user-pill"
                   onClick={() => navigateView("dashboard", "CREATOR STUDIO")}
                   title={`@${currentUser.username} [${currentUser.countryCode}]`}
                 >
@@ -446,13 +399,13 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                 </button>
                 <button
                   type="button"
-                  className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl font-mono"
+                  className="btn-steel sp-ctrl-pill sp-tablet-up-ctrl"
                   onClick={async () => {
                     await fetch("/api/auth/logout", { method: "POST" });
                     setCurrentUser(null);
                   }}
                 >
-                  <span>EXIT</span>
+                  <span>{locale === "zh-CN" ? "退出" : "Sign out"}</span>
                 </button>
               </div>
             ) : (
@@ -460,6 +413,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                 type="button"
                 className="btn-volt sp-signin-btn"
                 onClick={() => setAuthModalOpen(true)}
+                style={{ padding: "8px 16px", fontSize: 12.5 }}
               >
                 <span>{t(locale, "authSignInBtn")}</span>
               </button>
@@ -467,7 +421,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
 
             <button
               type="button"
-              className="btn-steel sp-mobile-menu-btn font-mono"
+              className="btn-steel sp-mobile-menu-btn"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
               onClick={() => {
@@ -598,219 +552,179 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
 
       {view === "arcade" && heroGame && (
         <>
-          {/* FULL-BLEED KINETIC HERO STAGE */}
-          <section className="hero-stage" onMouseMove={handleHeroMove}>
+          {/* COMPACT MODERN STOREFRONT SPOTLIGHT (CONTENT-FIRST) */}
+          <section className="sp-container" style={{ paddingTop: 22, paddingBottom: 8 }}>
             <div
-              className={`hero-art-layer ${heroSwitching ? "is-switching" : ""}`}
-              style={{ transform: `translate3d(${heroOffset.x}px, ${heroOffset.y}px, 0)` }}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
+                gap: 18,
+                alignItems: "stretch"
+              }}
             >
-              <img src={heroGame.coverImage} alt={heroGame.title} className="hero-art-img" />
-            </div>
-            <div className="hero-scrim" />
-            <div className="hero-scan-sweep" />
-
-            <div className="hero-content">
-              <div className="hero-grid">
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <div className="cyber-eq" aria-hidden="true">
-                      <span /><span /><span /><span /><span />
-                    </div>
-                    <div className="font-mono" style={{ fontSize: 12, color: "var(--volt)", letterSpacing: "0.14em" }}>
-                      {t(locale, "heroKicker")} // [{heroGame.creatorCountryCode}] {heroGame.category}
-                    </div>
+              {/* Left: Featured Game Spotlight Card */}
+              <div
+                className="cab-surface"
+                style={{
+                  gridColumn: "span 1",
+                  position: "relative",
+                  minHeight: 300,
+                  overflow: "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "flex-end",
+                  padding: 26
+                }}
+              >
+                <img
+                  src={heroGame.coverImage}
+                  alt={getLocalizedGameTitle(heroGame, locale)}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    background: "linear-gradient(180deg, rgba(15,17,23,0.18) 0%, rgba(15,17,23,0.72) 55%, rgba(15,17,23,0.96) 100%)"
+                  }}
+                />
+                <div style={{ position: "relative", zIndex: 2 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10, alignItems: "center" }}>
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "3px 9px",
+                        borderRadius: 999,
+                        background: "var(--volt)",
+                        color: "#fff"
+                      }}
+                    >
+                      {locale === "zh-CN" ? "编辑精选" : "Featured"}
+                    </span>
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: 11,
+                        padding: "3px 9px",
+                        borderRadius: 999,
+                        background: "rgba(15,17,23,0.75)",
+                        border: "1px solid var(--hairline-strong)",
+                        color: "var(--cyan)"
+                      }}
+                    >
+                      {heroGame.category} · ★ {heroGame.rating.toFixed(1)}
+                    </span>
                   </div>
-                  <h1 className="hero-title">
-                    <ScrambleText text={heroGame.title} />
+
+                  <h1 className="font-display" style={{ margin: "0 0 8px", fontSize: "clamp(1.6rem, 2.8vw, 2.35rem)", fontWeight: 800, color: "#fff", lineHeight: 1.15 }}>
+                    {getLocalizedGameTitle(heroGame, locale)}
                   </h1>
-                  <p style={{ maxWidth: 620, fontSize: 15, lineHeight: 1.65, color: "#d5dae6", margin: "0 0 18px" }}>
+                  <p style={{ margin: "0 0 18px", fontSize: 14, color: "#d5dce8", lineHeight: 1.55, maxWidth: 540 }}>
                     {heroGame.translations?.[locale]?.tagline || (locale === "zh-CN" ? heroGame.taglineZh : heroGame.tagline)}
                   </p>
 
-                  {/* AI Toolchain Metadata Strip */}
-                  <div className="font-mono" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 24, fontSize: 11 }}>
-                    <span style={{ padding: "5px 10px", borderRadius: 5, background: "rgba(255,255,255,0.08)", border: "1px solid var(--hairline-strong)" }}>
-                      CREATOR: {heroGame.creatorName} [{heroGame.creatorCountryCode}]
-                    </span>
-                    <span style={{ padding: "5px 10px", borderRadius: 5, background: "rgba(0,240,212,0.12)", border: "1px solid rgba(0,240,212,0.45)", color: "var(--cyan)" }}>
-                      PLAYS: {heroGame.totalValidPlays.toLocaleString()}
-                    </span>
-                    {heroGame.aiTools.map((tool) => (
-                      <span key={tool} style={{ padding: "5px 10px", borderRadius: 5, background: "rgba(243,255,0,0.1)", border: "1px solid rgba(243,255,0,0.35)", color: "var(--volt)" }}>
-                        {tool}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Tactile Kinetic Arcade CTAs */}
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-                    <button type="button" className="btn-volt" onClick={() => launchGame(heroGame)}>
-                      <IconPlay size={16} />
-                      <span>{t(locale, "heroCtaPlay")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-steel"
-                      onClick={() => navigateView("studio", "UPLOAD BAY")}
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                    <a
+                      href={`/games/${heroGame.slug}`}
+                      className="btn-volt"
+                      style={{ padding: "10px 22px", fontSize: 13.5, textDecoration: "none" }}
                     >
-                      <IconUpload size={15} />
-                      <span>{t(locale, "heroCtaUpload")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-crimson"
-                      onClick={() => navigateView("sponsor", "SPONSOR HUB")}
-                    >
-                      <IconSpark size={15} />
-                      <span>{t(locale, "heroCtaSponsor")}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Right Cabinet Telemetry Block with Rotating Neon Energy Perimeter */}
-                <div className="cab-energy-border" style={{ padding: 20 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                    <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-                      LIVE NETWORK TELEMETRY
-                    </span>
-                    <span className="font-mono" style={{ fontSize: 10, color: "var(--cyan)", display: "flex", alignItems: "center", gap: 6 }}>
-                      <span className="rec-dot" style={{ background: "var(--cyan)", boxShadow: "0 0 8px var(--cyan)" }} />
-                      ONLINE
-                    </span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                    <div style={{ borderLeft: "2px solid var(--volt)", paddingLeft: 12 }}>
-                      <div className="font-mono" style={{ fontSize: 22, fontWeight: 700, color: "#fff" }}>
-                        {publishedGames.reduce((acc, g) => acc + g.totalValidPlays, 0).toLocaleString()}
-                      </div>
-                      <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>VERIFIED PLAYS</div>
+                      <IconPlay size={15} />
+                      <span>{locale === "zh-CN" ? "立即免费开玩" : "Play Free Now"}</span>
+                    </a>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {featuredList.slice(0, 5).map((g, idx) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => triggerHeroSwitch(idx)}
+                          title={getLocalizedGameTitle(g, locale)}
+                          style={{
+                            width: 44,
+                            height: 28,
+                            padding: 0,
+                            borderRadius: 6,
+                            overflow: "hidden",
+                            cursor: "pointer",
+                            border: idx === heroIdx ? "2px solid var(--volt)" : "1px solid rgba(255,255,255,0.22)",
+                            opacity: idx === heroIdx ? 1 : 0.65,
+                            background: "#0f1117"
+                          }}
+                        >
+                          <img src={g.coverImage} alt={g.title} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        </button>
+                      ))}
                     </div>
-                    <div style={{ borderLeft: "2px solid var(--cyan)", paddingLeft: 12 }}>
-                      <div className="font-mono" style={{ fontSize: 22, fontWeight: 700, color: "var(--cyan)" }}>
-                        {countryPower.length} NATIONS
-                      </div>
-                      <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>ACTIVE CREATORS</div>
-                    </div>
-                  </div>
-                  <div className="font-mono" style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--hairline)", fontSize: 11, color: "var(--ink-muted)" }}>
-                    SANDBOX ORIGIN: <span style={{ color: "var(--volt)" }}>*.synthplay-box.cloud</span> · 0 EGRESS R2 CDN
                   </div>
                 </div>
               </div>
 
-              {/* Interactive 6-Cabinet Filmstrip Selector Dock */}
-              <div className="hero-dock">
-                {featuredList.map((g, idx) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    className={`dock-item ${idx === heroIdx ? "active" : ""}`}
-                    onMouseEnter={() => {
-                      arcadeAudio.playHover();
-                      setHoverAccent(g.accentColor);
-                    }}
-                    onMouseLeave={() => setHoverAccent(null)}
-                    onClick={() => {
-                      arcadeAudio.playSwitch();
-                      triggerHeroSwitch(idx);
-                    }}
-                  >
-                    <img src={g.coverImage} alt={g.title} className="dock-thumb" />
-                    <div style={{ padding: "7px 9px" }}>
-                      <div className="font-display" style={{ fontSize: 11, fontWeight: 700, color: idx === heroIdx ? "var(--volt)" : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {g.title}
-                      </div>
-                      <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
-                        [{g.creatorCountryCode}] · {g.category}
-                      </div>
+              {/* Right: Clean Platform Value & Creator Publishing Card */}
+              <div
+                className="cab-surface"
+                style={{
+                  padding: 24,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  background: "linear-gradient(160deg, #181d2b 0%, #131722 100%)"
+                }}
+              >
+                <div>
+                  <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", fontWeight: 600, marginBottom: 8 }}>
+                    {locale === "zh-CN" ? "创作者开放发行计划" : "FOR INDIE & AI CREATORS"}
+                  </div>
+                  <h2 className="font-display" style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>
+                    {locale === "zh-CN" ? "免费发布 HTML5 游戏，零抽成直连玩家" : "Publish HTML5 Games Free. Keep 100% of Tips."}
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-muted)", lineHeight: 1.6 }}>
+                    {locale === "zh-CN"
+                      ? "上传单文件 HTML 或 ZIP 即可秒级上线，自带全球排行榜、免费外站嵌入代码与创作者打赏页。"
+                      : "Upload single-file HTML5 or ZIP builds with zero hosting fees, built-in global leaderboards, free blog embeds, and direct creator tips."}
+                  </p>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid var(--hairline)" }}>
+                    <div className="font-display" style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>{publishedGames.length}+</div>
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{locale === "zh-CN" ? "免费在线游戏" : "Free Games"}</div>
+                  </div>
+                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid var(--hairline)" }}>
+                    <div className="font-display" style={{ fontSize: 20, fontWeight: 800, color: "var(--cyan)" }}>0%</div>
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{locale === "zh-CN" ? "托管与打赏抽成" : "Hosting Cut"}</div>
+                  </div>
+                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid var(--hairline)" }}>
+                    <div className="font-display" style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>
+                      {Math.round(publishedGames.reduce((acc, g) => acc + g.totalValidPlays, 0) / 1000)}K+
                     </div>
-                    <div className="dock-progress" />
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{locale === "zh-CN" ? "累计游玩次数" : "Total Plays"}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn-volt"
+                    onClick={() => navigateView("studio", "PUBLISH GAME")}
+                    style={{ padding: "10px 18px", fontSize: 13, flex: "1 1 auto" }}
+                  >
+                    <IconUpload size={15} />
+                    <span>{locale === "zh-CN" ? "免费发布我的游戏" : "Publish Your Game"}</span>
                   </button>
-                ))}
+                  <a
+                    href="/embed-games"
+                    className="btn-steel"
+                    style={{ padding: "10px 16px", fontSize: 13, textDecoration: "none" }}
+                  >
+                    &lt;/&gt; {locale === "zh-CN" ? "获取嵌入代码" : "Free Embeds"}
+                  </a>
+                </div>
               </div>
             </div>
           </section>
-
-          {/* SPONSOR SHOWCASE SLOT #1: INDUSTRIAL LED MARQUEE + PLASMA FUNDING METER */}
-          <div className="led-strip">
-            <div className="led-strip-inner">
-              <div className="led-strip-marquee-wrap">
-                <div className="led-marquee">
-                  {marqueeSponsors.length > 0
-                    ? [...marqueeSponsors, ...marqueeSponsors, ...marqueeSponsors].map((sp, i) => (
-                        <a
-                          key={`${sp.id}-${i}`}
-                          href={sp.targetUrl}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            navigateView("sponsor", "SPONSOR HUB");
-                          }}
-                          className="font-mono"
-                          style={{ display: "inline-flex", alignItems: "center", gap: 12, padding: "0 28px", fontSize: 12, whiteSpace: "nowrap" }}
-                        >
-                          <span style={{ padding: "2px 7px", borderRadius: 4, background: "var(--volt)", color: "#07080b", fontWeight: 700, fontSize: 10 }}>
-                            {sp.badgeLabel}
-                          </span>
-                          <strong style={{ color: "#fff" }}>{sp.brandName}</strong>
-                          <span style={{ color: "var(--ink-muted)" }}>{sp.tagline}</span>
-                          <span style={{ color: "var(--vermilion)" }}>///</span>
-                        </a>
-                      ))
-                    : [0, 1, 2].map((repeatIdx) => (
-                        <React.Fragment key={`open-ticker-${repeatIdx}`}>
-                          <button
-                            type="button"
-                            onClick={() => navigateView("studio", "DEV STUDIO")}
-                            className="font-mono"
-                            style={{ background: "none", border: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 12, padding: "0 28px", fontSize: 12, whiteSpace: "nowrap" }}
-                          >
-                            <span style={{ padding: "2px 7px", borderRadius: 4, background: "var(--cyan)", color: "#07080b", fontWeight: 700, fontSize: 10 }}>
-                              FREE HOSTING
-                            </span>
-                            <strong style={{ color: "#fff" }}>INDIE &amp; AI HTML5 ARCADE</strong>
-                            <span style={{ color: "var(--ink-muted)" }}>Upload single-file HTML5 or ZIP games 100% free on Cloudflare R2</span>
-                            <span style={{ color: "var(--vermilion)" }}>///</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => navigateView("sponsor", "SPONSOR HUB")}
-                            className="font-mono"
-                            style={{ background: "none", border: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 12, padding: "0 28px", fontSize: 12, whiteSpace: "nowrap" }}
-                          >
-                            <span style={{ padding: "2px 7px", borderRadius: 4, background: "var(--volt)", color: "#07080b", fontWeight: 700, fontSize: 10 }}>
-                              OPEN SPOTLIGHT
-                            </span>
-                            <strong style={{ color: "#fff" }}>FEATURE YOUR INDIE GAME ($29 / 7 DAYS)</strong>
-                            <span style={{ color: "var(--ink-muted)" }}>Or go 100% Ad-Free Supporter ($3/mo via Patreon &amp; Ko-fi)</span>
-                            <span style={{ color: "var(--vermilion)" }}>///</span>
-                          </button>
-                        </React.Fragment>
-                      ))}
-                </div>
-              </div>
-
-              {/* Monthly Edge CDN & AI Game Jam Plasma Funding Bar */}
-              <div className="led-strip-funding">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="font-mono" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, marginBottom: 6 }}>
-                    <span style={{ color: "var(--ink-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t(locale, "fundingTitle")}</span>
-                    <span style={{ color: "var(--volt)", fontWeight: 700, whiteSpace: "nowrap" }}>${fundingRaised} / ${fundingGoal} ({fundingPct}%)</span>
-                  </div>
-                  <div style={{ height: 7, borderRadius: 99, background: "#1a1f2e", overflow: "hidden" }}>
-                    <div className="plasma-bar-fill" style={{ width: `${fundingPct}%` }} />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-steel font-mono"
-                  style={{ padding: "6px 12px", fontSize: 11, flexShrink: 0, whiteSpace: "nowrap" }}
-                  onClick={() => navigateView("sponsor", "SPONSOR HUB")}
-                >
-                  <span>{t(locale, "fundingAction")}</span>
-                </button>
-              </div>
-            </div>
-          </div>
 
           {/* MAIN WORKSPACE: CURATED SHELVES + CATALOG + LEADERBOARDS */}
           <main className="sp-container" style={{ paddingTop: 34, paddingBottom: 76 }}>
