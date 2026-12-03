@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>LANE CREASE</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#87a878;color:#1c2414;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:rgba(255,255,255,.82);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill b{color:#9a3412}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="pill">RUNS <b id="runs">0</b></div>
+  <div class="pill">BALL <b id="ball">1</b>/30</div>
+  <div class="pill">WICKETS <b id="wk">0</b>/3</div>
+  <div class="pill" id="msg">Drag to aim the bowl</div>
+</div>
+<script>
+(() => {
+  const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+  let W=800,H=600,dpr=1;
+  let runs=0, nball=1, wk=0, over=false, ball=null, aim=null;
+  const gaps=[{x:0.32,w:0.08},{x:0.5,w:0.1},{x:0.68,w:0.07}];
+  function resize(){
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize);
+  function iso(x,y){ return {x:W*0.5+(x-y)*W*0.28, y:H*0.22+(x+y)*H*0.22}; }
+  function ui(msg){
+    document.getElementById('runs').textContent=runs;
+    document.getElementById('ball').textContent=Math.min(30,nball);
+    document.getElementById('wk').textContent=wk;
+    if(msg) document.getElementById('msg').textContent=msg;
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:runs},'*');}catch(e){}
+  }
+  function bowl(angle, power){
+    ball={t:0, ang:angle, pow:power, x:0.5, y:0.92, alive:true};
+  }
+  function step(dt){
+    if(!ball||!ball.alive) return;
+    ball.t+=dt;
+    ball.y -= ball.pow*0.55*dt;
+    ball.x += Math.sin(ball.ang)*ball.pow*0.35*dt;
+    const line=0.38;
+    if(ball.y<=line){
+      ball.alive=false;
+      let through=false, run=0;
+      for(const g of gaps){
+        if(ball.x>g.x-g.w/2 && ball.x<g.x+g.w/2){ through=true; run=g.w<0.085?6:g.w<0.095?4:2; }
+      }
+      if(through){ runs+=run; ui(run+' runs'); }
+      else { wk++; ui(wk>=3?'All out':'Cart. Wicket.'); }
+      nball++;
+      if(wk>=3||nball>30){ over=true; ui(wk>=3?'Innings closed':'Overs done · '+runs); }
+      ball=null;
+    }
+  }
+  function drawStreet(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#8faf7a'; ctx.fillRect(0,0,W,H);
+    // lane quad
+    const a=iso(0,0), b=iso(1,0), c=iso(1,1), d=iso(0,1);
+    ctx.fillStyle='#c4b59a'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.fill();
+    ctx.strokeStyle='#8d7b62'; ctx.stroke();
+    // carts as blockers
+    let cursor=0;
+    const blocks=[];
+    gaps.forEach(g=>{
+      if(g.x-g.w/2>cursor) blocks.push([cursor, g.x-g.w/2]);
+      cursor=g.x+g.w/2;
+    });
+    if(cursor<1) blocks.push([cursor,1]);
+    blocks.forEach(([x0,x1],i)=>{
+      const p=iso((x0+x1)/2, 0.38);
+      ctx.fillStyle=i%2?'#b45309':'#1e3a5f';
+      ctx.fillRect(p.x-18,p.y-16,36,22);
+      ctx.fillStyle='#e7e5e4'; ctx.fillRect(p.x-14,p.y-10,12,8);
+    });
+    const crease=iso(0.5,0.9);
+    ctx.strokeStyle='#f8fafc'; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(crease.x-30,crease.y); ctx.lineTo(crease.x+30,crease.y); ctx.stroke();
+    ctx.setLineDash([]);
+    // batsman
+    const bat=iso(0.5,0.84);
+    ctx.fillStyle='#f5d0a8'; ctx.beginPath(); ctx.arc(bat.x,bat.y-10,8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#14532d'; ctx.fillRect(bat.x-6,bat.y-2,12,16);
+    if(ball){
+      const p=iso(ball.x, ball.y);
+      ctx.fillStyle='#f8fafc'; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#b91c1c'; ctx.stroke();
+    }
+    if(aim){
+      const p=iso(0.5,0.9);
+      ctx.strokeStyle='#9a3412'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(aim.px, aim.py); ctx.stroke();
+    }
+    if(over){
+      ctx.fillStyle='rgba(20,24,16,.55)'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='800 28px system-ui';
+      ctx.fillText(runs+' runs', W/2, H/2);
+      ctx.font='16px system-ui'; ctx.fillText('Tap to play another lane', W/2, H/2+28);
+    }
+  }
+  function pos(e){const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener('pointerdown', e=>{
+    if(over){ runs=0; nball=1; wk=0; over=false; ball=null; ui('Drag to aim the bowl'); return; }
+    if(ball) return;
+    aim={...pos(e), px:0, py:0}; aim.px=aim.x; aim.py=aim.y;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(!aim) return; const p=pos(e); aim.px=p.x; aim.py=p.y;
+  });
+  canvas.addEventListener('pointerup', ()=>{
+    if(!aim) return;
+    const origin=iso(0.5,0.9);
+    const dx=aim.px-origin.x, dy=origin.y-aim.py;
+    const ang=Math.atan2(dx, 180);
+    const power=Math.max(0.45, Math.min(1.4, Math.hypot(dx,dy)/160));
+    aim=null;
+    bowl(ang*0.9, power);
+    ui('Bowling…');
+  });
+  let last=performance.now();
+  function frame(now){ const dt=Math.min(0.033,(now-last)/1000); last=now; step(dt); drawStreet(); requestAnimationFrame(frame); }
+  resize(); ui('Drag up the lane to bowl'); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

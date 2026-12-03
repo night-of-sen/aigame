@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FOLIO RIP</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a140f;color:#f6efe4;font-family:ui-serif,Georgia,serif;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column}
+  header,footer{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;font-family:ui-sans-serif,system-ui,sans-serif;flex-wrap:wrap}
+  canvas{flex:1;width:100%;min-height:0;touch-action:none}
+  .pill{background:rgba(255,248,236,.1);border:1px solid rgba(255,220,170,.25);border-radius:999px;padding:6px 10px;font-size:13px;font-weight:700}
+  .pill b{color:#f5c16c}
+  button{border:0;border-radius:999px;padding:8px 12px;min-height:40px;font:inherit;font-weight:800;cursor:pointer;background:#f5c16c;color:#2a1c10}
+  button.ghost{background:transparent;color:#f6efe4;border:1px solid rgba(255,220,170,.35)}
+  #book{position:fixed;inset:0;background:rgba(10,8,6,.88);z-index:5;overflow:auto;padding:16px;display:none}
+  #book.open{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .cardmini{background:#2a2118;border-radius:12px;padding:8px;font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">SLIPS <b id="slips">0</b></div>
+    <div class="pill">FOLIO <b id="owned">0</b></div>
+    <div class="pill" id="packName">Street pack</div>
+  </header>
+  <canvas id="c"></canvas>
+  <footer>
+    <button id="buy" type="button">RIP STREET · 0</button>
+    <button id="up" class="ghost" type="button">ATLAS PACK · 40</button>
+    <button id="bookBtn" class="ghost" type="button">ARCHIVE</button>
+  </footer>
+</div>
+<div id="book"><h2>Archive</h2><p style="font-family:ui-sans-serif,system-ui,sans-serif">Ranks are made-up shelf numbers, not a real census.</p><div class="grid" id="grid"></div><p><button id="closeBook" type="button">Close</button></p></div>
+<script>
+(() => {
+  const HIST = [
+    ['Ada Lovelace','mathematician'],['Hypatia','astronomer'],['Murasaki Shikibu','novelist'],
+    ['Ibn Sina','physician'],['Al-Khwarizmi','algebra'],['Leonardo da Vinci','notebooks'],
+    ['Zheng He','navigator'],['Sor Juana','poet'],['Hildegard','composer'],
+    ['Sei Shonagon','essayist'],['Ibn Battuta','traveler'],['Archimedes','geometer'],
+    ['Queen Nzinga','diplomat'],['Wang Zhenyi','astronomer'],['Mary Anning','fossil finder'],
+    ['Omar Khayyam','verses'],['Li Qingzhao','poet'],['Ibn Rushd','commentator']
+  ];
+  const FIRST = ['Rowan','Ida','Nim','Pavel','Sable','Jun','Noor','Esther','Hugo','Mina','Otto','Leah','Yves','Anouk','Soren','Priya','Mateo','Hana'];
+  const LAST = ['Bell','Okada','Voss','Adeyemi','Cho','Marin','Ibarra','Novak','Sato','Almeida','Berg','Quill'];
+  const JOBS = ['typesetter','ferry clerk','lamp keeper','map mender','tea taster','bridge painter','choir librarian'];
+  const RAR = [
+    {id:'common',w:60,color:'#d7c4a3',label:'Common'},
+    {id:'uncommon',w:25,color:'#7dcea0',label:'Uncommon'},
+    {id:'rare',w:12,color:'#7eb6ff',label:'Rare'},
+    {id:'legend',w:3,color:'#f5c16c',label:'Legend'}
+  ];
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W=800,H=600,dpr=1;
+  let slips = 12, tier = 0;
+  let owned = {};
+  try { owned = JSON.parse(localStorage.getItem('folio-rip')||'{}'); slips = owned._slips ?? 12; tier = owned._tier ?? 0; } catch(e){}
+  let pack = null, card = null, drag = 0, ripping = false;
+  function save(){ owned._slips=slips; owned._tier=tier; try{localStorage.setItem('folio-rip', JSON.stringify(owned));}catch(e){} }
+  function hash(s){ let h=2166136261; for (let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+  function rollRarity(){
+    const boost = tier*8;
+    const weights = RAR.map((r,i)=>r.w + (i>0?boost:0));
+    let t = weights.reduce((a,b)=>a+b,0)*Math.random(), i=0;
+    for (; i<weights.length; i++){ t-=weights[i]; if(t<=0) break; }
+    return RAR[Math.min(i, RAR.length-1)];
+  }
+  function makeCard(){
+    const rare = rollRarity();
+    const hist = Math.random() < 0.45;
+    let name, role;
+    if (hist){ const h = HIST[Math.floor(Math.random()*HIST.length)]; name=h[0]; role=h[1]; }
+    else { name = FIRST[Math.floor(Math.random()*FIRST.length)]+' '+LAST[Math.floor(Math.random()*LAST.length)]; role = JOBS[Math.floor(Math.random()*JOBS.length)]; }
+    const id = name+'|'+rare.id+'|'+(hist?'h':'p');
+    const rank = 1 + (hash(id + rare.id) % (rare.id==='legend'?500000:rare.id==='rare'?8000000:100000000000));
+    const stat = (salt)=> 20 + (hash(id+salt)%80);
+    return { id, name, role, rare, rank, grit:stat('g'), wit:stat('w'), fame:stat('f'), hist, hue: hash(name)%360, fresh: !owned[id] };
+  }
+  function resize(){
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize);
+  function ui(){
+    document.getElementById('slips').textContent=slips;
+    const n=Object.keys(owned).filter(k=>!k.startsWith('_')).length;
+    document.getElementById('owned').textContent=n;
+    const cost=[0,25,60][tier];
+    document.getElementById('buy').textContent=(tier===0?'RIP STREET':tier===1?'RIP LEDGER':'RIP ATLAS')+' · '+(tier===0&&n===0?0:cost||15);
+    document.getElementById('packName').textContent=['Street pack','Ledger pack','Atlas pack'][tier];
+    document.getElementById('up').textContent=tier>=2?'ATLAS OPEN':'UPGRADE · '+(tier===0?40:90);
+    try{ parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:n*10+slips},'*'); }catch(e){}
+  }
+  function buy(){
+    if (card||pack) return;
+    const n=Object.keys(owned).filter(k=>!k.startsWith('_')).length;
+    const cost = tier===0&&n===0 ? 0 : [15,25,40][tier];
+    if (slips<cost) return;
+    slips-=cost; pack={rip:0}; card=null; drag=0; save(); ui();
+  }
+  function finishRip(){
+    card = makeCard();
+    if (card.fresh){ owned[card.id]=card; slips += card.rare.id==='legend'?18:card.rare.id==='rare'?8:3; }
+    else slips += 2;
+    pack=null; save(); ui();
+  }
+  function drawPortrait(x,y,s,hue){
+    ctx.fillStyle=`hsl(${hue} 40% 45%)`;
+    ctx.beginPath(); ctx.arc(x,y-s*0.05,s*0.28,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=`hsl(${hue} 30% 28%)`;
+    ctx.fillRect(x-s*0.22,y+s*0.18,s*0.44,s*0.28);
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#221910'; ctx.fillRect(0,0,W,H);
+    const cx=W/2, cy=H*0.46;
+    if (pack){
+      const rip=pack.rip;
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(-0.04);
+      ctx.fillStyle='#6b3a2a'; round(-110,-150,220,300,16); ctx.fill();
+      ctx.fillStyle='#f3e2c4';
+      ctx.beginPath(); ctx.rect(-90,-130,80*(1-rip),260); ctx.rect(10+80*rip,-130,80*(1-rip),260); ctx.fill();
+      ctx.fillStyle='#2a1c10'; ctx.font='700 16px system-ui'; ctx.textAlign='center';
+      ctx.fillText(rip<0.15?'Drag across the seal':'Keep ripping',0,0);
+      ctx.restore();
+    } else if (card){
+      ctx.fillStyle='#f7f1e6'; round(cx-130,cy-180,260,360,18); ctx.fill();
+      ctx.strokeStyle=card.rare.color; ctx.lineWidth=6; round(cx-130,cy-180,260,360,18); ctx.stroke();
+      drawPortrait(cx, cy-70, 120, card.hue);
+      ctx.fillStyle='#2a1c10'; ctx.textAlign='center'; ctx.font='700 20px Georgia,serif';
+      ctx.fillText(card.name, cx, cy+40);
+      ctx.font='14px system-ui'; ctx.fillText(card.role+(card.hist?' · public domain':''), cx, cy+62);
+      ctx.fillStyle=card.rare.color; ctx.font='800 13px system-ui'; ctx.fillText(card.rare.label.toUpperCase(), cx, cy+88);
+      ctx.fillStyle='#2a1c10'; ctx.font='13px system-ui';
+      ctx.fillText(`grit ${card.grit}  wit ${card.wit}  fame ${card.fame}`, cx, cy+114);
+      ctx.fillText('shelf rank 1 in '+card.rank.toLocaleString(), cx, cy+136);
+      ctx.fillText(card.fresh?'New to your archive':'Already shelved', cx, cy+160);
+    } else {
+      ctx.fillStyle='#f6efe4'; ctx.textAlign='center'; ctx.font='600 18px system-ui';
+      ctx.fillText('Rip a pack. Ranks are playful shelf numbers.', cx, cy);
+    }
+  }
+  function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function pos(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  let pid=null,lx=0;
+  canvas.addEventListener('pointerdown',e=>{
+    if(card){card=null;return;}
+    if(!pack){buy();return;}
+    pid=e.pointerId; const p=pos(e); lx=p.x; ripping=true; canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerId!==pid||!pack) return;
+    const p=pos(e); pack.rip=Math.min(1, pack.rip+Math.abs(p.x-lx)/180); lx=p.x;
+    if(pack.rip>=1) finishRip();
+  });
+  canvas.addEventListener('pointerup',e=>{ if(e.pointerId===pid){pid=null; ripping=false;} });
+  document.getElementById('buy').onclick=buy;
+  document.getElementById('up').onclick=()=>{
+    const cost=tier===0?40:90; if(tier>=2||slips<cost) return; slips-=cost; tier++; save(); ui();
+  };
+  document.getElementById('bookBtn').onclick=()=>{
+    const g=document.getElementById('grid'); g.innerHTML='';
+    Object.keys(owned).filter(k=>!k.startsWith('_')).forEach(k=>{
+      const c=owned[k]; const d=document.createElement('div'); d.className='cardmini';
+      d.innerHTML=`<b>${c.name}</b><br>${c.rare.label}<br>1 in ${Number(c.rank).toLocaleString()}`;
+      g.appendChild(d);
+    });
+    document.getElementById('book').classList.add('open');
+  };
+  document.getElementById('closeBook').onclick=()=>document.getElementById('book').classList.remove('open');
+  resize(); ui();
+  (function frame(){draw(); requestAnimationFrame(frame);})();
+})();
+</script>
+</body>
+</html>
