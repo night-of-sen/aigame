@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>PEBBLE POP</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#ecfeff;color:#134e4a;font-family:ui-sans-serif,system-ui,sans-serif}
+  #app{height:100%;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;padding:10px;gap:8px;flex-wrap:wrap}
+  .pill{background:#fff;border-radius:999px;padding:6px 10px;font-weight:800}
+  .pill b{color:#0f766e}
+  #stand{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  #serve{width:min(280px,80vw);height:120px;border:0;border-radius:24px;background:#0f766e;color:#ecfeff;font:inherit;font-weight:900;font-size:22px;cursor:pointer}
+  #ups{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px}
+  button.u{border:0;background:#fff;border-radius:999px;padding:10px 12px;font:inherit;font-weight:800;min-height:44px;cursor:pointer}
+  button.u:disabled{opacity:.4}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">PEBBLE POP <b id="cash">0</b></div>
+    <div class="pill">QUEUE <b id="q">0</b></div>
+    <div class="pill" id="tier">Roadside crate</div>
+  </header>
+  <div id="stand"><button id="serve" type="button">SERVE</button><div id="note">Original citrus soda. No real brands.</div></div>
+  <div id="ups"></div>
+</div>
+<script>
+(() => {
+  let cash=0, queue=0, staff=0, tap=1, price=2, tier=0;
+  const TIERS=['Roadside crate','Painted stand','Bottling shed','Pebble works'];
+  const UPS=[
+    {name:'Hire clerk', cost:30, apply(){staff++;}},
+    {name:'Faster tap', cost:25, apply(){tap++;}},
+    {name:'Raise price', cost:40, apply(){price++;}},
+    {name:'Grow stand', cost:80, apply(){tier=Math.min(3,tier+1);}}
+  ];
+  const qEl=document.getElementById('q'), cashEl=document.getElementById('cash'), tierEl=document.getElementById('tier'), ups=document.getElementById('ups');
+  function render(){
+    cashEl.textContent=Math.floor(cash); qEl.textContent=queue; tierEl.textContent=TIERS[tier];
+    ups.innerHTML='';
+    UPS.forEach(u=>{
+      const b=document.createElement('button'); b.className='u'; b.textContent=`${u.name} · ${u.cost}`;
+      b.disabled=cash<u.cost; b.onclick=()=>{ if(cash<u.cost) return; cash-=u.cost; u.apply(); try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:Math.floor(cash)},'*');}catch(e){} };
+      ups.appendChild(b);
+    });
+  }
+  document.getElementById('serve').onclick=()=>{
+    const n=Math.min(queue, tap);
+    if(!n) return; queue-=n; cash+=n*price*(1+tier*0.25); render();
+  };
+  setInterval(()=>{ queue=Math.min(12, queue+1+tier); if(staff){ const n=Math.min(queue, staff); queue-=n; cash+=n*price*(1+tier*0.25);} render(); }, 1000);
+  render();
+})();
+</script>
+</body>
+</html>

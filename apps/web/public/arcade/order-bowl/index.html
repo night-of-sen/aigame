@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>ORDER BOWL</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4efe6;color:#2a2118;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;padding:10px;gap:8px}
+  .pill{background:#fff;border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill b{color:#9a3412}
+  #stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+  #bowl{width:min(280px,70vw);height:140px;border:8px solid #c4a574;border-bottom-width:16px;border-radius:0 0 80px 80px;background:#fffaf3;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:4px;padding:8px}
+  .ing{width:min(30%,140px);min-height:64px;border:0;border-radius:16px;font:inherit;font-weight:800;cursor:pointer}
+  #row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button.go{border:0;background:#2a2118;color:#fff;border-radius:999px;padding:12px 18px;font:inherit;font-weight:800;min-height:44px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">TIPS <b id="tips">0</b></div>
+    <div class="pill" id="order">Loading order</div>
+  </header>
+  <div id="stage">
+    <div id="bowl"></div>
+    <div id="row"></div>
+    <button class="go" id="serve" type="button">SERVE</button>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const ITEMS=[
+    {id:'rice',name:'Rice',g:180,price:3,color:'#f5f0e6'},
+    {id:'broth',name:'Broth',g:220,price:4,color:'#e7c27a'},
+    {id:'greens',name:'Greens',g:60,price:2,color:'#86efac'},
+    {id:'egg',name:'Egg',g:50,price:2,color:'#fde68a'},
+    {id:'tofu',name:'Tofu',g:90,price:3,color:'#fff'},
+    {id:'chili',name:'Chili',g:15,price:1,color:'#f87171'}
+  ];
+  let tips=0, order=null, picks=[];
+  const row=document.getElementById('row'), bowl=document.getElementById('bowl');
+  function next(){
+    const mode=Math.random()<0.5?'weight':'price';
+    const n=2+Math.floor(Math.random()*3);
+    const chosen=[];
+    while(chosen.length<n){ const it=ITEMS[Math.floor(Math.random()*ITEMS.length)]; if(!chosen.includes(it)) chosen.push(it); }
+    const target=chosen.reduce((s,it)=>s+(mode==='weight'?it.g:it.price),0);
+    order={mode, target, name:['Auntie Lin','Porter Jo','Kid with a book','Night clerk'][Math.floor(Math.random()*4)]};
+    picks=[];
+    document.getElementById('order').textContent=order.name+' wants about '+(mode==='weight'?target+' g':'$'+target);
+    document.getElementById('msg').textContent='Add by eye. Sizes hint, numbers stay hidden.';
+    draw();
+  }
+  function draw(){
+    bowl.innerHTML='';
+    picks.forEach(it=>{
+      const d=document.createElement('div');
+      d.textContent=it.name;
+      d.style.cssText=`background:${it.color};border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700`;
+      bowl.appendChild(d);
+    });
+  }
+  ITEMS.forEach(it=>{
+    const b=document.createElement('button');
+    b.className='ing'; b.style.background=it.color;
+    b.textContent=it.name;
+    b.style.transform=`scale(${0.85+it.g/300})`;
+    b.onclick=()=>{ picks.push(it); draw(); };
+    row.appendChild(b);
+  });
+  document.getElementById('serve').onclick=()=>{
+    const got=picks.reduce((s,it)=>s+(order.mode==='weight'?it.g:it.price),0);
+    const err=Math.abs(got-order.target)/order.target;
+    const tip=err<0.08?12:err<0.18?7:err<0.35?3:0;
+    tips+=tip;
+    document.getElementById('tips').textContent=tips;
+    document.getElementById('msg').textContent=tip?`Close enough. Tip ${tip}.`:'Too far. No tip.';
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:tips},'*');}catch(e){}
+    setTimeout(next, 700);
+  };
+  next();
+})();
+</script>
+</body>
+</html>

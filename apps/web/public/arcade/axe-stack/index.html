@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>AXE STACK</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#14532d;color:#f0fdf4;font-family:ui-sans-serif,system-ui,sans-serif}
+  #app{height:100%;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;padding:10px;gap:8px}
+  .pill{background:rgba(0,0,0,.3);border-radius:999px;padding:6px 10px;font-weight:800}
+  #tree{flex:1;border:0;background:transparent;color:#f0fdf4;font:inherit;font-size:28px;font-weight:900;cursor:pointer}
+  #bag{display:flex;gap:6px;flex-wrap:wrap;padding:8px;min-height:72px}
+  .axe{border:0;background:#fde68a;color:#1c1408;border-radius:12px;padding:8px;font-weight:800;min-height:44px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">FOREST <b id="forest">1</b></div>
+    <div class="pill">LOGS <b id="logs">0</b></div>
+    <div class="pill" id="hp">Tree 8</div>
+  </header>
+  <button id="tree" type="button">CHOP</button>
+  <div id="bag"></div>
+</div>
+<script>
+(() => {
+  const NAMES=['Twig','Stone','Iron','Steel','Glass','Star'];
+  let forest=1, logs=0, hp=8, max=8, bag=[];
+  const bagEl=document.getElementById('bag');
+  function power(){ return bag.reduce((s,a)=>s+(a+1), 0) || 1; }
+  function draw(){
+    document.getElementById('forest').textContent=forest;
+    document.getElementById('logs').textContent=logs;
+    document.getElementById('hp').textContent='Tree '+Math.max(0,Math.ceil(hp));
+    bagEl.innerHTML='';
+    const counts={};
+    bag.forEach(a=>counts[a]=(counts[a]||0)+1);
+    Object.keys(counts).forEach(k=>{
+      const b=document.createElement('button'); b.className='axe';
+      b.textContent=`${NAMES[k]||'Axe'} ×${counts[k]}`;
+      b.onclick=()=>{
+        if(counts[k]>=3){
+          for(let i=0,removed=0;i<bag.length && removed<3;){ if(bag[i]===+k){ bag.splice(i,1); removed++; } else i++; }
+          bag.push(+k+1);
+          draw();
+        }
+      };
+      bagEl.appendChild(b);
+    });
+  }
+  document.getElementById('tree').onclick=()=>{
+    hp-=power();
+    if(Math.random()<0.35) bag.push(Math.min(5, Math.floor(Math.random()*(1+forest*0.4))));
+    if(hp<=0){ logs++; hp=max=8+forest*6; if(logs%3===0) forest++; }
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:logs*10+forest*5},'*');}catch(e){}
+    draw();
+  };
+  draw();
+})();
+</script>
+</body>
+</html>
