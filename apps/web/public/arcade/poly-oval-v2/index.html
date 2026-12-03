@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Poly Oval v2</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#87a8c4;font:14px ui-rounded,system-ui}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;z-index:2}
+  .pill{background:rgba(16,24,36,.78);color:#f4fbff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:8px 14px;font-weight:800;letter-spacing:.06em}
+  .pill b{color:#ffe08a}
+  #touch{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:12px 16px max(16px, env(safe-area-inset-bottom));z-index:2;pointer-events:none}
+  #touch button{pointer-events:auto;width:86px;height:86px;border:0;border-radius:50%;font:inherit;font-weight:900;color:#1b1408;background:radial-gradient(circle at 35% 30%, #fff6c8, #f0b429 55%, #c4841d);box-shadow:0 6px 0 #7a4e0c, 0 10px 18px rgba(0,0,0,.28)}
+  #touch button:active{transform:translateY(3px);box-shadow:0 3px 0 #7a4e0c}
+  #gas{width:112px;height:112px}
+  @media (prefers-reduced-motion: reduce){#touch button,canvas{transition:none;filter:none !important}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">SPD <b id="spd">0</b></div>
+  <div class="pill">LAP <b id="laps">0</b></div>
+  <div class="pill">POS <b id="pos">4/4</b></div>
+</div>
+<div id="touch">
+  <button id="left" type="button">◀</button>
+  <button id="gas" type="button">GAS</button>
+  <button id="right" type="button">▶</button>
+</div>
+<script type="module">
+import * as THREE from "../poly-oval/three.module.js";
+import { loadGlb } from "./glb.js";
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xb7c6d4, 40, 140);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 280);
+const R = 20;
+const TAU = Math.PI * 2;
+const yTrack = (t) => Math.sin(t * 2) * 0.85;
+
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3d5a32, 0.65));
+const sun = new THREE.DirectionalLight(0xffe2b8, 1.7);
+sun.position.set(28, 40, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 110;
+sun.shadow.camera.left = -40;
+sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40;
+sun.shadow.camera.bottom = -40;
+scene.add(sun);
+
+function photo(url, repeatX, repeatY) {
+  const texture = new THREE.TextureLoader().load(url);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  texture.anisotropy = 4;
+  return texture;
+}
+const sky = photo("assets/sky.jpg", 1, 1);
+sky.mapping = THREE.EquirectangularReflectionMapping;
+scene.background = sky;
+const grassMap = photo("assets/grass.jpg", 14, 14);
+const gravelMap = photo("assets/gravel.jpg", 10, 10);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 64), new THREE.MeshStandardMaterial({ map: grassMap, color: 0xb7d98a, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function ribbon(radius, width, lift, material) {
+  const seg = 128;
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg * TAU;
+    const y = yTrack(t) + lift;
+    const c = Math.cos(t), s = Math.sin(t);
+    pos.push(c * (radius - width / 2), y, s * (radius - width / 2), c * (radius + width / 2), y, s * (radius + width / 2));
+    uv.push(0, i / 4, 1, i / 4);
+  }
+  for (let i = 0; i < seg; i++) {
+    const a = i * 2;
+    idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+const asphalt = photo("assets/asphalt.jpg", 1, 1);
+scene.add(ribbon(R, 7.4, -0.02, new THREE.MeshStandardMaterial({ map: gravelMap, roughness: 1 })));
+scene.add(ribbon(R, 5.2, 0.08, new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.86 })));
+const marks = document.createElement("canvas");
+marks.width = 128; marks.height = 256;
+const mg = marks.getContext("2d");
+mg.clearRect(0, 0, 128, 256);
+mg.fillStyle = "#f7f7f7";
+mg.fillRect(0, 0, 7, 256);
+mg.fillRect(121, 0, 7, 256);
+mg.fillStyle = "#f0c84a";
+for (let y = 6; y < 256; y += 28) mg.fillRect(60, y, 8, 12);
+const markTex = new THREE.CanvasTexture(marks);
+markTex.wrapS = markTex.wrapT = THREE.RepeatWrapping;
+markTex.colorSpace = THREE.SRGBColorSpace;
+scene.add(ribbon(R, 5.05, 0.11, new THREE.MeshStandardMaterial({ map: markTex, transparent: true, roughness: 0.7, depthWrite: false })));
+
+function prepareCar(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const holder = new THREE.Group();
+  holder.add(root);
+  root.position.sub(center);
+  root.position.y += size.y / 2;
+  holder.scale.setScalar(2.2 / Math.max(size.x, size.z));
+  holder.userData.wheels = [];
+  root.traverse((object) => { if (object.userData.wheel) holder.userData.wheels.push(object); });
+  holder.rotation.order = "YXZ";
+  return holder;
+}
+function prepareProp(root, height) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const holder = new THREE.Group();
+  holder.add(root);
+  root.position.set(-center.x, -box.min.y, -center.z);
+  holder.scale.setScalar(height / Math.max(size.y, 0.001));
+  return holder;
+}
+
+const files = ["raceCarRed", "raceCarWhite", "raceCarOrange", "raceCarGreen", "grandStand", "treeLarge", "treeSmall", "barrierRed", "barrierWhite", "flagCheckers", "overhead", "tent"];
+const loaded = {};
+await Promise.all(files.map(async (name) => {
+  const buffer = await fetch("assets/" + name + ".glb").then((response) => response.arrayBuffer());
+  loaded[name] = loadGlb(buffer, THREE);
+}));
+
+const player = prepareCar(loaded.raceCarRed);
+const rivals = [
+  { mesh: prepareCar(loaded.raceCarWhite), a: 0.55, rate: 0.02, side: 0.7 },
+  { mesh: prepareCar(loaded.raceCarOrange), a: 0.95, rate: 0.018, side: -0.7 },
+  { mesh: prepareCar(loaded.raceCarGreen), a: 1.4, rate: 0.022, side: 0.35 }
+];
+scene.add(player, ...rivals.map((rival) => rival.mesh));
+
+function placeProp(source, height, angle, radius, yaw) {
+  const prop = prepareProp(source.clone(true), height);
+  prop.position.set(Math.cos(angle) * radius, yTrack(angle), Math.sin(angle) * radius);
+  prop.rotation.y = yaw;
+  scene.add(prop);
+  return prop;
+}
+for (let i = 0; i < 3; i++) placeProp(loaded.grandStand, 3.2, 0.9 + i * 1.7, 27.5, - (0.9 + i * 1.7) - Math.PI / 2);
+for (let i = 0; i < 16; i++) {
+  const angle = i / 16 * TAU + 0.2;
+  placeProp(i % 2 ? loaded.treeLarge : loaded.treeSmall, i % 2 ? 3.2 : 2.2, angle, 33 + (i % 3) * 1.4, angle);
+  placeProp(i % 2 ? loaded.barrierRed : loaded.barrierWhite, 0.55, angle, R + 3.7, -angle - Math.PI / 2);
+  if (i % 4 === 0) placeProp(loaded.tent, 1.8, angle + 0.35, 29.5, -angle);
+}
+placeProp(loaded.flagCheckers, 2.4, 0.22, R + 3.8, 0);
+placeProp(loaded.overhead, 2.2, 0.05, R + 6.2, -0.05);
+
+let a = 0, speed = 0, laps = 0, prev = 0, gasOn = false, steer = 0, bumpCool = 0;
+function place(group, angle, lateral) {
+  group.position.set(Math.cos(angle) * (R + lateral), yTrack(angle) + 0.12, Math.sin(angle) * (R + lateral));
+  group.rotation.y = -angle;
+  group.rotation.z = 0;
+}
+const AC = window.AudioContext || window.webkitAudioContext;
+let audio, engine, engineGain;
+function ensureAudio() {
+  if (reduce || !AC) return;
+  if (!audio) {
+    audio = new AC();
+    engine = audio.createOscillator();
+    engineGain = audio.createGain();
+    engine.type = "sawtooth";
+    engine.frequency.value = 70;
+    engineGain.gain.value = 0;
+    engine.connect(engineGain);
+    engineGain.connect(audio.destination);
+    engine.start();
+  }
+  if (audio.state === "suspended") audio.resume();
+}
+function blip(freq, duration, type) {
+  if (!audio || reduce) return;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  const now = audio.currentTime;
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.5), now + duration);
+  gain.gain.setValueAtTime(0.07, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+function bind(id, value) {
+  const button = document.getElementById(id);
+  const set = (down) => (event) => {
+    event.preventDefault();
+    ensureAudio();
+    if (id === "gas") gasOn = down;
+    else steer = down ? value : (steer === value ? 0 : steer);
+  };
+  button.addEventListener("pointerdown", set(true));
+  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => button.addEventListener(name, set(false)));
+}
+bind("gas", 1); bind("left", 1); bind("right", -1);
+addEventListener("keydown", (event) => {
+  ensureAudio();
+  if (event.key === "ArrowUp") gasOn = true;
+  if (event.key === "ArrowLeft") steer = 1;
+  if (event.key === "ArrowRight") steer = -1;
+});
+addEventListener("keyup", (event) => {
+  if (event.key === "ArrowUp") gasOn = false;
+  if (event.key.startsWith("Arrow")) steer = 0;
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function spin(group, amount) {
+  group.userData.wheels.forEach((wheel) => { wheel.rotation.x = amount; });
+}
+function frame() {
+  requestAnimationFrame(frame);
+  speed += gasOn ? 0.0032 : -0.0015;
+  speed = Math.max(0, Math.min(0.07, speed));
+  a += speed;
+  const lateral = steer * -0.55;
+  place(player, a, lateral);
+  player.rotation.z = reduce ? 0 : -steer * 0.12;
+  spin(player, -a * 10);
+  rivals.forEach((rival) => {
+    rival.a += rival.rate;
+    place(rival.mesh, rival.a, rival.side);
+    spin(rival.mesh, -rival.a * 10);
+  });
+  let ahead = 0;
+  rivals.forEach((rival) => { if (rival.a > a) ahead++; });
+  document.getElementById("pos").textContent = (ahead + 1) + "/4";
+  document.getElementById("spd").textContent = Math.round(speed * 1600);
+  bumpCool = Math.max(0, bumpCool - 0.016);
+  if (bumpCool <= 0) {
+    for (const rival of rivals) {
+      const gap = Math.abs(((rival.a - a + Math.PI) % TAU) - Math.PI);
+      if (gap < 0.07 && Math.abs(rival.side - lateral) < 0.7) {
+        bumpCool = 0.45;
+        blip(180, 0.12, "square");
+        break;
+      }
+    }
+  }
+  const back = a - 0.28;
+  camera.fov = innerHeight > innerWidth ? 76 : 62;
+  camera.updateProjectionMatrix();
+  camera.position.set(Math.cos(back) * (R - steer * 0.3), yTrack(back) + 2.8, Math.sin(back) * (R - steer * 0.3));
+  camera.up.set(reduce ? 0 : -steer * 0.22, 1, 0);
+  camera.lookAt(Math.cos(a + 0.12) * R, yTrack(a) + 0.8, Math.sin(a + 0.12) * R);
+  if (!reduce) renderer.domElement.style.filter = speed > 0.03 ? "blur(" + ((speed - 0.03) * 18).toFixed(2) + "px)" : "none";
+  const prog = ((a % TAU) + TAU) % TAU;
+  if (prev > 5.8 && prog < 0.7) {
+    laps++;
+    document.getElementById("laps").textContent = laps;
+    parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: laps * 100 + (4 - ahead) * 10 }, "*");
+    blip(660, 0.22, "triangle");
+    prev = 0;
+  }
+  prev = prog;
+  if (gasOn && engine) {
+    const now = audio.currentTime;
+    engine.frequency.setTargetAtTime(58 + speed * 2200, now, 0.06);
+    engineGain.gain.setTargetAtTime(0.03, now, 0.05);
+  } else if (engineGain) engineGain.gain.setTargetAtTime(0, audio.currentTime, 0.08);
+  renderer.render(scene, camera);
+}
+frame();
+</script>
+</body>
+</html>
