@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FLIGHT ORDER</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;background:#0f172a;color:#e2e8f0;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center}
+  header{width:100%;display:flex;justify-content:space-between;padding:10px}
+  .pill{background:#1e293b;border-radius:999px;padding:6px 10px;font-weight:800}
+  #board{display:grid;gap:6px;padding:12px;touch-action:manipulation}
+  button.cell{width:64px;height:64px;border-radius:12px;border:0;background:#1e293b;color:#fde68a;font-size:28px;cursor:pointer}
+  button.cell:disabled{opacity:.25}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="pill">LEVEL <b id="lv">1</b></div><div class="pill">LEFT <b id="left">0</b></div><button id="reset" type="button" style="border:0;background:#fde68a;border-radius:999px;padding:8px 12px;font-weight:800">RESET</button></header>
+  <div id="board"></div>
+</div>
+<script>
+(() => {
+  const DIRS={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
+  const GLYPH={U:'↑',D:'↓',L:'←',R:'→'};
+  const LEVELS=[
+    ['R.','U.'],
+    ['RR.','..D','L..'],
+    ['.D.','RLU','.U.'],
+    ['R.D.','..L.','U..R','....'],
+    ['RR.','U.D','L.U'],
+    ['.R.','DLU','...']
+  ];
+  let level=0, grid=[], rows=0, cols=0;
+  const board=document.getElementById('board');
+  function parse(lines){
+    rows=lines.length; cols=Math.max(...lines.map(s=>s.length));
+    grid=[];
+    for(let y=0;y<rows;y++){
+      grid[y]=[];
+      for(let x=0;x<cols;x++){
+        const ch=lines[y][x]||'.';
+        grid[y][x]=ch==='.'?null:{d:ch};
+      }
+    }
+  }
+  function clearPath(x,y){
+    const cell=grid[y][x]; if(!cell) return false;
+    const [dx,dy]=DIRS[cell.d];
+    let cx=x+dx, cy=y+dy;
+    while(cx>=0&&cy>=0&&cx<cols&&cy<rows){
+      if(grid[cy][cx]) return false;
+      cx+=dx; cy+=dy;
+    }
+    return true;
+  }
+  function count(){ return grid.flat().filter(Boolean).length; }
+  function draw(){
+    board.style.gridTemplateColumns=`repeat(${cols},64px)`;
+    board.innerHTML='';
+    document.getElementById('lv').textContent=level+1;
+    document.getElementById('left').textContent=count();
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const b=document.createElement('button'); b.className='cell'; b.type='button';
+      const cell=grid[y][x];
+      b.textContent=cell?GLYPH[cell.d]:'';
+      b.disabled=!cell;
+      b.onclick=()=>{
+        if(!clearPath(x,y)) { b.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:180}); return; }
+        grid[y][x]=null;
+        const left=count();
+        try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:(level*10)+(rows*cols-left)},'*');}catch(e){}
+        if(!left){ level=(level+1)%LEVELS.length; parse(LEVELS[level]); }
+        draw();
+      };
+      board.appendChild(b);
+    }
+  }
+  document.getElementById('reset').onclick=()=>{ parse(LEVELS[level]); draw(); };
+  parse(LEVELS[0]); draw();
+})();
+</script>
+</body>
+</html>

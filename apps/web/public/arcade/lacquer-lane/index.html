@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>LACQUER LANE</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100%;background:#fff7ed;color:#431407;font-family:ui-sans-serif,system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .nail{width:56px;height:88px;border-radius:28px 28px 18px 18px;border:2px solid #fdba74;background:#fff;position:relative;cursor:pointer}
+  .gem{position:absolute;width:10px;height:10px;border-radius:50%;background:#38bdf8;left:22px;top:18px;display:none}
+  .nail.on .gem{display:block}
+  button{border:0;border-radius:999px;padding:10px 12px;min-height:44px;font:inherit;font-weight:800;cursor:pointer}
+  .sw{width:44px;height:44px;border-radius:50%;border:2px solid #fff}
+  #order{font-weight:800;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <p style="display:flex;justify-content:space-between"><span>TIPS <b id="tips">0</b></span><span id="who">Customer</span></p>
+  <p id="order"></p>
+  <div class="row" id="target"></div>
+  <p style="text-align:center">Your set</p>
+  <div class="row" id="nails"></div>
+  <div class="row" id="colors"></div>
+  <p style="text-align:center"><button id="gem" type="button">GEM OFF</button> <button id="done" type="button" style="background:#9a3412;color:#fff">HAND OVER</button></p>
+  <p id="msg" style="text-align:center"></p>
+</main>
+<script>
+(() => {
+  const COLORS=[['cream','#fde68a'],['ink','#1c1917'],['rose','#fb7185'],['leaf','#4ade80'],['sky','#7dd3fc']];
+  let color=0, gem=false, tips=0, order=null;
+  const nails=[0,1,2,3,4].map(()=>({c:0,g:false}));
+  function nailEl(n, click){
+    const d=document.createElement('div'); d.className='nail'+(n.g?' on':'');
+    d.style.background=COLORS[n.c][1];
+    const g=document.createElement('div'); g.className='gem'; d.appendChild(g);
+    if(click) d.onclick=click;
+    return d;
+  }
+  function render(){
+    const t=document.getElementById('target'); t.innerHTML='';
+    order.nails.forEach(n=>t.appendChild(nailEl(n)));
+    const y=document.getElementById('nails'); y.innerHTML='';
+    nails.forEach((n,i)=>y.appendChild(nailEl(n, ()=>{ n.c=color; n.g=gem; render(); })));
+    document.getElementById('order').textContent=`${order.name} wants ${order.blurb}`;
+    document.getElementById('gem').textContent=gem?'GEM ON':'GEM OFF';
+  }
+  function next(){
+    const c=Math.floor(Math.random()*COLORS.length);
+    const g=Math.random()<0.5;
+    const pattern=Math.random()<0.5?'all':'ends';
+    const spec=[0,1,2,3,4].map(i=>({c, g: pattern==='all'?g:(g&&(i===0||i===4))}));
+    order={name:['Mio','Ren','Asha','Bo'][Math.floor(Math.random()*4)], nails:spec,
+      blurb:`${COLORS[c][0]} ${pattern==='all'?(g?'with gems':'plain'):(g?'gems on the thumbs':'plain thumbs')}`};
+    nails.forEach(n=>{n.c=0; n.g=false;});
+    render();
+  }
+  COLORS.forEach((c,i)=>{
+    const b=document.createElement('button'); b.className='sw'; b.style.background=c[1];
+    b.onclick=()=>{ color=i; };
+    document.getElementById('colors').appendChild(b);
+  });
+  document.getElementById('gem').onclick=()=>{ gem=!gem; render(); };
+  document.getElementById('done').onclick=()=>{
+    let ok=0;
+    nails.forEach((n,i)=>{ if(n.c===order.nails[i].c && n.g===order.nails[i].g) ok++; });
+    const tip=ok===5?15:ok>=3?6:0;
+    tips+=tip; document.getElementById('tips').textContent=tips;
+    document.getElementById('msg').textContent=tip?`${ok}/5 matched. Tip ${tip}.`:`${ok}/5. They smiled anyway.`;
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:tips},'*');}catch(e){}
+    setTimeout(next, 600);
+  };
+  next();
+})();
+</script>
+</body>
+</html>

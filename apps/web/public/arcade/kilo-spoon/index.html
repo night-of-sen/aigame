@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>KILO SPOON</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#d9c7a6;color:#2c2416;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column}
+  header,footer{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
+  canvas{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}
+  .pill{background:rgba(255,250,240,.8);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill b{color:#9a3412}
+  button{border:0;background:#9a3412;color:#fff7ea;border-radius:999px;padding:8px 12px;min-height:40px;font:inherit;font-weight:800;cursor:pointer}
+  button:disabled{opacity:.45}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">KG <b id="kg">0.00</b></div>
+    <div class="pill">PAY <b id="pay">0</b></div>
+    <div class="pill" id="tool">Spoon</div>
+  </header>
+  <canvas id="c"></canvas>
+  <footer>
+    <button id="up" type="button">Scoop · 25</button>
+    <span id="hint">Drag through the pile. You are paid by the kilogram.</span>
+  </footer>
+</div>
+<script>
+(() => {
+  const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+  const TOOLS=[
+    {name:'Spoon',r:16,pay:8,cost:0},
+    {name:'Scoop',r:28,pay:14,cost:25},
+    {name:'Shovel',r:46,pay:26,cost:80},
+    {name:'Bucket',r:70,pay:48,cost:200}
+  ];
+  let W=800,H=600,dpr=1,grains=[],tool=0,money=0,kg=0,pointer=null,reported=0;
+  function resize(){
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(!grains.length) pile();
+  }
+  function pile(){
+    grains=[];
+    const n=Math.min(520, Math.floor(W*H/1400));
+    for(let i=0;i<n;i++){
+      const t=Math.random();
+      const y=H*0.42 + Math.pow(t,0.55)*(H*0.48);
+      const half=(y-H*0.38)*0.55;
+      grains.push({x:W/2+(Math.random()-0.5)*half*2, y, r:2+Math.random()*2.2, vy:0, c:`hsl(${32+Math.random()*18} 45% ${48+Math.random()*18}%)`});
+    }
+  }
+  addEventListener('resize', resize);
+  function ui(){
+    document.getElementById('kg').textContent=kg.toFixed(2);
+    document.getElementById('pay').textContent=Math.floor(money);
+    document.getElementById('tool').textContent=TOOLS[tool].name;
+    const next=TOOLS[tool+1];
+    const b=document.getElementById('up');
+    b.disabled=!next;
+    b.textContent=next?`${next.name} · ${next.cost}`:'Fully kitted';
+    if(Math.floor(money)>reported){ reported=Math.floor(money); try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:reported},'*');}catch(e){} }
+  }
+  function scoop(x,y){
+    const R=TOOLS[tool].r;
+    let removed=0;
+    grains=grains.filter(g=>{
+      if((g.x-x)**2+(g.y-y)**2 < (R+g.r)**2){ removed++; return false; }
+      return true;
+    });
+    if(removed){
+      const add=removed*0.004;
+      kg+=add; money+=add*TOOLS[tool].pay; ui();
+    }
+  }
+  function step(){
+    const floor=H-18;
+    for(const g of grains){
+      let support=g.y>floor-g.r;
+      if(!support){
+        for(const o of grains){
+          if(o===g) continue;
+          if(o.y>g.y && Math.abs(o.x-g.x)<g.r+o.r && o.y-g.y<g.r*3){ support=true; break; }
+        }
+      }
+      if(!support){ g.vy=Math.min(6,g.vy+0.25); g.y+=g.vy; }
+      else g.vy=0;
+      if(g.y>floor) g.y=floor;
+    }
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#e7d7b4'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#c4a574'; ctx.fillRect(0,H-24,W,24);
+    for(const g of grains){ ctx.fillStyle=g.c; ctx.beginPath(); ctx.arc(g.x,g.y,g.r,0,Math.PI*2); ctx.fill(); }
+    if(pointer){
+      ctx.strokeStyle='#9a3412'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(pointer.x,pointer.y,TOOLS[tool].r,0,Math.PI*2); ctx.stroke();
+    }
+    if(!grains.length){
+      ctx.fillStyle='#2c2416'; ctx.font='700 20px system-ui'; ctx.textAlign='center';
+      ctx.fillText('Pile cleared. Refresh for another dune.', W/2, H/2);
+    }
+  }
+  function pos(e){const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener('pointerdown',e=>{ pointer=pos(e); canvas.setPointerCapture(e.pointerId); scoop(pointer.x,pointer.y); });
+  canvas.addEventListener('pointermove',e=>{ if(!pointer) return; pointer=pos(e); scoop(pointer.x,pointer.y); });
+  canvas.addEventListener('pointerup',()=>pointer=null);
+  canvas.addEventListener('pointercancel',()=>pointer=null);
+  document.getElementById('up').onclick=()=>{
+    const next=TOOLS[tool+1]; if(!next||money<next.cost) return; money-=next.cost; tool++; ui();
+  };
+  resize(); ui();
+  (function frame(){ step(); draw(); requestAnimationFrame(frame); })();
+})();
+</script>
+</body>
+</html>

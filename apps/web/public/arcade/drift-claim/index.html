@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>DRIFT CLAIM</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#070814;color:#e8f0ff;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
+  .pill{background:rgba(8,10,24,.72);border:1px solid rgba(180,200,255,.25);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill b{color:#fde68a}
+  button{position:fixed;z-index:2;border:0;background:#fde68a;color:#1c1408;font:inherit;font-weight:900;border-radius:999px;min-height:44px;padding:10px 14px;cursor:pointer}
+  #land{right:12px;bottom:16px;display:none}
+  #mine{left:50%;bottom:16px;transform:translateX(-50%);display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="pill">CRED <b id="cred">40</b></div>
+  <div class="pill">FUEL <b id="fuel">100</b></div>
+  <div class="pill">ORE <b id="ore">0</b>/12</div>
+  <div class="pill" id="where">Drift</div>
+</div>
+<button id="land" type="button">LAND</button>
+<button id="mine" type="button">HOLD TO MINE</button>
+<script>
+(() => {
+  const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+  let W=800,H=600,dpr=1;
+  const planets=[];
+  for(let i=0;i<5;i++){
+    const a=i/5*Math.PI*2;
+    planets.push({
+      name:['Cinder','Moth','Brine','Kiln','Vellum'][i],
+      x:Math.cos(a)*280, y:Math.sin(a)*180,
+      r:28+((i*37)%20), hue:(i*70+20)%360,
+      ore: i===4?0:3+(i%3), price: 6+(i*3)%11,
+      station:i===4
+    });
+  }
+  const ship={x:0,y:40,vx:0,vy:0,a:0};
+  let fuel=100, cred=40, cargo=0, mode='space', landed=null, mining=false, reported=0;
+  const keys=new Set();
+  function resize(){
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize);
+  function cam(){ return {x:W/2-ship.x, y:H/2-ship.y}; }
+  function nearest(){
+    let b=null, bd=70;
+    for(const p of planets){
+      const d=Math.hypot(p.x-ship.x,p.y-ship.y);
+      if(d<p.r+36 && d<bd){ bd=d; b=p; }
+    }
+    return b;
+  }
+  function ui(){
+    document.getElementById('cred').textContent=Math.floor(cred);
+    document.getElementById('fuel').textContent=Math.max(0,Math.floor(fuel));
+    document.getElementById('ore').textContent=cargo;
+    const n=nearest();
+    document.getElementById('where').textContent = mode==='ground' ? landed.name : (n?n.name:'Drift');
+    document.getElementById('land').style.display = mode==='space' && n ? 'block':'none';
+    document.getElementById('mine').style.display = mode==='ground' && !landed.station ? 'block':'none';
+    document.getElementById('mine').textContent = landed && landed.station ? '' : (cargo>=12?'CARGO FULL':'HOLD TO MINE');
+    const sc=Math.floor(cred);
+    if(sc>reported){ reported=sc; try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:sc},'*');}catch(e){} }
+  }
+  function step(dt){
+    if(mode==='space'){
+      let tx=0,ty=0;
+      if(keys.has('w')||keys.has('arrowup')) ty-=1;
+      if(keys.has('s')||keys.has('arrowdown')) ty+=1;
+      if(keys.has('a')||keys.has('arrowleft')) tx-=1;
+      if(keys.has('d')||keys.has('arrowright')) tx+=1;
+      if(thrust){ tx+=Math.cos(thrust.a); ty+=Math.sin(thrust.a); }
+      const m=Math.hypot(tx,ty);
+      if(m>0 && fuel>0){
+        ship.vx += tx/m*80*dt; ship.vy += ty/m*80*dt; fuel-=12*dt; ship.a=Math.atan2(ty,tx);
+      }
+      ship.vx*=0.992; ship.vy*=0.992;
+      ship.x+=ship.vx*dt; ship.y+=ship.vy*dt;
+    } else if(mining && landed && !landed.station && cargo<12 && landed.ore>0){
+      landed._mine=(landed._mine||0)+dt;
+      if(landed._mine>0.35){ landed._mine=0; landed.ore--; cargo++; }
+    }
+    ui();
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#070814'; ctx.fillRect(0,0,W,H);
+    const c=cam();
+    for(let i=0;i<80;i++){
+      const sx=((i*97)%W), sy=((i*53)%H);
+      ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillRect((sx+c.x*0.05)%W,(sy+c.y*0.05)%H,2,2);
+    }
+    if(mode==='space'){
+      for(const p of planets){
+        ctx.fillStyle=`hsl(${p.hue} 55% 48%)`;
+        ctx.beginPath(); ctx.arc(p.x+c.x,p.y+c.y,p.r,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='#fff'; ctx.font='12px system-ui'; ctx.textAlign='center';
+        ctx.fillText(p.name+(p.station?' · trade':` · ore ${p.ore}`), p.x+c.x, p.y+c.y-p.r-8);
+      }
+      ctx.save(); ctx.translate(ship.x+c.x, ship.y+c.y); ctx.rotate(ship.a);
+      ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.moveTo(12,0); ctx.lineTo(-8,6); ctx.lineTo(-8,-6); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle=`hsl(${landed.hue} 30% 18%)`; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=`hsl(${landed.hue} 40% 36%)`; ctx.fillRect(0,H*0.62,W,H*0.38);
+      ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='700 22px system-ui';
+      ctx.fillText(landed.name, W/2, 70);
+      ctx.font='14px system-ui';
+      if(landed.station){
+        ctx.fillText('Sell ore here. Price '+landed.price+' each.', W/2, 100);
+        ctx.fillStyle='#fde68a'; round(W/2-70,H*0.4,140,48,12); ctx.fill();
+        ctx.fillStyle='#1c1408'; ctx.fillText('SELL', W/2, H*0.4+30);
+        ctx.fillStyle='#fff'; ctx.fillText('Tap the ground to lift off', W/2, H*0.72);
+      } else {
+        ctx.fillText(landed.ore>0?'Hold mine to fill the hold.':'This crust is spent.', W/2, 100);
+      }
+    }
+  }
+  function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  let thrust=null, pid=null;
+  function pos(e){const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener('pointerdown', e=>{
+    const p=pos(e); pid=e.pointerId; canvas.setPointerCapture(e.pointerId);
+    if(mode==='ground' && landed.station){
+      if(p.y>H*0.4 && p.y<H*0.4+48 && Math.abs(p.x-W/2)<70 && cargo>0){ cred+=cargo*landed.price; cargo=0; ui(); }
+      else { mode='space'; landed=null; }
+      return;
+    }
+    if(mode==='ground') return;
+    const c=cam();
+    thrust={a:Math.atan2(p.y-(ship.y+c.y), p.x-(ship.x+c.x))};
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(e.pointerId!==pid||mode!=='space'||!thrust) return;
+    const p=pos(e), c=cam();
+    thrust.a=Math.atan2(p.y-(ship.y+c.y), p.x-(ship.x+c.x));
+  });
+  canvas.addEventListener('pointerup', e=>{ if(e.pointerId===pid){ thrust=null; pid=null; }});
+  document.getElementById('land').onclick=()=>{
+    const n=nearest(); if(!n||mode!=='space') return;
+    mode='ground'; landed=n; ship.vx=ship.vy=0; ui();
+  };
+  const mineBtn=document.getElementById('mine');
+  mineBtn.addEventListener('pointerdown', e=>{ e.stopPropagation(); mining=true; });
+  mineBtn.addEventListener('pointerup', ()=>mining=false);
+  mineBtn.addEventListener('pointerleave', ()=>mining=false);
+  addEventListener('keydown', e=>keys.add(e.key.toLowerCase()));
+  addEventListener('keyup', e=>keys.delete(e.key.toLowerCase()));
+  let last=performance.now();
+  function frame(now){ const dt=Math.min(0.033,(now-last)/1000); last=now; step(dt); draw(); requestAnimationFrame(frame); }
+  resize(); ui(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
