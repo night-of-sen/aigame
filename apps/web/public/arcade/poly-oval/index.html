@@ -17,27 +17,44 @@
   <button id="gas">GAS</button>
   <button id="left">LEFT</button>
   <button id="right">RIGHT</button>
-  <label>hills <input id="hills" type="range" min="0" max="6" value="2"></label>
+  <button id="hills">HILLS 2</button>
   <label>lap <b id="laps">0</b></label>
 </div>
 <script type="module">
 import * as THREE from "./three.module.js";
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b4d4);
+scene.background = new THREE.Color(0x8ec6ea);
+scene.fog = new THREE.Fog(0x8ec6ea, 20, 80);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
-scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-const sun = new THREE.DirectionalLight(0xfff2d0, 1);
-sun.position.set(10, 20, 8);
+scene.add(new THREE.HemisphereLight(0xd7ecff, 0x3d5c32, 0.85));
+const sun = new THREE.DirectionalLight(0xfff1c9, 1.6);
+sun.position.set(14, 26, 10);
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 32), new THREE.MeshLambertMaterial({ color: 0x6ea35a }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(48, 48), new THREE.MeshStandardMaterial({ color: 0x5f9a52, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 const track = new THREE.Group();
 scene.add(track);
-const car = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 2), new THREE.MeshLambertMaterial({ color: 0xe24b3b }));
+const car = new THREE.Group();
+const paint = new THREE.MeshStandardMaterial({ color: 0xe24b3b, metalness: 0.45, roughness: 0.32 });
+const glass = new THREE.MeshStandardMaterial({ color: 0xb7e4ff, metalness: 0.1, roughness: 0.08 });
+const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
+const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 2.05), paint);
+body.position.y = 0.42;
+const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.34, 0.95), glass);
+cabin.position.set(0, 0.72, -0.15);
+function wheel(x, z) {
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 14), rubber);
+  w.rotation.z = Math.PI / 2;
+  w.position.set(x, 0.24, z);
+  return w;
+}
+car.add(body, cabin, wheel(-0.58, 0.68), wheel(0.58, 0.68), wheel(-0.58, -0.7), wheel(0.58, -0.7));
 scene.add(car);
 let hills = 2, a = 0, speed = 0, laps = 0, prev = 0, gas = false, steer = 0;
 function build(){
@@ -45,13 +62,13 @@ function build(){
   for (let i = 0; i < 48; i++) {
     const t = i / 48 * Math.PI * 2;
     const y = Math.sin(t * hills) * 1.4;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 2.2), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xdddddd : 0x333333 }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 2.2), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf4f4f4 : 0x2a2a2a, roughness: 0.55, metalness: 0.08 }));
     mesh.position.set(Math.cos(t) * 16, y, Math.sin(t) * 16);
     track.add(mesh);
   }
 }
 build();
-document.getElementById("hills").oninput = (e) => { hills = Number(e.target.value); build(); };
+document.getElementById("hills").onclick = () => { hills = (hills + 1) % 7; document.getElementById("hills").textContent = "HILLS " + hills; build(); };
 const hold = (id, v) => {
   const b = document.getElementById(id);
   const on = (n) => () => { if (id === "gas") gas = n; else steer = n ? v : 0; };

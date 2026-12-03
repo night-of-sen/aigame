@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Crate Sort</title>
 <style>
-  html,body{margin:0;height:100%;background:#efe6d6;color:#2b2418;font:15px system-ui}
+  html,body{margin:0;height:100%;background:#efe6d6 url('art/crate-bg.jpg') center/cover;color:#2b2418;font:15px ui-rounded,system-ui}
   #app{height:100%;display:flex;flex-direction:column}
   #pile,#bins{display:flex;gap:8px;flex-wrap:wrap;padding:10px}
   #bins{margin-top:auto}
@@ -37,8 +37,9 @@ function render(){
   pile.innerHTML = "";
   items.forEach((it, i) => {
     const d = document.createElement("div");
+    const icons = { letter: "art/item-0.png", jar: "art/item-1.png", bolt: "art/item-2.png", poster: "art/item-0.png", bottle: "art/item-1.png", pan: "art/item-3.png" };
     d.className = "item" + (it.wide ? " wide" : "");
-    d.textContent = it.name;
+    d.innerHTML = '<img src="' + icons[it.name] + '" alt="" width="72" height="72"><div>' + it.name + '</div>';
     d.draggable = true;
     d.ondragstart = () => drag = i;
     d.ontouchstart = () => drag = i;

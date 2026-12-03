@@ -23,6 +23,8 @@
   <span id="s">0</span>
 </div>
 <script>
+const blockArt = new Image(); blockArt.src = "art/brick.png";
+const ballArt = new Image(); ballArt.src = "art/ball.png";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, tool = "ball", score = 0;
 const blocks = [];
@@ -75,8 +77,12 @@ function step(){
   g.fillStyle = "#1b1a17"; g.fillRect(0, 0, w, h);
   g.fillStyle = "#5c5346"; g.fillRect(0, h - 16, w, 16);
   g.strokeStyle = "#e7d7a1"; g.beginPath(); g.moveTo(holdX(), 10); g.lineTo(ball.x, ball.y); g.stroke();
-  g.fillStyle = "#c4553a"; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill();
-  for (const b of blocks) if (b.hp > 0 || b.y < h - b.h) { g.fillStyle = b.hp > 2 ? "#d9c7a2" : b.hp > 1 ? "#b08968" : "#8c5a44"; g.fillRect(b.x, b.y, b.w, b.h); }
+  if (ballArt.complete) g.drawImage(ballArt, ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+  else { g.fillStyle = "#c4553a"; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill(); }
+  for (const b of blocks) if (b.hp > 0 || b.y < h - b.h) {
+    if (blockArt.complete && b.on) g.drawImage(blockArt, b.x, b.y, b.w, b.h);
+    else { g.fillStyle = b.hp > 2 ? "#d9c7a2" : b.hp > 1 ? "#b08968" : "#8c5a44"; g.fillRect(b.x, b.y, b.w, b.h); }
+  }
   requestAnimationFrame(step);
 }
 function holdX(){ return Math.max(40, Math.min(w - 40, ball.hold)); }

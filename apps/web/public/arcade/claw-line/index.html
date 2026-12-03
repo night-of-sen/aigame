@@ -16,6 +16,8 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s">0</span><button id="drop">DROP</button><button id="merge">MERGE</button></div>
 <script>
+const BG = new Image(); BG.src = "art/claw-bg.jpg";
+const clawArt = new Image(); clawArt.src = "art/claw.png";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, claw = 80, drop = 0, held = null, score = 0, tick = 0;
 const belt = [], bag = [], foes = [], shots = [];
@@ -56,8 +58,9 @@ function frame(){
   shots.forEach(s => s.x += s.vx);
   foes.forEach(f => { f.x -= 0.8; shots.forEach(s => { if (Math.abs(s.x - f.x) < 14) { f.hp -= 1; s.x = 9999; } }); });
   for (let i = foes.length - 1; i >= 0; i--) if (foes[i].hp <= 0) { foes.splice(i, 1); score += 10; hud(); }
-  g.fillStyle = "#1a1030"; g.fillRect(0, 0, w, h);
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#1a1030"; g.fillRect(0, 0, w, h); }
   g.strokeStyle = "#e6b3ff"; g.beginPath(); g.moveTo(claw, 10); g.lineTo(claw, drop ? h * 0.42 : 50); g.stroke();
+  if (clawArt.complete) g.drawImage(clawArt, claw - 18, (drop ? h * 0.42 : 50) - 8, 36, 36);
   g.fillStyle = "#c9a6ff"; belt.forEach(b => g.fillRect(b.x, h * 0.4, 28, 18));
   g.fillStyle = "#f6e9ff"; g.fillText(bag.map(b => b.n[0] + b.lv).join(" "), 12, h - 12);
   g.fillStyle = "#ffd1dc"; shots.forEach(s => g.fillRect(s.x, s.y, 10, 4));

@@ -16,6 +16,7 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s">drag a joint</span><button id="fan">FAN</button><button id="box">CRATE</button><button id="reset">RESET</button></div>
 <script>
+const BG = new Image(); BG.src = "art/doll-bg.jpg";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, drag = null, score = 0, fan = false, crate = null;
 function doll(x, y){
@@ -51,7 +52,7 @@ function step(){
   if (crate) { crate.vy += 0.3; if (fan) crate.vx += 0.4; crate.x += crate.vx; crate.y += crate.vy; if (crate.y > h - 24) { crate.y = h - 24; crate.vy *= -0.3; } }
   const head = pts[0];
   if (head.y < 40) { score++; document.getElementById("s").textContent = "air " + score; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
-  g.fillStyle = "#d7ecff"; g.fillRect(0,0,w,h);
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#d7ecff"; g.fillRect(0,0,w,h); }
   if (fan) { g.fillStyle = "#b9dcff"; g.fillRect(0, h-80, 40, 60); }
   g.strokeStyle = "#243044"; g.lineWidth = 4;
   g.beginPath(); body.links.forEach(([a,b]) => { g.moveTo(pts[a].x, pts[a].y); g.lineTo(pts[b].x, pts[b].y); }); g.stroke();
