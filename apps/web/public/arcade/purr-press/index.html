@@ -185,7 +185,10 @@
       cx = Math.max(baseR, Math.min(W - baseR, cx));
       cy = Math.max(baseR * 0.7, Math.min(H - baseR * 0.6, cy));
       if (Math.random() < dt * 8) {
-        hearts.push({ x:pointer.x + (Math.random()-0.5)*30, y:pointer.y - 20, vy:-40-Math.random()*50, life:1.1, s:10+Math.random()*10 });
+        let top = Infinity, hx = 0;
+        for (const p of pts) { if (p.y < top) top = p.y; hx += p.x; }
+        hx /= pts.length;
+        hearts.push({ x: hx + (Math.random()-0.5)*baseR*0.7, y: top - 36 - Math.random()*18, vy:-90-Math.random()*50, life:1.2, s:10+Math.random()*8 });
       }
     }
     moodEl.textContent = pet > 0.55 ? 'purring' : pet > 0.08 ? 'leaning in' : 'waiting for a hand';
@@ -410,6 +413,7 @@
       ctx.restore();
     }
     for (const h of hearts) {
+      if (h.y > minY - 6) continue;
       ctx.globalAlpha = Math.max(0, h.life);
       ctx.fillStyle = '#e85d75';
       heartPath(h.x, h.y, h.s); ctx.fill();
