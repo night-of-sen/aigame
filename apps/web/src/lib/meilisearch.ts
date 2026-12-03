@@ -79,6 +79,22 @@ export async function syncGamesToMeilisearch(games: GameRecord[], force = false)
   }
 }
 
+function localSearchGames(q: string, allPublishedGames: GameRecord[]): GameRecord[] {
+  const lower = q.toLowerCase();
+  const tokens = lower.split(/\s+/).filter(Boolean);
+
+  return allPublishedGames.filter((g) => {
+    const trText = g.translations
+      ? Object.values(g.translations)
+          .map((v) => `${v.title} ${v.tagline}`)
+          .join(" ")
+      : "";
+    const hay = `${g.title} ${g.titleZh} ${g.slug} ${g.slug.replace(/-/g, " ")} ${g.tagline} ${g.taglineZh} ${g.creatorName} ${g.category} ${g.aiTools.join(" ")} ${g.creatorCountryCode} ${trText}`.toLowerCase();
+    if (hay.includes(lower)) return true;
+    return tokens.length > 1 && tokens.every((tok) => hay.includes(tok));
+  });
+}
+
 export async function searchGamesWithMeili(
   query: string,
   allPublishedGames: GameRecord[]
@@ -88,6 +104,7 @@ export async function searchGamesWithMeili(
     return { engine: "local", games: allPublishedGames };
   }
 
+  const localHits = localSearchGames(q, allPublishedGames);
   const { url, key, enabled } = getMeiliConfig();
   if (enabled) {
     try {
@@ -103,13 +120,22 @@ export async function searchGamesWithMeili(
       clearTimeout(timer);
       if (res.ok) {
         const data = await res.json();
-        const hitIds = new Set<string>((data.hits || []).map((h: { id: string }) => String(h.id)));
         const byId = new Map(allPublishedGames.map((g) => [g.id, g]));
         const ordered = (data.hits || [])
           .map((h: { id: string }) => byId.get(String(h.id)))
           .filter((g: GameRecord | undefined): g is GameRecord => Boolean(g));
-        if (ordered.length > 0 || hitIds.size === 0) {
-          return { engine: "meilisearch", games: ordered };
+        if (ordered.length > 0) {
+          // Merge any newly published games matched locally that Meilisearch hasn't indexed yet
+          const seen = new Set(ordered.map((g: GameRecord) => g.id));
+          const merged = [...ordered, ...localHits.filter((g) => !seen.has(g.id))];
+          if (merged.length > ordered.length) {
+            void syncGamesToMeilisearch(allPublishedGames, true);
+          }
+          return { engine: "meilisearch", games: merged };
+        }
+        // Meilisearch returned 0 hits: force background resync if local search found matches
+        if (localHits.length > 0) {
+          void syncGamesToMeilisearch(allPublishedGames, true);
         }
       }
     } catch {
@@ -117,16 +143,5 @@ export async function searchGamesWithMeili(
     }
   }
 
-  const lower = q.toLowerCase();
-  const filtered = allPublishedGames.filter((g) => {
-    const trText = g.translations
-      ? Object.values(g.translations)
-          .map((v) => `${v.title} ${v.tagline}`)
-          .join(" ")
-      : "";
-    const hay = `${g.title} ${g.titleZh} ${g.tagline} ${g.taglineZh} ${g.creatorName} ${g.category} ${g.aiTools.join(" ")} ${g.creatorCountryCode} ${trText}`.toLowerCase();
-    return hay.includes(lower);
-  });
-
-  return { engine: "local", games: filtered };
+  return { engine: "local", games: localHits };
 }
