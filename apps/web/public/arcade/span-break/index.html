@@ -34,7 +34,7 @@
 const yard = new Image(); yard.src = "art/yard.jpg";
 const c = document.getElementById("c"), g = c.getContext("2d");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let w, h, tool = "ball", score = 0, level = 0;
+let w, h, tool = "ball", score = 0, level = 0, roofClip = null;
 const blocks = [], dust = [], chunks = [];
 const LEVELS = [
   { name: "Shed", cols: 8, rows: 6, door: [3, 4], glass: [[1, 2], [1, 3], [6, 2], [6, 3]] },
@@ -63,11 +63,27 @@ function layout() {
   for (let y = 0; y < spec.rows; y++) for (let x = 0; x < spec.cols; x++) {
     const isDoor = y >= spec.rows - 3 && y < spec.rows - 1 && spec.door.includes(x);
     let kind = "wood";
-    if (y === 0) kind = "roof";
-    else if (isDoor) kind = "door";
+    if (isDoor) kind = "door";
     else if (y >= spec.rows - 2) kind = "brick";
     else if (spec.glass.some(([gx, gyi]) => gx === x && gyi === y)) kind = "glass";
     blocks.push({ x: ox + x * bw, y: top + y * bh, w: bw - 2, h: bh - 2, vx: 0, vy: 0, hp: kind === "glass" ? 2 : 4, max: kind === "glass" ? 2 : 4, on: true, kind });
+  }
+  const tileH = 14;
+  const courses = Math.min(4, Math.max(3, Math.floor(spec.cols / 3)));
+  const overhang = 14;
+  roofClip = { left: ox - overhang, right: ox + spec.cols * bw + overhang, eave: top, peak: top - courses * tileH };
+  for (let course = 0; course < courses; course++) {
+    const count = spec.cols - course * 2;
+    if (count < 1) break;
+    const y = top - (course + 1) * tileH;
+    for (let i = 0; i < count; i++) {
+      const col = course + i;
+      let x = ox + col * bw;
+      let tw = bw - 1;
+      if (course === 0 && i === 0) { x -= overhang; tw += overhang; }
+      if (course === 0 && i === count - 1) tw += overhang;
+      blocks.push({ x, y, w: tw, h: tileH - 1, vx: 0, vy: 0, hp: 3, max: 3, on: true, kind: "roof", homeY: y, lit: col < spec.cols / 2, course });
+    }
   }
 }
 function size() { w = c.width = innerWidth; h = c.height = innerHeight - 68; layout(); }
@@ -126,10 +142,27 @@ function plank(b) {
     g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2;
     g.beginPath(); g.moveTo(b.x + 5, b.y + b.h * 0.72); g.lineTo(b.x + b.w * 0.42, b.y + 4); g.stroke();
   } else if (b.kind === "roof") {
-    g.fillStyle = "#8d5340"; g.fillRect(b.x, b.y, b.w, b.h);
-    g.strokeStyle = "rgba(60,30,18,.45)";
-    g.beginPath(); g.moveTo(b.x, b.y + 4); g.lineTo(b.x + b.w, b.y + 4); g.stroke();
-    g.beginPath(); g.moveTo(b.x, b.y + b.h * 0.55); g.lineTo(b.x + b.w, b.y + b.h * 0.55); g.stroke();
+    const grd = g.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    grd.addColorStop(0, b.lit ? "#c46a45" : "#8a4632");
+    grd.addColorStop(0.55, b.lit ? "#a25034" : "#6e3828");
+    grd.addColorStop(1, b.lit ? "#7a3b28" : "#4e281c");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(b.x, b.y + b.h);
+    g.lineTo(b.x + 2, b.y + 1);
+    g.lineTo(b.x + b.w - 2, b.y + 1);
+    g.lineTo(b.x + b.w, b.y + b.h);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(255,214,180,.28)";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(b.x + 2, b.y + 2); g.lineTo(b.x + b.w - 2, b.y + 2); g.stroke();
+    g.strokeStyle = "rgba(40,18,10,.4)";
+    const joints = Math.max(2, Math.round(b.w / 16));
+    for (let i = 1; i < joints; i++) {
+      const x = b.x + (b.w * i) / joints + ((b.course || 0) % 2) * 4;
+      g.beginPath(); g.moveTo(x, b.y + 2); g.lineTo(x, b.y + b.h - 1); g.stroke();
+    }
   } else if (b.kind === "door") {
     g.fillStyle = "#6a432c"; g.fillRect(b.x, b.y, b.w, b.h);
     g.strokeStyle = "#3d2818"; g.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
@@ -222,24 +255,20 @@ function step() {
   if (yard.complete) g.drawImage(yard, 0, 0, w, h);
   else { g.fillStyle = "#d7c4a2"; g.fillRect(0, 0, w, h); }
   g.fillStyle = "rgba(120,90,55,.18)"; g.fillRect(0, gy, w, h - gy);
-  blocks.forEach(b => { if (b.on) plank(b); });
-  const roofs = blocks.filter(b => b.on && b.kind === "roof");
-  if (roofs.length) {
-    const minX = Math.min(...roofs.map(b => b.x)) - 10;
-    const maxX = Math.max(...roofs.map(b => b.x + b.w)) + 10;
-    const base = Math.max(...roofs.map(b => b.y + b.h));
-    const peak = Math.min(...roofs.map(b => b.y)) - 18;
-    g.fillStyle = "#7a4632";
-    g.beginPath(); g.moveTo(minX, base); g.lineTo((minX + maxX) / 2, peak); g.lineTo(maxX, base); g.closePath(); g.fill();
-    g.strokeStyle = "rgba(90,48,28,.55)"; g.lineWidth = 1;
-    for (let i = 1; i < 4; i++) {
-      const t = i / 4;
-      g.beginPath();
-      g.moveTo(minX + (maxX - minX) * t * 0.5, base - (base - peak) * t);
-      g.lineTo(maxX - (maxX - minX) * t * 0.5, base - (base - peak) * t);
-      g.stroke();
-    }
+  const seatedRoof = b => b.on && b.kind === "roof" && b.y <= b.homeY + 1;
+  if (roofClip && blocks.some(seatedRoof)) {
+    g.save();
+    g.beginPath();
+    g.moveTo(roofClip.left, roofClip.eave);
+    g.lineTo((roofClip.left + roofClip.right) / 2, roofClip.peak);
+    g.lineTo(roofClip.right, roofClip.eave);
+    g.closePath();
+    g.clip();
+    blocks.forEach(b => { if (seatedRoof(b)) plank(b); });
+    g.restore();
   }
+  blocks.forEach(b => { if (b.on && b.kind !== "roof") plank(b); });
+  blocks.forEach(b => { if (b.on && b.kind === "roof" && !seatedRoof(b)) plank(b); });
   chunks.forEach(p => {
     g.save(); g.globalAlpha = Math.max(0, p.life); g.translate(p.x, p.y); g.rotate(p.rot);
     plank({ x: 0, y: 0, w: p.w, h: p.h, kind: p.kind, hp: 1, max: 2 });
