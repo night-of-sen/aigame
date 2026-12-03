@@ -7,13 +7,17 @@
 <title>Span Break</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;height:100%;background:#d7c4a2;color:#2a2118;font:14px ui-rounded,system-ui;overflow:hidden}
-  canvas{width:100%;height:calc(100% - 64px);display:block;touch-action:none}
-  #bar{height:64px;display:flex;gap:8px;align-items:center;padding:8px;background:linear-gradient(#3a3228,#241c14)}
-  button{border:0;border-radius:14px;padding:8px 12px;min-height:44px;font:inherit;font-weight:800;background:#e7d3a4;color:#2a2118;box-shadow:0 3px 0 #6b5432}
-  button.on{background:#f6e7c1;outline:2px solid #fff6}
-  button:active{transform:translateY(2px);box-shadow:0 1px 0 #6b5432}
-  #s{margin-left:auto;background:rgba(255,248,230,.14);color:#fff6e4;border-radius:999px;padding:8px 12px;font-weight:800}
+  html,body{margin:0;height:100%;background:#cbb89a;color:#2a2118;font:14px ui-rounded,system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 68px);display:block;touch-action:none}
+  #bar{height:68px;display:flex;gap:8px;align-items:center;padding:8px 10px;background:linear-gradient(#4a3b2c,#2a2118)}
+  button{border:0;border-radius:16px;min-height:48px;padding:8px 14px;font:inherit;font-weight:800;background:linear-gradient(#f3e2c0,#d7b48a);color:#2a2118;box-shadow:0 4px 0 #6b4e2e;flex:0 0 auto}
+  @media (max-width: 520px){
+    button{padding:8px 8px;font-size:12px;min-height:44px}
+    #s{font-size:12px;padding:6px 8px}
+  }
+  button.on{outline:3px solid #fff6e0}
+  button:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4e2e}
+  #s{margin-left:auto;background:rgba(255,246,230,.16);color:#fff6e4;border-radius:999px;padding:8px 14px;font-weight:800}
   @media (prefers-reduced-motion: reduce){button{transition:none}}
 </style>
 </head>
@@ -30,125 +34,222 @@
 const yard = new Image(); yard.src = "art/yard.jpg";
 const c = document.getElementById("c"), g = c.getContext("2d");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let w, h, tool = "ball", score = 0;
-const blocks = [], dust = [];
+let w, h, tool = "ball", score = 0, level = 0;
+const blocks = [], dust = [], chunks = [];
+const LEVELS = [
+  { name: "Shed", cols: 8, rows: 6, door: [3, 4], glass: [[1, 2], [1, 3], [6, 2], [6, 3]] },
+  { name: "Barn", cols: 10, rows: 5, door: [4, 5], glass: [[1, 1], [1, 2], [8, 1], [8, 2]] },
+  { name: "Tower", cols: 6, rows: 8, door: [2, 3], glass: [[0, 2], [5, 2], [0, 4], [5, 4], [0, 6], [5, 6]] }
+];
 function tone(f) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   const a = tone.ac || (tone.ac = new AC()); if (a.state === "suspended") a.resume();
   const o = a.createOscillator(), gn = a.createGain();
   o.type = "triangle"; o.frequency.value = f;
   gn.gain.setValueAtTime(0.0001, a.currentTime);
-  gn.gain.exponentialRampToValueAtTime(0.07, a.currentTime + 0.02);
-  gn.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.16);
-  o.connect(gn); gn.connect(a.destination); o.start(); o.stop(a.currentTime + 0.18);
+  gn.gain.exponentialRampToValueAtTime(0.06, a.currentTime + 0.015);
+  gn.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.14);
+  o.connect(gn); gn.connect(a.destination); o.start(); o.stop(a.currentTime + 0.16);
 }
+function groundY() { return h * 0.8; }
 function layout() {
   blocks.length = 0;
-  const ground = h * 0.78;
-  const cols = 8, rows = 6;
-  const bw = Math.min(46, (w * 0.46) / cols);
-  const bh = Math.min(28, (h * 0.42) / rows);
-  const ox = w * 0.32;
-  const top = ground - rows * bh;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    if (y >= 2 && y <= 4 && (x === 3 || x === 4)) continue;
+  const spec = LEVELS[level % LEVELS.length];
+  const gy = groundY();
+  const bw = Math.min(52, (w * 0.58) / spec.cols);
+  const bh = Math.min(32, (h * 0.5) / spec.rows);
+  const ox = w * 0.5 - (spec.cols * bw) / 2;
+  const top = gy - spec.rows * bh - bh * 0.6;
+  for (let y = 0; y < spec.rows; y++) for (let x = 0; x < spec.cols; x++) {
+    const isDoor = y >= spec.rows - 3 && y < spec.rows - 1 && spec.door.includes(x);
     let kind = "wood";
-    if (y === rows - 1 || y === rows - 2) kind = "brick";
-    else if ((x === 1 || x === 6) && y >= 1 && y <= 3) kind = "glass";
-    blocks.push({ x: ox + x * bw, y: top + y * bh, w: bw - 3, h: bh - 3, vx: 0, vy: 0, hp: kind === "glass" ? 2 : 3, on: true, kind, row: y });
+    if (y === 0) kind = "roof";
+    else if (isDoor) kind = "door";
+    else if (y >= spec.rows - 2) kind = "brick";
+    else if (spec.glass.some(([gx, gyi]) => gx === x && gyi === y)) kind = "glass";
+    blocks.push({ x: ox + x * bw, y: top + y * bh, w: bw - 2, h: bh - 2, vx: 0, vy: 0, hp: kind === "glass" ? 2 : 4, max: kind === "glass" ? 2 : 4, on: true, kind });
   }
 }
-function size() { w = c.width = innerWidth; h = c.height = innerHeight - 64; layout(); }
+function size() { w = c.width = innerWidth; h = c.height = innerHeight - 68; layout(); }
 size(); addEventListener("resize", size);
-const ball = { x: 80, y: 80, vx: 0, vy: 0, r: 18, hold: 120, live: false };
+const ball = { x: 90, y: 80, vx: 0, vy: 0, r: 16, hold: 160, live: false };
 document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => {
   tool = b.dataset.tool;
   document.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("on", x === b));
-  tone(440);
+  tone(480);
 });
-document.getElementById("quake").onclick = () => { blocks.forEach(b => { if (b.on) b.hp -= 1; }); puff(w * 0.5, h * 0.6, 18); tone(180); };
-function rubble() { score++; document.getElementById("s").textContent = "SCORE " + score; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
-function puff(x, y, n) {
+function puff(x, y, n = 8) {
   if (reduce) return;
-  for (let i = 0; i < n; i++) dust.push({ x, y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, life: 0.8, r: 2 + Math.random() * 4, color: Math.random() < 0.5 ? "rgba(90,70,50,.45)" : "rgba(210,190,160,.55)" });
+  for (let i = 0; i < n; i++) dust.push({ x, y, vx: (Math.random() - 0.5) * 2.4, vy: -0.6 - Math.random() * 1.6, life: 0.9, r: 3 + Math.random() * 5 });
 }
+function shatter(b) {
+  puff(b.x + b.w / 2, b.y, 8);
+  for (let i = 0; i < 4; i++) chunks.push({ x: b.x + (i % 2) * b.w / 2, y: b.y, w: b.w / 2, h: b.h / 2, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, kind: b.kind, life: 1.1, rot: Math.random() });
+}
+document.getElementById("quake").onclick = () => { blocks.forEach(b => { if (b.on) b.hp -= 1; }); puff(w / 2, groundY(), 20); tone(160); };
+function scoreUp() { score++; document.getElementById("s").textContent = "SCORE " + score + " · " + LEVELS[level % LEVELS.length].name; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
 c.addEventListener("pointerdown", e => {
   const r = c.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;
-  if (tool === "ball") { ball.live = true; ball.x = holdX(); ball.y = 70; ball.vx = (x - ball.x) * 0.05; ball.vy = 1.4; tone(260); }
-  if (tool === "hammer") blocks.forEach(b => { if (b.on && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { b.hp -= 2; puff(x, y, 6); tone(300); } });
-  if (tool === "bomb") { blocks.forEach(b => { const dx = b.x - x, dy = b.y - y; if (b.on && dx * dx + dy * dy < 80 * 80) { b.hp -= 3; b.vx += dx * 0.02; b.vy -= 1.2; } }); puff(x, y, 16); tone(140); }
+  if (tool === "ball") { ball.live = true; ball.x = holdX(); ball.y = 78; ball.vx = (x - ball.x) * 0.045; ball.vy = 1.2; tone(240); }
+  if (tool === "hammer") blocks.forEach(b => { if (b.on && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { b.hp -= 2; puff(x, y, 7); tone(320); } });
+  if (tool === "bomb") { blocks.forEach(b => { const dx = (b.x + b.w / 2) - x, dy = (b.y + b.h / 2) - y; if (b.on && dx * dx + dy * dy < 90 * 90) { b.hp -= 3; b.vx += dx * 0.02; b.vy -= 1.4; } }); puff(x, y, 18); tone(120); }
 });
-function groundY() { return h * 0.78; }
 function supported(b) {
-  if (b.y + b.h >= groundY() - 8 && b.hp > 0) return true;
-  return blocks.some(o => o !== b && o.on && o.hp > 0 && Math.abs(o.x - b.x) < b.w * 0.6 && o.y >= b.y + b.h - 6 && o.y <= b.y + b.h + 12);
+  if (b.y + b.h >= groundY() - 6 && b.hp > 0) return true;
+  return blocks.some(o => o !== b && o.on && o.hp > 0 && Math.abs((o.x + o.w / 2) - (b.x + b.w / 2)) < b.w * 0.55 && o.y >= b.y + b.h - 5 && o.y <= b.y + b.h + 10);
 }
-function piece(b) {
-  if (b.kind === "glass") {
+function plank(b) {
+  const crack = 1 - b.hp / b.max;
+  g.save();
+  if (b.kind === "brick") {
+    g.fillStyle = "#c4a48a"; g.fillRect(b.x, b.y, b.w, b.h);
+    const cols = 2, rows = 2;
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+      const shift = row % 2 ? b.w * 0.18 : 0;
+      const x = b.x + 2 + col * (b.w / cols) + shift * 0.15;
+      const y = b.y + 2 + row * (b.h / rows);
+      g.fillStyle = (row + col) % 2 ? "#b5523e" : "#9a4030";
+      g.fillRect(x, y, b.w / cols - 4, b.h / rows - 3);
+      g.fillStyle = "rgba(255,220,190,.25)";
+      g.fillRect(x, y, b.w / cols - 4, 2);
+    }
+  } else if (b.kind === "glass") {
     const grd = g.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
-    grd.addColorStop(0, "rgba(190,230,245,.85)");
-    grd.addColorStop(1, "rgba(90,160,190,.75)");
+    grd.addColorStop(0, "rgba(214,242,250,.92)");
+    grd.addColorStop(0.45, "rgba(120,186,210,.78)");
+    grd.addColorStop(1, "rgba(70,130,160,.7)");
     g.fillStyle = grd; g.fillRect(b.x, b.y, b.w, b.h);
-    g.strokeStyle = "rgba(255,255,255,.7)"; g.strokeRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
-  } else if (b.kind === "brick") {
-    g.fillStyle = b.hp > 1 ? "#b5523a" : "#8d3d2c";
-    g.fillRect(b.x, b.y, b.w, b.h);
-    g.strokeStyle = "rgba(255,230,210,.45)"; g.beginPath();
-    g.moveTo(b.x, b.y + b.h / 2); g.lineTo(b.x + b.w, b.y + b.h / 2); g.stroke();
+    g.strokeStyle = "#5c3d28"; g.lineWidth = 4; g.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
+    g.strokeStyle = "#8a6244"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(b.x + b.w / 2, b.y + 3); g.lineTo(b.x + b.w / 2, b.y + b.h - 3); g.moveTo(b.x + 3, b.y + b.h / 2); g.lineTo(b.x + b.w - 3, b.y + b.h / 2); g.stroke();
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(b.x + 5, b.y + b.h * 0.72); g.lineTo(b.x + b.w * 0.42, b.y + 4); g.stroke();
+  } else if (b.kind === "roof") {
+    g.fillStyle = "#8d5340"; g.fillRect(b.x, b.y, b.w, b.h);
+    g.strokeStyle = "rgba(60,30,18,.45)";
+    g.beginPath(); g.moveTo(b.x, b.y + 4); g.lineTo(b.x + b.w, b.y + 4); g.stroke();
+    g.beginPath(); g.moveTo(b.x, b.y + b.h * 0.55); g.lineTo(b.x + b.w, b.y + b.h * 0.55); g.stroke();
+  } else if (b.kind === "door") {
+    g.fillStyle = "#6a432c"; g.fillRect(b.x, b.y, b.w, b.h);
+    g.strokeStyle = "#3d2818"; g.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+    g.fillStyle = "#e6c27a"; g.beginPath(); g.arc(b.x + b.w - 7, b.y + b.h / 2, 2, 0, 7); g.fill();
   } else {
-    g.fillStyle = b.hp > 2 ? "#d7b07a" : b.hp > 1 ? "#c4965c" : "#a97843";
-    g.fillRect(b.x, b.y, b.w, b.h);
-    g.strokeStyle = "rgba(90,55,20,.35)";
-    g.beginPath(); g.moveTo(b.x + 4, b.y + 3); g.lineTo(b.x + b.w - 4, b.y + 3); g.stroke();
+    g.fillStyle = "#c9965c"; g.fillRect(b.x, b.y, b.w, b.h);
+    g.strokeStyle = "rgba(92,58,28,.4)"; g.lineWidth = 1;
+    const planks = 3;
+    for (let i = 0; i < planks; i++) {
+      const x = b.x + i * b.w / planks;
+      g.strokeRect(x + 1, b.y + 1, b.w / planks - 2, b.h - 2);
+      g.beginPath();
+      g.moveTo(x + 3, b.y + 3); g.lineTo(x + 5, b.y + b.h - 3);
+      g.moveTo(x + b.w / planks - 5, b.y + 4); g.lineTo(x + b.w / planks - 3, b.y + b.h - 4);
+      g.stroke();
+      g.fillStyle = "#6b4328";
+      g.fillRect(x + 4, b.y + 4, 2, 2);
+      g.fillRect(x + 4, b.y + b.h - 6, 2, 2);
+    }
   }
+  if (crack > 0.2) {
+    g.strokeStyle = "rgba(40,24,16,.65)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(b.x + 3, b.y + 2); g.lineTo(b.x + b.w * crack, b.y + b.h - 2); g.stroke();
+  }
+  g.restore();
 }
+function crane() {
+  const gy = groundY();
+  const mast = w * 0.12;
+  const jib = holdX();
+  g.strokeStyle = "#5c4634"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(mast, gy - 8); g.lineTo(mast, 28); g.lineTo(jib, 28); g.stroke();
+  g.lineWidth = 1.5;
+  for (let y = gy - 20; y > 40; y -= 16) {
+    g.beginPath(); g.moveTo(mast - 7, y); g.lineTo(mast + 7, y - 16); g.moveTo(mast + 7, y); g.lineTo(mast - 7, y - 16); g.stroke();
+  }
+  const span = jib - mast;
+  for (let i = 0; i < 6; i++) {
+    const x = mast + span * i / 6;
+    g.beginPath(); g.moveTo(x, 22); g.lineTo(x + span / 6, 36); g.moveTo(x, 36); g.lineTo(x + span / 6, 22); g.stroke();
+  }
+  g.fillStyle = "#6d5138";
+  g.fillRect(mast - 22, gy - 36, 36, 28);
+  g.fillStyle = "#b9e2f2"; g.fillRect(mast - 16, gy - 30, 16, 12);
+  g.fillStyle = "#3d2a1c"; g.fillRect(mast - 26, gy - 10, 48, 10);
+  g.strokeStyle = "#2c2c2c"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(jib, 30); g.lineTo(ball.x, ball.y - ball.r); g.stroke();
+  g.strokeStyle = "#8e969e"; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(jib + 2, 30); g.lineTo(ball.x + 2, ball.y - ball.r); g.stroke();
+  const dx = ball.x - jib, dy = (ball.y - ball.r) - 30;
+  const len = Math.hypot(dx, dy) || 1;
+  for (let d = 14; d < len - 8; d += 16) {
+    const t = d / len;
+    const x = jib + dx * t, y = 30 + dy * t;
+    g.save();
+    g.translate(x, y); g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+    g.strokeStyle = "#1c1c1c"; g.lineWidth = 2;
+    g.strokeRect(-4, -6, 8, 12);
+    g.restore();
+  }
+  const grd = g.createRadialGradient(ball.x - 5, ball.y - 6, 2, ball.x, ball.y, ball.r);
+  grd.addColorStop(0, "#f4f6f8"); grd.addColorStop(0.45, "#9aa3ad"); grd.addColorStop(1, "#3e4650");
+  g.fillStyle = grd; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill();
+}
+function holdX() { return Math.max(w * 0.28, Math.min(w * 0.78, ball.hold)); }
+c.addEventListener("pointermove", e => { if (tool === "ball") ball.hold = e.clientX - c.getBoundingClientRect().left; });
 function step() {
   const gy = groundY();
-  if (!ball.live) { ball.x = holdX(); ball.y = 64; ball.vx = 0; ball.vy = 0; }
+  if (!ball.live) { ball.x = holdX(); ball.y = 70; ball.vx = ball.vy = 0; }
   else {
-    ball.vy += 0.2; ball.x += ball.vx; ball.y += ball.vy;
-    if (ball.y > gy - ball.r) { ball.y = gy - ball.r; ball.vy *= -0.35; puff(ball.x, ball.y, 4); }
-    if (ball.x < 24 || ball.x > w - 24) ball.vx *= -0.7;
+    ball.vy += 0.22; ball.x += ball.vx; ball.y += ball.vy;
+    if (ball.y > gy - ball.r) { ball.y = gy - ball.r; ball.vy *= -0.32; puff(ball.x, ball.y); }
+    if (ball.x < 20 || ball.x > w - 20) ball.vx *= -0.65;
   }
   for (const b of blocks) if (b.on) {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const dx = ball.x - cx, dy = ball.y - cy;
-    if (ball.live && dx * dx + dy * dy < (ball.r + 18) ** 2) { b.hp -= 1; b.vx += ball.vx * 0.12; ball.vx *= -0.4; ball.vy *= -0.3; puff(cx, cy, 5); tone(220); }
-    if (b.hp <= 0 || !supported(b)) { b.vy += 0.32; b.x += b.vx; b.y += b.vy; b.vx *= 0.99; }
-    if (b.y + b.h >= gy) {
-      if (b.hp <= 0 || b.vy > 1.2) { puff(cx, gy, 8); rubble(); b.on = false; }
-      else { b.y = gy - b.h; b.vy = 0; b.vx *= 0.8; }
+    if (ball.live && dx * dx + dy * dy < (ball.r + b.w * 0.45) ** 2) {
+      b.hp -= 1; b.vx += ball.vx * 0.1; ball.vx *= -0.35; ball.vy *= -0.25; puff(cx, cy); tone(210);
+    }
+    if (b.hp <= 0 || !supported(b)) { b.vy += 0.35; b.x += b.vx; b.y += b.vy; }
+    if (b.y + b.h >= gy && (b.hp <= 0 || b.vy > 2)) { shatter(b); scoreUp(); b.on = false; }
+    else if (b.y + b.h >= gy) { b.y = gy - b.h; b.vy = 0; }
+  }
+  if (blocks.length && blocks.every(b => !b.on)) { level++; layout(); }
+  dust.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= 0.02; });
+  chunks.forEach(p => { p.vy += 0.2; p.x += p.vx; p.y += p.vy; p.rot += 0.05; p.life -= 0.015; if (p.y > gy) p.y = gy; });
+  for (let i = dust.length - 1; i >= 0; i--) if (dust[i].life <= 0) dust.splice(i, 1);
+  for (let i = chunks.length - 1; i >= 0; i--) if (chunks[i].life <= 0) chunks.splice(i, 1);
+  if (yard.complete) g.drawImage(yard, 0, 0, w, h);
+  else { g.fillStyle = "#d7c4a2"; g.fillRect(0, 0, w, h); }
+  g.fillStyle = "rgba(120,90,55,.18)"; g.fillRect(0, gy, w, h - gy);
+  blocks.forEach(b => { if (b.on) plank(b); });
+  const roofs = blocks.filter(b => b.on && b.kind === "roof");
+  if (roofs.length) {
+    const minX = Math.min(...roofs.map(b => b.x)) - 10;
+    const maxX = Math.max(...roofs.map(b => b.x + b.w)) + 10;
+    const base = Math.max(...roofs.map(b => b.y + b.h));
+    const peak = Math.min(...roofs.map(b => b.y)) - 18;
+    g.fillStyle = "#7a4632";
+    g.beginPath(); g.moveTo(minX, base); g.lineTo((minX + maxX) / 2, peak); g.lineTo(maxX, base); g.closePath(); g.fill();
+    g.strokeStyle = "rgba(90,48,28,.55)"; g.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const t = i / 4;
+      g.beginPath();
+      g.moveTo(minX + (maxX - minX) * t * 0.5, base - (base - peak) * t);
+      g.lineTo(maxX - (maxX - minX) * t * 0.5, base - (base - peak) * t);
+      g.stroke();
     }
   }
-  dust.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.life -= 0.015; });
-  for (let i = dust.length - 1; i >= 0; i--) if (dust[i].life <= 0) dust.splice(i, 1);
-  if (yard.complete) g.drawImage(yard, 0, 0, w, h);
-  else {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#8ec6ea"); sky.addColorStop(0.55, "#f3e2c4"); sky.addColorStop(1, "#c4a574");
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  }
-  g.fillStyle = "rgba(90,70,40,.25)";
-  g.fillRect(0, gy, w, h - gy);
-  const mastX = w * 0.16;
-  g.strokeStyle = "#5c4632"; g.lineWidth = 8;
-  g.beginPath(); g.moveTo(mastX, gy); g.lineTo(mastX, 36); g.lineTo(holdX(), 36); g.stroke();
-  g.strokeStyle = "#e7d7a1"; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(holdX(), 36); g.lineTo(ball.x, ball.y); g.stroke();
-  g.fillStyle = "#6b5344";
-  g.fillRect(mastX - 16, gy - 10, 32, 12);
-  g.fillStyle = "#8d6a45";
-  g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill();
-  g.fillStyle = "#5c4030";
-  g.beginPath(); g.arc(ball.x - 4, ball.y - 4, ball.r * 0.45, 0, 7); g.fill();
-  for (const b of blocks) if (b.on) piece(b);
-  dust.forEach(p => { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); });
+  chunks.forEach(p => {
+    g.save(); g.globalAlpha = Math.max(0, p.life); g.translate(p.x, p.y); g.rotate(p.rot);
+    plank({ x: 0, y: 0, w: p.w, h: p.h, kind: p.kind, hp: 1, max: 2 });
+    g.restore();
+  });
+  crane();
+  dust.forEach(p => { g.globalAlpha = Math.max(0, p.life); g.fillStyle = "rgba(90,70,48,.4)"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); });
   g.globalAlpha = 1;
   requestAnimationFrame(step);
 }
-function holdX() { return Math.max(w * 0.22, Math.min(w * 0.72, ball.hold)); }
-c.addEventListener("pointermove", e => { if (tool === "ball") { const r = c.getBoundingClientRect(); ball.hold = e.clientX - r.left; } });
 step();
 </script>
 </body>
