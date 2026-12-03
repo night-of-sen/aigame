@@ -3,10 +3,23 @@
 synthplay.games, www.synthplay.games {
     encode zstd gzip
     reverse_proxy web:3000
+
+    @notEmbed {
+        not path /embed/* /arcade/*
+    }
+    header @notEmbed {
+        X-Frame-Options "SAMEORIGIN"
+    }
+    @embed {
+        path /embed/* /arcade/*
+    }
+    header @embed {
+        -X-Frame-Options
+        Content-Security-Policy "frame-ancestors *"
+    }
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
     }
 }

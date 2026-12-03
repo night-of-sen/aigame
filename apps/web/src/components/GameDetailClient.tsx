@@ -14,6 +14,7 @@ import {
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { persistClientLocale, readClientLocaleCookie } from "@/lib/localeClient";
 import { ArcadeCabinetModal } from "./ArcadeCabinetModal";
+import { EmbedCodeModal } from "./EmbedCodeModal";
 import { AdSenseSlot } from "./AdSenseSlot";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { AiToolsShelf } from "./AiToolsShelf";
@@ -34,6 +35,7 @@ export function GameDetailClient({
 }) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [playing, setPlaying] = useState(false);
+  const [embedOpen, setEmbedOpen] = useState(false);
   const playingRef = useRef(false);
   const modalPushedRef = useRef(false);
   const [plays, setPlays] = useState(game.totalValidPlays);
@@ -257,6 +259,43 @@ export function GameDetailClient({
                 <span>{t(locale, "bootArcadeCabinet")}</span>
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Embed Widget Action Bar below Player */}
+        <div
+          className="cab-surface font-mono"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "12px 18px",
+            marginBottom: 24,
+            fontSize: 12
+          }}
+        >
+          <div style={{ color: "var(--ink-muted)" }}>
+            <span style={{ color: "var(--cyan)", fontWeight: 700 }}>&lt;/&gt; FREE EMBED</span>
+            {" · "}Add <strong style={{ color: "#fff" }}>{displayTitle}</strong> to your blog, website, or community for free.
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <button
+              type="button"
+              className="btn-steel font-mono"
+              onClick={() => setEmbedOpen(true)}
+              style={{ padding: "8px 14px", fontSize: 12, borderColor: "rgba(0,240,212,0.45)", color: "var(--cyan)" }}
+            >
+              &lt;/&gt; Embed This Game
+            </button>
+            <Link
+              href="/embed-games"
+              className="font-mono"
+              style={{ fontSize: 11, color: "var(--ink-muted)", textDecoration: "none", padding: "6px 8px" }}
+            >
+              ALL EMBED GAMES →
+            </Link>
           </div>
         </div>
 
@@ -507,6 +546,14 @@ export function GameDetailClient({
           onClose={closeCabinet}
           onPlayCounted={(_id, total) => setPlays(total)}
           onOpenSponsor={() => { window.location.href = "/"; }}
+        />
+      )}
+
+      {embedOpen && (
+        <EmbedCodeModal
+          slug={game.slug}
+          title={game.title}
+          onClose={() => setEmbedOpen(false)}
         />
       )}
     </div>

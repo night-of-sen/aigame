@@ -1339,6 +1339,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
           <span>SYNTHPLAY // SYNTHPLAY.GAMES · SANDBOX: *.SYNTHPLAY-BOX.CLOUD</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
             <a href="/guides" style={{ color: "var(--volt)", textDecoration: "none" }}>GUIDES</a>
+            <a href="/embed-games" style={{ color: "var(--cyan)", textDecoration: "none" }}>EMBED GAMES</a>
             <a href="/play/all" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>GENRES</a>
             <a href="/about" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>ABOUT</a>
             <a href="/privacy" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>PRIVACY POLICY</a>

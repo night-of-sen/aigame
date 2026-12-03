@@ -9,6 +9,22 @@ const nextConfig: NextConfig = {
   ],
   images: {
     unoptimized: true
+  },
+  async headers() {
+    return [
+      {
+        source: "/embed/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors *" }
+        ]
+      },
+      {
+        source: "/arcade/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors *" }
+        ]
+      }
+    ];
   }
 };
 
