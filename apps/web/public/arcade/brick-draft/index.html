@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Brick Draft</title>
+<style>
+  html,body{margin:0;height:100%;background:#140e22;color:#f7f1ff;font:15px system-ui;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #pick{position:fixed;inset:0;background:#140e22ee;display:none;place-items:center}
+  #pick.show{display:grid}
+  #cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:16px}
+  button{background:#f0c14a;color:#241804;border:0;border-radius:12px;padding:16px;font:inherit;min-width:120px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pick"><div id="cards"></div></div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, wave = 1, score = 0, combo = 0, lives = 3, wide = 70, pierce = false, balls, bricks, running = true, boss = false;
+function size(){ w = c.width = innerWidth; h = c.height = innerHeight; }
+size(); addEventListener("resize", size);
+function level(){
+  bricks = [];
+  boss = wave % 3 === 0;
+  const cols = 8, rows = boss ? 1 : 4;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    bricks.push({ x: 16 + x * ((w - 32) / cols), y: 48 + y * 28, w: (w - 32) / cols - 6, h: 22, hp: boss ? 8 + wave : 1 + (y === 0 ? 1 : 0) });
+  }
+  balls = [{ x: w / 2, y: h * 0.7, vx: 3.2, vy: -4.2 }];
+}
+let px = innerWidth / 2;
+function aim(x){ px = Math.max(wide, Math.min(w - wide, x)); }
+c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); aim(e.clientX); });
+c.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") aim(e.clientX); });
+function ping(){ parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
+const perks = [
+  ["Wide paddle", () => { wide += 24; }],
+  ["Extra ball", () => { balls.push({ x: w / 2, y: h * 0.6, vx: -3, vy: -4 }); }],
+  ["Pierce", () => { pierce = true; }]
+];
+function draft(){
+  running = false;
+  const box = document.getElementById("cards");
+  box.innerHTML = "";
+  document.getElementById("pick").classList.add("show");
+  perks.forEach(([name, fn]) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => { fn(); document.getElementById("pick").classList.remove("show"); wave++; running = true; level(); };
+    box.append(b);
+  });
+}
+level();
+function frame(){
+  requestAnimationFrame(frame);
+  if (running) {
+    for (const b of balls) {
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < 8 || b.x > w - 8) b.vx *= -1;
+      if (b.y < 8) b.vy *= -1;
+      if (b.y > h - 28 && b.x > px - wide && b.x < px + wide) { b.vy = -Math.abs(b.vy); b.vx += (b.x - px) / 20; combo = 0; }
+      else if (b.y > h + 20) { balls = balls.filter(x => x !== b); }
+      for (const k of bricks) if (k.hp > 0 && b.x > k.x && b.x < k.x + k.w && b.y > k.y && b.y < k.y + k.h) {
+        k.hp -= 1; if (!pierce) b.vy *= -1; combo++; score += 10 * combo; ping(); break;
+      }
+    }
+    if (!balls.length) { lives--; balls = [{ x: w / 2, y: h * 0.7, vx: 3, vy: -4 }]; if (lives <= 0) running = false; }
+    if (bricks.every(k => k.hp <= 0) && running) draft();
+  }
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = "#140e22"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#f0c14a";
+  for (const k of bricks) if (k.hp > 0) g.fillRect(k.x, k.y, k.w, k.h);
+  g.fillStyle = "#efe8ff";
+  g.fillRect(px - wide, h - 24, wide * 2, 12);
+  for (const b of balls) { g.beginPath(); g.arc(b.x, b.y, 7, 0, 7); g.fill(); }
+  g.fillText("wave " + wave + "  score " + score + "  lives " + lives + "  combo " + combo, 12, 24);
+  if (lives <= 0) g.fillText("Run over. Reload to draft again.", 12, 48);
+}
+frame();
+</script>
+</body>
+</html>

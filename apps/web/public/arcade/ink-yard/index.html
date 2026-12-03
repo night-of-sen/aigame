@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f0f2ec" />
+    <title>Inkline Town</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- The loading card is styled here, not in the game's CSS, so it shows before anything else arrives. -->
+    <style>#loading{z-index:100;color:#3d4943;background:#f0f2ec;flex-direction:column;justify-content:center;align-items:center;gap:14px;font:13px ui-monospace,SF Mono,Menlo,monospace;transition:opacity .35s;display:flex;position:fixed;inset:0}#loading.done{opacity:0;pointer-events:none}#loading b{letter-spacing:.04em;font-size:17px}#loading .ink{background:#dfe3da;border-radius:1px;width:120px;height:2px;overflow:hidden}#loading .ink:after{content:"";background:#3d4943;width:40%;height:100%;animation:1.1s ease-in-out infinite ink;display:block}@keyframes ink{0%{transform:translate(-100%)}to{transform:translate(250%)}}@media (prefers-reduced-motion:reduce){#loading .ink:after{width:100%;animation:none}}</style>
+    <script type="module" crossorigin src="./assets/game-ZTG0_TO7.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/wording-CwEqLlBU.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper-uBIymjUX.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-C7i455Fr.js">
+    <link rel="modulepreload" crossorigin href="./assets/icons-YWFfbGQE.js">
+    <link rel="modulepreload" crossorigin href="./assets/sparkline-CO0hOdXu.js">
+    <link rel="modulepreload" crossorigin href="./assets/CanvasPool-jcrhxKSn.js">
+    <link rel="modulepreload" crossorigin href="./assets/Filter-BdQ6gCpf.js">
+    <link rel="modulepreload" crossorigin href="./assets/canvasUtils-CP-ErQcO.js">
+    <link rel="modulepreload" crossorigin href="./assets/Cache-OaQtakvC.js">
+    <link rel="modulepreload" crossorigin href="./assets/init-JL1jHrv9.js">
+    <link rel="modulepreload" crossorigin href="./assets/lib-tELsPBqG.js">
+    <link rel="modulepreload" crossorigin href="./assets/GCManagedHash-dxWE6Vrh.js">
+    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-Cf7TGUGG.js">
+    <link rel="modulepreload" crossorigin href="./assets/art-B3tKJvOp.js">
+    <link rel="modulepreload" crossorigin href="./assets/appeal-BDo39vHL.js">
+    <link rel="modulepreload" crossorigin href="./assets/isMobile-CDZeHBYg.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeRects-ucpK6Fnr.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-Brtf1Cur.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTextureBatchBindGroup-DLO74B6K.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGPURenderer-DZNqL9HI.js">
+    <link rel="modulepreload" crossorigin href="./assets/toneMappingBits-B35PaAMp.js">
+    <link rel="modulepreload" crossorigin href="./assets/EventSystem-DxKQw2lt.js">
+    <link rel="modulepreload" crossorigin href="./assets/CullResults-CGeHAY3n.js">
+    <link rel="modulepreload" crossorigin href="./assets/surface-state-Bfsz6473.js">
+    <link rel="modulepreload" crossorigin href="./assets/GraphicsContext-CspX4UMC.js">
+    <link rel="modulepreload" crossorigin href="./assets/people-Bf_baEE8.js">
+    <link rel="modulepreload" crossorigin href="./assets/pool-DOvktjRs.js">
+    <link rel="modulepreload" crossorigin href="./assets/scene-BgNV45eY.js">
+    <link rel="modulepreload" crossorigin href="./assets/structure-effects-DU92gKrX.js">
+    <link rel="stylesheet" crossorigin href="./assets/sparkline-CxYHRMcT.css">
+    <link rel="stylesheet" crossorigin href="./assets/game-J0Z3h8hC.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="loading" role="status"><b>Inkline Town</b><div class="ink"></div><span>drawing the town…</span></div>
+  <style>#sp-credit{position:fixed;left:8px;bottom:8px;z-index:120;font:11px ui-monospace,monospace;color:#3d4943;background:#f0f2ecc8;padding:4px 8px;border-radius:4px}#sp-credit a{color:inherit}</style>
+<div id="sp-credit">Inkline Town · Apache-2.0 · <a href="./NOTICE">NOTICE</a></div>
+<script>
+const load = document.getElementById("loading");
+const ping = () => parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: 1 }, "*");
+if (load) new MutationObserver(() => { if (load.classList.contains("done")) ping(); }).observe(load, { attributes: true });
+</script>
+</body>
+</html>

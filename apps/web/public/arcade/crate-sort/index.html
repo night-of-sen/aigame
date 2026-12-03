@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Crate Sort</title>
+<style>
+  html,body{margin:0;height:100%;background:#efe6d6;color:#2b2418;font:15px system-ui}
+  #app{height:100%;display:flex;flex-direction:column}
+  #pile,#bins{display:flex;gap:8px;flex-wrap:wrap;padding:10px}
+  #bins{margin-top:auto}
+  .item,.bin{border-radius:10px;padding:12px;background:#fff}
+  .bin{min-width:30%;min-height:70px;background:#e7d3a8}
+  .wide{flex-basis:100%}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="pile"></div>
+  <div id="bins"></div>
+</div>
+<script>
+const items = [
+  { name: "letter", bin: "paper", wide: false },
+  { name: "jar", bin: "glass", wide: false },
+  { name: "bolt", bin: "metal", wide: false },
+  { name: "poster", bin: "paper", wide: true },
+  { name: "bottle", bin: "glass", wide: false },
+  { name: "pan", bin: "metal", wide: true }
+];
+let score = 0, drag = null;
+const pile = document.getElementById("pile");
+const bins = document.getElementById("bins");
+function ping(){ parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
+function render(){
+  pile.innerHTML = "";
+  items.forEach((it, i) => {
+    const d = document.createElement("div");
+    d.className = "item" + (it.wide ? " wide" : "");
+    d.textContent = it.name;
+    d.draggable = true;
+    d.ondragstart = () => drag = i;
+    d.ontouchstart = () => drag = i;
+    pile.append(d);
+  });
+}
+["paper", "glass", "metal"].forEach(name => {
+  const b = document.createElement("div");
+  b.className = "bin" + (name === "paper" ? " wide" : "");
+  b.textContent = name;
+  b.ondragover = e => e.preventDefault();
+  b.ondrop = () => pack(name, b);
+  b.onclick = () => pack(name, b);
+  bins.append(b);
+});
+function pack(name){
+  if (drag === null) return;
+  const it = items[drag];
+  if (it.bin !== name) return;
+  items.splice(drag, 1); drag = null; score += 10; ping(); render();
+  if (!items.length) bins.insertAdjacentHTML("beforeend", "<b>crate full</b>");
+}
+render();
+</script>
+</body>
+</html>

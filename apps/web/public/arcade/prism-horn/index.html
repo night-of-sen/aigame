@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta id="m" name="viewport" content="width=700">
+  <title>Spectral Horn</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
+</head>
+
+<body class="t">
+  <canvas id="c"></canvas>
+  <header>
+    <div class="l">✨<b> SPECTRAL HORN</b></div>
+    <select></select>
+    <button>🏠<b> Menu</b></button>
+    <button>🔄<b> Reset</b></button>
+    <button>❓<b> Help</b></button>
+    <button>🎵<b> Music</b></button>
+    <button>🔊<b> SFX</b></button>
+  </header>
+  <footer>
+    <b></b>
+    <span></span>
+  </footer>
+  <div id="ts">
+    <div class="th">
+      <div class="tm">✨ SPECTRAL HORN ✨</div>
+      <p>Updating the laws of optics with crystalline unicorn horns.</p>
+    </div>
+    <button class="bp">▶ PLAY</button>
+    <div class="tc">
+      <div class="gc">
+        <div class="ch">🎮 Horn Controls &amp; Steering</div>
+        <div class="cb"><canvas id="ch" class="cc" width="160" height="175"></canvas>
+          <div class="cl">
+            <div class="ci c"><b>💫 Orbit Drag Ring</b><span>Drag outer ring to rotate horn</span></div>
+            <div class="ci g"><b>↺ ↻ Step Buttons</b><span>Click for precise 0.5° angle nudges</span></div>
+            <div class="ci k"><b>✥ Drag Body</b><span>Move unicorn position across canvas</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="gc">
+        <div class="ch">🎯 Target Sensors: Objective</div>
+        <div class="cb"><canvas id="cs" class="cc" width="160" height="175"></canvas>
+          <div class="cl">
+            <div class="ci k"><b>🌈 Target Spectrum (λ)</b><span>Sensor demands exact color/wavelength</span></div>
+            <div class="ci c"><b>🔬 Sensor Photodiode</b><span>Split white light &amp; aim matching beam into
+                lens</span></div>
+            <div class="ci g"><b>🏆 Charge to 100%</b><span>Hold steady beam until locked — charge all to win!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="hm" class="m h">
+    <div class="mb ml">
+      <div class="mt">✨ CONTROLS &amp; OBJECTIVES ✨</div>
+      <div id="htc" class="tc"></div>
+      <button class="b1">✕ Got it!</button>
+    </div>
+  </div>
+  <div id="wm" class="m h">
+    <div class="mb">
+      <div class="mt">✨ LEVEL COMPLETE! ✨</div>
+      <p>All spectral sensors are fully charged.</p>
+      <button class="b1">Next Experiment ➔</button>
+    </div>
+  </div>
+  <div id="ac">
+    Made by <a href="https://paulu.cz/" target="_blank">Filip Paulů</a> · MIT · adapted static build
+  </div>
+  <script type="module" src="./game.js"></script>
+<script>
+new MutationObserver(() => {
+  const wm = document.getElementById("wm");
+  if (wm && !wm.classList.contains("h")) {
+    const n = Number(sessionStorage.getItem("ph") || 0) + 1;
+    sessionStorage.setItem("ph", String(n));
+    parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: n * 100 }, "*");
+  }
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+</script>
+</body>
+
+</html>

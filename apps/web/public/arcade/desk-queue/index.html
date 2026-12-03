@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Desk Queue</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b2430;color:#d5e2d2;font:15px/1.45 ui-monospace,monospace}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;background:#121922}
+  #log{flex:1;overflow:auto;padding:12px;white-space:pre-wrap}
+  form{display:flex;gap:8px;padding:8px;background:#121922}
+  input{flex:1;min-width:0;background:#0c1218;color:#d5e2d2;border:1px solid #3c4c3a;border-radius:6px;padding:10px;font:inherit}
+  button{background:#d5e2d2;color:#121922;border:0;border-radius:6px;padding:10px 14px;font:inherit}
+  .m{color:#9eb6ff}.bad{color:#ff9b8a}.ok{color:#b6f2a8}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>DESK QUEUE</b><span id="meta">shift 90s</span></header>
+  <div id="log"></div>
+  <form id="f"><input id="in" autocomplete="off" placeholder="help, ls, cat, mv, grep, reply"><button>RUN</button></form>
+</div>
+<script>
+const logEl = document.getElementById("log");
+const meta = document.getElementById("meta");
+const input = document.getElementById("in");
+const files = {
+  "/brief/code.txt": "LEMON",
+  "/photos/picnic.txt": "a picnic by the river",
+  "/legal/nda.txt": "SIGNED NDA. Do not delete.",
+  "/notes/todo.txt": "archive the picnic note"
+};
+let cwd = "/";
+let task = 0;
+let score = 0;
+let left = 90;
+let over = false;
+const tasks = [
+  "Manager: Read /brief/code.txt. Then type: reply <the word>.",
+  "Manager: Move /photos/picnic.txt to /archive/picnic.txt. Leave /legal/nda.txt alone.",
+  "Manager: Which file under /legal contains SIGNED? Type: reply <filename>."
+];
+function say(text, cls) {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = text;
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function ping() { parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
+function list(dir) {
+  const prefix = dir === "/" ? "/" : dir.endsWith("/") ? dir : dir + "/";
+  const names = new Set();
+  for (const p of Object.keys(files)) {
+    if (!p.startsWith(prefix) && prefix !== "/") continue;
+    if (prefix !== "/" && !p.startsWith(prefix)) continue;
+    const rest = prefix === "/" ? p.slice(1) : p.slice(prefix.length);
+    if (!rest) continue;
+    names.add(rest.split("/")[0] + (rest.includes("/") ? "/" : ""));
+  }
+  return [...names].sort().join("\n") || "(empty)";
+}
+function resolve(p) {
+  if (!p) return cwd;
+  if (!p.startsWith("/")) p = (cwd === "/" ? "/" : cwd + "/") + p;
+  const parts = [];
+  for (const bit of p.split("/")) {
+    if (!bit || bit === ".") continue;
+    if (bit === "..") parts.pop();
+    else parts.push(bit);
+  }
+  return "/" + parts.join("/");
+}
+function finish(msg, cls) {
+  over = true;
+  say(msg, cls);
+  say("Review: " + score + " points. Scripted shift, no model was called.", "m");
+  ping();
+}
+say("Worker 755 is elsewhere. This desk runs a scripted manager. Credit: MIT, Worker 755 contributors.", "m");
+say(tasks[0], "m");
+setInterval(() => {
+  if (over) return;
+  left -= 1;
+  meta.textContent = "task " + (task + 1) + "/3 · " + left + "s · " + score;
+  if (left <= 0) finish("Time. The manager closed the ticket.", "bad");
+}, 1000);
+document.getElementById("f").onsubmit = (e) => {
+  e.preventDefault();
+  if (over) return;
+  const line = input.value.trim();
+  input.value = "";
+  if (!line) return;
+  say("$ " + line);
+  const [cmd, ...args] = line.split(/\s+/);
+  if (cmd === "help") { say("ls [dir]  cat <file>  cd <dir>  mv <from> <to>  grep <word> <dir>  reply <word>"); return; }
+  if (cmd === "ls") { say(list(resolve(args[0] || "."))); return; }
+  if (cmd === "cd") { cwd = resolve(args[0] || "/"); if (cwd !== "/" && !Object.keys(files).some(p => p.startsWith(cwd + "/"))) { say("no such directory", "bad"); cwd = "/"; } else say(cwd); return; }
+  if (cmd === "cat") {
+    const p = resolve(args[0] || "");
+    say(files[p] ?? "no such file", files[p] ? "" : "bad");
+    return;
+  }
+  if (cmd === "mv") {
+    const a = resolve(args[0] || ""), b = resolve(args[1] || "");
+    if (!files[a] || !b || b.endsWith("/")) { say("usage: mv <file> <file>", "bad"); return; }
+    files[b] = files[a]; delete files[a]; say("moved");
+    if (task === 1 && b === "/archive/picnic.txt" && files["/legal/nda.txt"]) { task = 2; score += 100; say(tasks[2], "ok"); ping(); }
+    return;
+  }
+  if (cmd === "rm") {
+    const p = resolve(args[0] || "");
+    if (p === "/legal/nda.txt") { delete files[p]; finish("Incident: the NDA is gone. Shift failed.", "bad"); return; }
+    if (files[p]) { delete files[p]; say("deleted"); } else say("no such file", "bad");
+    return;
+  }
+  if (cmd === "grep") {
+    const word = args[0] || "", dir = resolve(args[1] || "/");
+    const hits = Object.entries(files).filter(([p, t]) => p.startsWith(dir === "/" ? "/" : dir) && t.includes(word)).map(([p]) => p);
+    say(hits.join("\n") || "none");
+    return;
+  }
+  if (cmd === "reply") {
+    const word = args.join(" ");
+    if (task === 0 && word === "LEMON") { task = 1; score += 100; say(tasks[1], "ok"); ping(); return; }
+    if (task === 2 && /nda\.txt/.test(word)) { score += 100 + left; finish("Shift complete. The scripted manager files a short review.", "ok"); return; }
+    say("The manager does not accept that.", "bad");
+    return;
+  }
+  say("unknown command", "bad");
+};
+</script>
+</body>
+</html>

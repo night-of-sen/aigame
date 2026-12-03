@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Span Break</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b1a17;color:#f3efe4;font:14px system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 52px);display:block;touch-action:none}
+  #bar{height:52px;display:flex;gap:8px;align-items:center;padding:0 8px;background:#2a261f}
+  button{background:#e7d7a1;border:0;border-radius:8px;padding:8px 10px;font:inherit}
+  button.on{outline:2px solid #fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button data-tool="ball" class="on">BALL</button>
+  <button data-tool="hammer">HAMMER</button>
+  <button data-tool="bomb">CHARGE</button>
+  <button id="quake">QUAKE</button>
+  <span id="s">0</span>
+</div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, tool = "ball", score = 0;
+const blocks = [];
+function build(){
+  blocks.length = 0;
+  const bw = 36, bh = 22;
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) {
+    if (y > 2 && x === 4) continue;
+    blocks.push({ x: 80 + x * bw, y: 70 + y * bh, w: bw - 3, h: bh - 3, vx: 0, vy: 0, hp: 3, on: true });
+  }
+}
+function size(){ w = c.width = innerWidth; h = c.height = innerHeight - 52; }
+size(); addEventListener("resize", () => { size(); });
+build();
+const ball = { x: 120, y: 36, vx: 0, vy: 0, r: 16, hold: 140, live: false };
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => {
+  tool = b.dataset.tool;
+  document.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("on", x === b));
+});
+document.getElementById("quake").onclick = () => blocks.forEach(b => { if (b.on) b.hp -= 1; });
+function rubble(){ score++; document.getElementById("s").textContent = score; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
+c.addEventListener("pointerdown", e => {
+  const r = c.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if (tool === "ball") { ball.live = true; ball.x = holdX(); ball.y = 36; ball.vx = (x - ball.x) * 0.05; ball.vy = 1.2; }
+  if (tool === "hammer") blocks.forEach(b => { if (b.on && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) b.hp -= 2; });
+  if (tool === "bomb") blocks.forEach(b => { const dx = b.x - x, dy = b.y - y; if (b.on && dx * dx + dy * dy < 70 * 70) { b.hp -= 3; b.vx += dx * 0.02; b.vy -= 1; } });
+});
+function supported(b){
+  const baseY = 70 + 5 * 22;
+  if (Math.abs(b.y - baseY) < 6 && b.hp > 0) return true;
+  return blocks.some(o => o !== b && o.on && o.hp > 0 && Math.abs(o.x - b.x) < 12 && o.y >= b.y + b.h - 6 && o.y <= b.y + b.h + 10);
+}
+function step(){
+  if (!ball.live) { ball.x = holdX(); ball.y = 36; ball.vx = 0; ball.vy = 0; }
+  else {
+    ball.vy += 0.18; ball.x += ball.vx; ball.y += ball.vy;
+    if (ball.y > h - 20) { ball.y = h - 20; ball.vy *= -0.4; }
+    if (ball.x < 20 || ball.x > w - 20) ball.vx *= -0.8;
+    ball.vx += (holdX() - ball.x) * 0.002;
+  }
+  for (const b of blocks) if (b.on) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const dx = ball.x - cx, dy = ball.y - cy;
+    if (dx * dx + dy * dy < (ball.r + 16) ** 2) { b.hp -= 1; b.vx += ball.vx * 0.15; ball.vx *= -0.45; ball.vy *= -0.35; }
+    const loose = b.hp <= 0 || !supported(b);
+    if (loose) { b.vy += 0.28; b.x += b.vx; b.y += b.vy; b.vx *= 0.99; }
+    if (b.y > h - b.h - 16) { rubble(); b.on = false; }
+  }
+  g.fillStyle = "#1b1a17"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#5c5346"; g.fillRect(0, h - 16, w, 16);
+  g.strokeStyle = "#e7d7a1"; g.beginPath(); g.moveTo(holdX(), 10); g.lineTo(ball.x, ball.y); g.stroke();
+  g.fillStyle = "#c4553a"; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill();
+  for (const b of blocks) if (b.hp > 0 || b.y < h - b.h) { g.fillStyle = b.hp > 2 ? "#d9c7a2" : b.hp > 1 ? "#b08968" : "#8c5a44"; g.fillRect(b.x, b.y, b.w, b.h); }
+  requestAnimationFrame(step);
+}
+function holdX(){ return Math.max(40, Math.min(w - 40, ball.hold)); }
+c.addEventListener("pointermove", e => { if (tool === "ball") { const r = c.getBoundingClientRect(); ball.hold = e.clientX - r.left; } });
+step();
+</script>
+</body>
+</html>

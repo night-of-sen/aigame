@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Cinder Swing</title>
+<style>
+  html,body{margin:0;height:100%;background:#2a120c;color:#ffe9c8;font:14px system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 48px);display:block;touch-action:none}
+  #bar{height:48px;display:flex;gap:8px;align-items:center;padding:0 8px;background:#3a1a10}
+  button{background:#ffb15a;border:0;border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><span id="s">0 coins</span><button id="rope">LONGER ROPE</button><button id="skin">COAT</button></div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, coins = 0, ropeMax = 150, coat = "#ffb15a";
+const roofs = [];
+function layout(){
+  w = c.width = innerWidth; h = c.height = innerHeight - 48;
+  roofs.length = 0;
+  for (let i = 0; i < 6; i++) roofs.push({ x: 40 + i * (w / 6), y: 80 + (i % 2) * 70, w: w / 8 });
+}
+layout(); addEventListener("resize", layout);
+const p = { x: 80, y: 160, vx: 0, vy: 0, anchor: null, len: 0 };
+const coinsP = Array.from({ length: 8 }, (_, i) => ({ x: 120 + i * 90, y: 180 + (i % 3) * 30, got: false }));
+function ping(){ document.getElementById("s").textContent = coins + " coins"; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: coins }, "*"); }
+function nearest(x, y){
+  let best = null, bd = 1e9;
+  for (const r of roofs) { const ax = r.x + r.w / 2, ay = r.y; const d = Math.hypot(ax - x, ay - y); if (d < bd) { bd = d; best = { x: ax, y: ay, d }; } }
+  return best && best.d < ropeMax ? best : null;
+}
+c.addEventListener("pointerdown", e => {
+  const r = c.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  const n = nearest(x, y);
+  if (n) { p.anchor = { x: n.x, y: n.y }; p.len = Math.max(40, n.d); }
+});
+c.addEventListener("pointerup", () => { p.anchor = null; });
+document.getElementById("rope").onclick = () => { if (coins >= 3) { coins -= 3; ropeMax += 40; ping(); } };
+document.getElementById("skin").onclick = () => { if (coins >= 3) { coins -= 3; coat = "#7fd1ff"; ping(); } };
+function step(){
+  if (p.anchor) {
+    const dx = p.x - p.anchor.x, dy = p.y - p.anchor.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = dx / d, ny = dy / d;
+    p.vx += nx * -0.02; p.vy += 0.18;
+    p.x += p.vx; p.y += p.vy;
+    const dx2 = p.x - p.anchor.x, dy2 = p.y - p.anchor.y, d2 = Math.hypot(dx2, dy2) || 1;
+    if (d2 > p.len) { p.x = p.anchor.x + dx2 / d2 * p.len; p.y = p.anchor.y + dy2 / d2 * p.len; const vn = p.vx * dx2 / d2 + p.vy * dy2 / d2; p.vx -= vn * dx2 / d2; p.vy -= vn * dy2 / d2; }
+  } else { p.vy += 0.25; p.x += p.vx; p.y += p.vy; p.vx *= 0.995; }
+  if (p.x < 10) p.x = 10;
+  if (p.x > w - 10) { p.x = 40; p.y = 140; p.vx = 0; p.vy = 0; }
+  if (p.y > h - 24) { p.x = 40; p.y = 140; p.vx = 0; p.vy = 0; p.anchor = null; }
+  for (const q of coinsP) if (!q.got && Math.hypot(q.x - p.x, q.y - p.y) < 16) { q.got = true; coins++; ping(); }
+  g.fillStyle = "#2a120c"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#ff5a1f"; g.fillRect(0, h - 20, w, 20);
+  g.fillStyle = "#6b4632";
+  roofs.forEach(r => g.fillRect(r.x, r.y, r.w, h - r.y - 20));
+  g.fillStyle = "#ffd56a";
+  coinsP.forEach(q => { if (!q.got) g.fillRect(q.x - 5, q.y - 5, 10, 10); });
+  if (p.anchor) { g.strokeStyle = "#f3e2c2"; g.beginPath(); g.moveTo(p.anchor.x, p.anchor.y); g.lineTo(p.x, p.y); g.stroke(); }
+  g.fillStyle = coat; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.fill();
+  requestAnimationFrame(step);
+}
+step();
+</script>
+</body>
+</html>

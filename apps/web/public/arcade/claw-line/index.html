@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Claw Line</title>
+<style>
+  html,body{margin:0;height:100%;background:#1a1030;color:#f6e9ff;font:14px system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 48px);display:block;touch-action:none}
+  #bar{height:48px;display:flex;gap:8px;align-items:center;padding:0 8px}
+  button{background:#e6b3ff;border:0;border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><span id="s">0</span><button id="drop">DROP</button><button id="merge">MERGE</button></div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, claw = 80, drop = 0, held = null, score = 0, tick = 0;
+const belt = [], bag = [], foes = [], shots = [];
+const names = ["bolt", "spark", "lance"];
+function size(){ w = c.width = innerWidth; h = c.height = innerHeight - 48; }
+size(); addEventListener("resize", size);
+c.addEventListener("pointermove", e => { const r = c.getBoundingClientRect(); claw = e.clientX - r.left; });
+c.addEventListener("pointerdown", e => { const r = c.getBoundingClientRect(); claw = e.clientX - r.left; });
+document.getElementById("drop").onclick = () => { if (!held && drop === 0) drop = 1; };
+document.getElementById("merge").onclick = () => {
+  const map = {};
+  bag.forEach((b, i) => { (map[b.n + b.lv] ||= []).push(i); });
+  for (const k in map) if (map[k].length >= 2) {
+    const [i, j] = map[k];
+    const item = bag[i];
+    bag.splice(Math.max(i, j), 1); bag.splice(Math.min(i, j), 1);
+    bag.push({ n: item.n, lv: item.lv + 1 });
+    break;
+  }
+};
+function hud(){ document.getElementById("s").textContent = "score " + score + " bag " + bag.map(b => b.n + b.lv).join(","); parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); }
+function frame(){
+  tick++;
+  if (tick % 80 === 0) belt.push({ x: w, n: names[tick % 3], lv: 1 });
+  belt.forEach(b => b.x -= 1.4);
+  if (drop === 1) {
+    const y = h * 0.42;
+    const hit = belt.find(b => Math.abs(b.x - claw) < 24);
+    if (hit) { held = hit; belt.splice(belt.indexOf(hit), 1); drop = 2; }
+    else drop = 2;
+  } else if (drop === 2) {
+    if (held && bag.length < 8) bag.push(held);
+    held = null; drop = 0;
+  }
+  if (tick % 90 === 0) foes.push({ x: w, y: h * 0.72, hp: 3 });
+  const power = bag.reduce((s, b) => s + b.lv, 0);
+  if (power && tick % Math.max(16, 50 - power * 3) === 0) shots.push({ x: 40, y: h * 0.72, vx: 3 + power * 0.2 });
+  shots.forEach(s => s.x += s.vx);
+  foes.forEach(f => { f.x -= 0.8; shots.forEach(s => { if (Math.abs(s.x - f.x) < 14) { f.hp -= 1; s.x = 9999; } }); });
+  for (let i = foes.length - 1; i >= 0; i--) if (foes[i].hp <= 0) { foes.splice(i, 1); score += 10; hud(); }
+  g.fillStyle = "#1a1030"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#e6b3ff"; g.beginPath(); g.moveTo(claw, 10); g.lineTo(claw, drop ? h * 0.42 : 50); g.stroke();
+  g.fillStyle = "#c9a6ff"; belt.forEach(b => g.fillRect(b.x, h * 0.4, 28, 18));
+  g.fillStyle = "#f6e9ff"; g.fillText(bag.map(b => b.n[0] + b.lv).join(" "), 12, h - 12);
+  g.fillStyle = "#ffd1dc"; shots.forEach(s => g.fillRect(s.x, s.y, 10, 4));
+  g.fillStyle = "#ff8b6a"; foes.forEach(f => g.fillRect(f.x, f.y, 18, 18));
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

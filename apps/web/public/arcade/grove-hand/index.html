@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Grove Hand</title>
+<style>
+  html,body{margin:0;height:100%;background:#143024;color:#f3ffe8;font:16px/1.3 system-ui}
+  #app{max-width:720px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  header,footer{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  button,.card,.plot{border:0;border-radius:12px;padding:12px;font:inherit;color:inherit}
+  button{background:#f2d15a;color:#1c2410}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .plot{flex:1;min-width:90px;min-height:84px;background:#24543c}
+  .card{background:#3d6b4a;min-width:72px}
+  .on{outline:3px solid #f2d15a}
+  #tray .card{background:#6b4a2a}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>GROVE HAND</b><span id="meta"></span></header>
+  <div class="row" id="plots"></div>
+  <div class="row" id="hand"></div>
+  <div class="row" id="tray"></div>
+  <footer>
+    <button id="season">NEXT SEASON</button>
+    <button id="fuse">FUSE PAIR</button>
+    <button id="breed">BREED</button>
+  </footer>
+</div>
+<script>
+const kinds = ["plum", "fig", "pear"];
+let season = 1, coins = 0, pick = null;
+const plots = [null, null, null];
+let hand = [card("plum"), card("fig"), card("pear")];
+let tray = [];
+function card(kind, tier = 1) { return { kind, tier, id: Math.random().toString(36).slice(2, 7) }; }
+function ping() { parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: coins }, "*"); }
+function label(c) { return c.kind + " " + "I".repeat(c.tier); }
+const plotsEl = document.getElementById("plots");
+const handEl = document.getElementById("hand");
+const trayEl = document.getElementById("tray");
+function draw() {
+  document.getElementById("meta").textContent = "season " + season + "/4 · " + coins + " coins";
+  plotsEl.innerHTML = "";
+  plots.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.className = "plot";
+    b.textContent = p ? label(p) + (p.ripe ? " · ripe" : " · growing") : "plot " + (i + 1);
+    b.onclick = () => plant(i);
+    plotsEl.append(b);
+  });
+  handEl.innerHTML = "";
+  hand.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "card" + (pick === i ? " on" : "");
+    b.textContent = label(c);
+    b.onclick = () => { pick = pick === i ? null : i; draw(); };
+    handEl.append(b);
+  });
+  trayEl.innerHTML = "";
+  tray.forEach((c) => {
+    const b = document.createElement("button");
+    b.className = "card";
+    b.textContent = label(c);
+    trayEl.append(b);
+  });
+}
+function plant(i) {
+  if (pick === null || plots[i]) return;
+  plots[i] = { ...hand.splice(pick, 1)[0], ripe: false };
+  pick = null;
+  if (hand.length < 3) hand.push(card(kinds[(season + hand.length) % 3]));
+  draw();
+}
+document.getElementById("season").onclick = () => {
+  if (season >= 4) return;
+  plots.forEach((p) => { if (p) { if (p.ripe) { tray.push({ kind: p.kind, tier: p.tier, id: p.id }); coins += 2 * p.tier; p.ripe = false; } else p.ripe = true; } });
+  season += 1;
+  ping();
+  draw();
+  if (season === 4) document.getElementById("meta").textContent = "year done · " + coins + " coins";
+};
+document.getElementById("fuse").onclick = () => {
+  for (let i = 0; i < tray.length; i++) for (let j = i + 1; j < tray.length; j++) {
+    if (tray[i].kind === tray[j].kind && tray[i].tier === tray[j].tier && tray[i].tier < 3) {
+      const t = tray[i].tier + 1, k = tray[i].kind;
+      tray.splice(j, 1); tray.splice(i, 1);
+      tray.push(card(k, t));
+      coins += 5 * t; ping(); draw(); return;
+    }
+  }
+};
+document.getElementById("breed").onclick = () => {
+  const a = tray.findIndex(c => c.tier >= 2);
+  const b = tray.findIndex((c, i) => i !== a && c.tier >= 2 && c.kind !== tray[a]?.kind);
+  if (a < 0 || b < 0) return;
+  const keep = Math.max(a, b), drop = Math.min(a, b);
+  tray.splice(keep, 1); tray.splice(drop, 1);
+  tray.push(card("nectar", 2));
+  coins += 12; ping(); draw();
+};
+draw();
+</script>
+</body>
+</html>

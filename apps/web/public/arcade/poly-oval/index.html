@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Poly Oval</title>
+<style>
+  html,body{margin:0;height:100%;background:#87b4d4;overflow:hidden;font:14px system-ui}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:8px;flex-wrap:wrap}
+  button,label{background:#fff;border:0;border-radius:10px;padding:10px 12px}
+</style>
+</head>
+<body>
+<div id="ui">
+  <button id="gas">GAS</button>
+  <button id="left">LEFT</button>
+  <button id="right">RIGHT</button>
+  <label>hills <input id="hills" type="range" min="0" max="6" value="2"></label>
+  <label>lap <b id="laps">0</b></label>
+</div>
+<script type="module">
+import * as THREE from "./three.module.js";
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b4d4);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const sun = new THREE.DirectionalLight(0xfff2d0, 1);
+sun.position.set(10, 20, 8);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 32), new THREE.MeshLambertMaterial({ color: 0x6ea35a }));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const track = new THREE.Group();
+scene.add(track);
+const car = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 2), new THREE.MeshLambertMaterial({ color: 0xe24b3b }));
+scene.add(car);
+let hills = 2, a = 0, speed = 0, laps = 0, prev = 0, gas = false, steer = 0;
+function build(){
+  track.clear();
+  for (let i = 0; i < 48; i++) {
+    const t = i / 48 * Math.PI * 2;
+    const y = Math.sin(t * hills) * 1.4;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 2.2), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xdddddd : 0x333333 }));
+    mesh.position.set(Math.cos(t) * 16, y, Math.sin(t) * 16);
+    track.add(mesh);
+  }
+}
+build();
+document.getElementById("hills").oninput = (e) => { hills = Number(e.target.value); build(); };
+const hold = (id, v) => {
+  const b = document.getElementById(id);
+  const on = (n) => () => { if (id === "gas") gas = n; else steer = n ? v : 0; };
+  b.addEventListener("pointerdown", on(true));
+  b.addEventListener("pointerup", on(false));
+  b.addEventListener("pointerleave", on(false));
+};
+hold("gas", 1); hold("left", 1); hold("right", -1);
+addEventListener("keydown", e => { if (e.key === "ArrowUp") gas = true; if (e.key === "ArrowLeft") steer = 1; if (e.key === "ArrowRight") steer = -1; });
+addEventListener("keyup", e => { if (e.key === "ArrowUp") gas = false; if (e.key.startsWith("Arrow")) steer = 0; });
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+function frame(){
+  requestAnimationFrame(frame);
+  speed += gas ? 0.004 : -0.002;
+  speed = Math.max(0, Math.min(0.08, speed));
+  a += speed * (1 + steer * 0.15);
+  const y = Math.sin(a * hills) * 1.4 + 0.6;
+  car.position.set(Math.cos(a) * 16, y, Math.sin(a) * 16);
+  car.rotation.y = -a + steer * 0.2;
+  camera.position.set(car.position.x - Math.cos(a) * 8, y + 4, car.position.z - Math.sin(a) * 8);
+  camera.lookAt(car.position);
+  if (prev > 5 && a % (Math.PI * 2) < 1) { laps++; document.getElementById("laps").textContent = laps; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: laps * 100 }, "*"); prev = 0; }
+  prev = a % (Math.PI * 2);
+  renderer.render(scene, camera);
+}
+frame();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Scrub Hour</title>
+<style>
+  html,body{margin:0;height:100%;background:#d9e4ea;color:#163040;font:15px system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 52px);display:block;touch-action:none}
+  #bar{height:52px;display:flex;gap:8px;align-items:center;padding:0 8px}
+  button{background:#fff;border:0;border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><span id="s">scrub the pane</span><button id="rinse">RINSE</button><button id="polish">POLISH</button></div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, stage = "scrub", clean = 0, water = 0, shine = 0, last = null;
+const dirt = [];
+function layout(){
+  w = c.width = innerWidth; h = c.height = innerHeight - 52;
+  if (!dirt.length) for (let i = 0; i < 28; i++) dirt.push({ x: 40 + Math.random() * (w - 80), y: 40 + Math.random() * (h - 80), r: 18 + Math.random() * 20, a: 0.85 });
+}
+layout(); addEventListener("resize", layout);
+function score(){ const n = Math.round(clean + water + shine); document.getElementById("s").textContent = stage + " " + n; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: n }, "*"); }
+c.addEventListener("pointerdown", e => { last = e; rub(e); });
+c.addEventListener("pointermove", e => { if (e.buttons) rub(e); });
+function rub(e){
+  const r = c.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if (stage === "scrub") dirt.forEach(d => { if ((d.x-x)**2+(d.y-y)**2 < (d.r+16)**2) d.a = Math.max(0, d.a - 0.08); });
+  clean = dirt.reduce((s,d)=>s+(1-d.a),0);
+  if (stage === "rinse") water = Math.min(40, water + 0.4);
+  if (stage === "polish") shine = Math.min(40, shine + 0.5);
+  last = e; score();
+}
+document.getElementById("rinse").onclick = () => { if (clean > 18) stage = "rinse"; score(); };
+document.getElementById("polish").onclick = () => { if (water > 15) stage = "polish"; score(); };
+function frame(){
+  g.fillStyle = "#d9e4ea"; g.fillRect(0,0,w,h);
+  g.fillStyle = "#b7d4e4"; g.fillRect(30, 24, w-60, h-48);
+  dirt.forEach(d => { g.fillStyle = "rgba(90,70,40," + d.a + ")"; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); });
+  if (water) { g.fillStyle = "rgba(180,220,240," + Math.min(0.45, water/80) + ")"; g.fillRect(30, 24, w-60, h-48); }
+  if (shine) { g.fillStyle = "rgba(255,255,255," + Math.min(0.7, shine/50) + ")"; g.fillRect(w*0.55, 40, 40, h*0.4); }
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

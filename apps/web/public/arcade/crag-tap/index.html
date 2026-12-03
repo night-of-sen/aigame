@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Crag Tap</title>
+<style>
+  html,body{margin:0;height:100%;background:#241910;color:#f8efe2;font:14px system-ui;overflow:hidden}
+  canvas{width:100%;height:calc(100% - 48px);display:block;touch-action:none}
+  #bar{height:48px;display:flex;gap:8px;align-items:center;padding:0 8px}
+  button{background:#e6c07b;border:0;border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><span id="s"></span><button id="folk">VILLAGER</button><button id="cat">CATAPULT</button><button id="rest">PRESTIGE</button></div>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let w, h, ore = 0, folk = 0, cats = 0, mult = 1, rocks = [];
+function size(){ w = c.width = innerWidth; h = c.height = innerHeight - 48; if (!rocks.length) rocks = [{ x: w/2, y: h/2, r: 70, hp: 40, vx: 0, vy: 0 }]; }
+size(); addEventListener("resize", size);
+function hud(){ document.getElementById("s").textContent = "ore " + ore + " folk " + folk + " x" + mult; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: ore }, "*"); }
+document.getElementById("folk").onclick = () => { if (ore >= 8) { ore -= 8; folk++; hud(); } };
+document.getElementById("cat").onclick = () => { if (ore >= 15) { ore -= 15; cats++; hud(); } };
+document.getElementById("rest").onclick = () => { if (ore >= 40) { mult++; ore = 0; folk = 0; cats = 0; rocks = [{ x: w/2, y: h/2, r: 80, hp: 50 * mult, vx: 0, vy: 0 }]; hud(); } };
+function chip(r, n){
+  r.hp -= n * mult;
+  if (r.hp <= 0) {
+    ore += Math.ceil(r.r / 4);
+    if (r.r > 18) {
+      rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, hp: r.r, vx: -1.2, vy: -1 });
+      rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, hp: r.r, vx: 1.2, vy: -0.4 });
+    }
+    rocks = rocks.filter(x => x !== r);
+    hud();
+  }
+}
+c.addEventListener("pointerdown", e => {
+  const b = c.getBoundingClientRect();
+  const x = e.clientX - b.left, y = e.clientY - b.top;
+  for (const r of rocks) if ((r.x - x) ** 2 + (r.y - y) ** 2 < r.r ** 2) { chip(r, 1); break; }
+});
+let tick = 0;
+function frame(){
+  tick++;
+  if (folk && tick % 30 === 0) rocks.forEach(r => chip(r, 0.2 * folk));
+  if (cats && tick % 45 === 0 && rocks[0]) chip(rocks[0], cats);
+  rocks.forEach(r => { r.vy += 0.05; r.x += r.vx; r.y += r.vy; if (r.y > h - r.r) { r.y = h - r.r; r.vy *= -0.3; } r.vx *= 0.99; });
+  if (!rocks.length) rocks = [{ x: w/2, y: h/2 - 20, r: 64, hp: 36, vx: 0, vy: 0 }];
+  g.fillStyle = "#241910"; g.fillRect(0, 0, w, h);
+  rocks.forEach(r => { g.fillStyle = "#8d8478"; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.fill(); g.fillStyle = "#241910"; g.fillText(Math.ceil(r.hp), r.x - 6, r.y); });
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

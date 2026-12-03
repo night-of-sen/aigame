@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Ladle Pot</title>
+<style>
+  html,body{margin:0;height:100%;background:#4a140f;color:#ffe8d2;font:16px system-ui;overflow:hidden}
+  canvas{width:100%;height:100%;display:block;touch-action:none}
+  #hud{position:fixed;left:10px;top:10px}
+</style>
+</head>
+<body>
+<div id="hud"><b id="order">mushroom</b> · <span id="s">0</span></div>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+const kinds = ["mushroom", "tofu", "shrimp", "leaf"];
+let w, h, score = 0, order = "mushroom", t = 0;
+const bits = Array.from({ length: 10 }, (_, i) => ({ k: kinds[i % 4], a: i, r: 18 + (i % 3) * 6 }));
+const ladle = { x: 180, y: 180, down: false };
+function size(){ w = c.width = innerWidth; h = c.height = innerHeight; }
+size(); addEventListener("resize", size);
+function pos(b){ return { x: w/2 + Math.cos(t * 0.01 + b.a) * (w * 0.22), y: h * 0.58 + Math.sin(t * 0.013 + b.a) * 50 }; }
+c.addEventListener("pointerdown", e => { ladle.down = true; move(e); });
+c.addEventListener("pointermove", e => { if (ladle.down) move(e); });
+c.addEventListener("pointerup", () => ladle.down = false);
+function move(e){ const r = c.getBoundingClientRect(); ladle.x = e.clientX - r.left; ladle.y = e.clientY - r.top; }
+function frame(){
+  t++;
+  if (ladle.down) for (const b of bits) {
+    const p = pos(b);
+    if (Math.hypot(p.x - ladle.x, p.y - ladle.y) < 28) {
+      if (b.k === order) { score += 10; order = kinds[(kinds.indexOf(order) + 1) % 4]; document.getElementById("order").textContent = order; document.getElementById("s").textContent = score; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); b.a += 3; }
+      else score = Math.max(0, score - 2);
+      break;
+    }
+  }
+  g.fillStyle = "#4a140f"; g.fillRect(0,0,w,h);
+  g.fillStyle = "#c4512c"; g.beginPath(); g.ellipse(w/2, h*0.62, w*0.34, h*0.22, 0, 0, 7); g.fill();
+  g.fillStyle = "#ffb15a";
+  for (let i = 0; i < 5; i++) { const y = h*0.5 + Math.sin(t*0.05 + i) * 8; g.beginPath(); g.arc(w*0.3 + i * 40, y, 6, 0, 7); g.fill(); }
+  bits.forEach(b => { const p = pos(b); g.fillStyle = b.k === "shrimp" ? "#ffd1dc" : b.k === "leaf" ? "#b7e38a" : b.k === "tofu" ? "#fff4d6" : "#e8d5b5"; g.beginPath(); g.arc(p.x, p.y, b.r, 0, 7); g.fill(); });
+  g.strokeStyle = "#ffe8d2"; g.lineWidth = 4; g.beginPath(); g.arc(ladle.x, ladle.y, 26, 0.2, Math.PI); g.stroke();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
