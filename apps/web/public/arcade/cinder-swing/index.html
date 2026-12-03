@@ -16,6 +16,8 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s">0 coins</span><button id="rope">LONGER ROPE</button><button id="skin">COAT</button></div>
 <script>
+const BG = new Image(); BG.src = "art/swing-bg.jpg";
+const hero = new Image(); hero.src = "art/swinger.png";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, coins = 0, ropeMax = 150, coat = "#ffb15a";
 const roofs = [];
@@ -56,14 +58,15 @@ function step(){
   if (p.x > w - 10) { p.x = 40; p.y = 140; p.vx = 0; p.vy = 0; }
   if (p.y > h - 24) { p.x = 40; p.y = 140; p.vx = 0; p.vy = 0; p.anchor = null; }
   for (const q of coinsP) if (!q.got && Math.hypot(q.x - p.x, q.y - p.y) < 16) { q.got = true; coins++; ping(); }
-  g.fillStyle = "#2a120c"; g.fillRect(0, 0, w, h);
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#2a120c"; g.fillRect(0, 0, w, h); }
   g.fillStyle = "#ff5a1f"; g.fillRect(0, h - 20, w, 20);
-  g.fillStyle = "#6b4632";
+  g.fillStyle = "rgba(42,24,16,.28)";
   roofs.forEach(r => g.fillRect(r.x, r.y, r.w, h - r.y - 20));
   g.fillStyle = "#ffd56a";
   coinsP.forEach(q => { if (!q.got) g.fillRect(q.x - 5, q.y - 5, 10, 10); });
   if (p.anchor) { g.strokeStyle = "#f3e2c2"; g.beginPath(); g.moveTo(p.anchor.x, p.anchor.y); g.lineTo(p.x, p.y); g.stroke(); }
-  g.fillStyle = coat; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.fill();
+  if (hero.complete) g.drawImage(hero, p.x - 22, p.y - 28, 44, 56);
+  else { g.fillStyle = coat; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.fill(); }
   requestAnimationFrame(step);
 }
 step();

@@ -54,8 +54,14 @@ function draft(){
   });
 }
 level();
+const hall = new Image(); hall.src = "art/brick-bg.jpg";
+const brickArt = new Image(); brickArt.src = "art/brick.png";
+const ballArt = new Image(); ballArt.src = "art/ball.png";
+const bits = [];
+function tone(f){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==="suspended") a.resume(); const o=a.createOscillator(), gn=a.createGain(); o.frequency.value=f; gn.gain.setValueAtTime(0.0001,a.currentTime); gn.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.015); gn.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.12); o.connect(gn); gn.connect(a.destination); o.start(); o.stop(a.currentTime+0.14); }
 function frame(){
   requestAnimationFrame(frame);
+  for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.02; if (p.life <= 0) bits.splice(i, 1); }
   if (running) {
     for (const b of balls) {
       b.x += b.vx; b.y += b.vy;
@@ -64,20 +70,29 @@ function frame(){
       if (b.y > h - 28 && b.x > px - wide && b.x < px + wide) { b.vy = -Math.abs(b.vy); b.vx += (b.x - px) / 20; combo = 0; }
       else if (b.y > h + 20) { balls = balls.filter(x => x !== b); }
       for (const k of bricks) if (k.hp > 0 && b.x > k.x && b.x < k.x + k.w && b.y > k.y && b.y < k.y + k.h) {
-        k.hp -= 1; if (!pierce) b.vy *= -1; combo++; score += 10 * combo; ping(); break;
+        k.hp -= 1; if (!pierce) b.vy *= -1; combo++; score += 10 * combo; ping(); tone(520 + combo * 30); bits.push({x:b.x,y:b.y,vx:(Math.random()-.5)*2,vy:-1,life:0.6}); break;
       }
     }
     if (!balls.length) { lives--; balls = [{ x: w / 2, y: h * 0.7, vx: 3, vy: -4 }]; if (lives <= 0) running = false; }
     if (bricks.every(k => k.hp <= 0) && running) draft();
   }
   g.clearRect(0, 0, w, h);
-  g.fillStyle = "#140e22"; g.fillRect(0, 0, w, h);
+  if (hall.complete) g.drawImage(hall, 0, 0, w, h); else { g.fillStyle = "#140e22"; g.fillRect(0, 0, w, h); }
+  for (const k of bricks) if (k.hp > 0) {
+    if (brickArt.complete) g.drawImage(brickArt, k.x, k.y, k.w, k.h);
+    else { g.fillStyle = "#f0c14a"; g.fillRect(k.x, k.y, k.w, k.h); }
+  }
   g.fillStyle = "#f0c14a";
-  for (const k of bricks) if (k.hp > 0) g.fillRect(k.x, k.y, k.w, k.h);
-  g.fillStyle = "#efe8ff";
-  g.fillRect(px - wide, h - 24, wide * 2, 12);
-  for (const b of balls) { g.beginPath(); g.arc(b.x, b.y, 7, 0, 7); g.fill(); }
-  g.fillText("wave " + wave + "  score " + score + "  lives " + lives + "  combo " + combo, 12, 24);
+  g.beginPath(); g.roundRect(px - wide, h - 28, wide * 2, 16, 8); g.fill();
+  for (const b of balls) {
+    if (ballArt.complete) g.drawImage(ballArt, b.x - 12, b.y - 12, 24, 24);
+    else { g.beginPath(); g.arc(b.x, b.y, 7, 0, 7); g.fill(); }
+  }
+  bits.forEach(p => { g.globalAlpha = Math.max(0, p.life); g.fillStyle = "#fff"; g.fillRect(p.x, p.y, 3, 3); });
+  g.globalAlpha = 1;
+  g.fillStyle = "rgba(20,10,30,.72)"; g.fillRect(8, 8, 280, 28);
+  g.fillStyle = "#fff"; g.font = "700 14px ui-rounded, system-ui";
+  g.fillText("wave " + wave + "  score " + score + "  lives " + lives + "  combo " + combo, 16, 28);
   if (lives <= 0) g.fillText("Run over. Reload to draft again.", 12, 48);
 }
 frame();

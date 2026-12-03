@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Bolt Maze</title>
 <style>
-  html,body{margin:0;height:100%;background:#102033;color:#e7f2ff;font:15px system-ui}
+  html,body{margin:0;height:100%;background:#102033 url('art/bolt-bg.jpg') center/cover;color:#e7f2ff;font:15px ui-rounded,system-ui}
   #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
   #grid{display:grid;grid-template-columns:repeat(5,52px);gap:4px}
   button.cell{width:52px;height:52px;border:0;border-radius:8px;background:#1d3a5c;color:#fff;font-size:20px}
@@ -46,7 +46,14 @@ function draw(){
     b.className = "cell";
     const kind = cell(x,y);
     const dirs = ["→","↓","←","↑"];
-    b.textContent = kind === "wall" ? "" : kind === "goal" ? "★" : kind === "gate" ? dirs[gates[key(x,y)]] : (shot && shot.x===x && shot.y===y ? "•" : "");
+    if (kind === "gate" || (shot && shot.x === x && shot.y === y)) {
+      const img = document.createElement("img");
+      img.src = "art/arrow.png"; img.alt = "";
+      img.style.width = "80%"; img.style.pointerEvents = "none";
+      const rot = kind === "gate" ? [0, 90, 180, -90][gates[key(x,y)]] : 0;
+      img.style.transform = "rotate(" + rot + "deg)";
+      b.appendChild(img);
+    } else b.textContent = kind === "goal" ? "★" : "";
     b.style.background = kind === "wall" ? "#0b1726" : kind === "goal" ? "#3dba6a" : "#1d3a5c";
     if (kind === "gate") b.onclick = () => { gates[key(x,y)] = (gates[key(x,y)] + 1) % 4; draw(); };
     grid.append(b);

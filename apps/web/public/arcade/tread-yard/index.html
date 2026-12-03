@@ -16,6 +16,8 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s"></span><button id="hire">RECRUIT</button><button id="gun">GUN</button><button id="wide">EXPAND</button></div>
 <script>
+const BG = new Image(); BG.src = "art/tread-bg.jpg";
+const troop = new Image(); troop.src = "art/soldier.png";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, scrap = 8, guns = 1, crew = 1, base = 90, score = 0, tick = 0;
 const foes = [], shots = [];
@@ -36,10 +38,14 @@ function frame(){
   foes.forEach(f => { f.x -= 0.7 + tick * 0.0002; shots.forEach(s => { if (Math.abs(s.x - f.x) < 12 && Math.abs(s.y - f.y) < 16) { f.hp--; s.x = 9999; } }); });
   for (let i = foes.length - 1; i >= 0; i--) if (foes[i].hp <= 0) { foes.splice(i, 1); scrap += 2; score += 10; hud(); }
   for (let i = foes.length - 1; i >= 0; i--) if (foes[i].x < base) { foes.splice(i, 1); score = Math.max(0, score - 5); hud(); }
-  g.fillStyle = "#142018"; g.fillRect(0, 0, w, h);
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#142018"; g.fillRect(0, 0, w, h); }
   g.fillStyle = "#3e6b45"; g.fillRect(0, 0, base, h);
   g.fillStyle = "#e7ffe8";
-  for (let i = 0; i < crew; i++) g.fillRect(base - 16, 24 + (h - 40) * (i + 1) / (crew + 1), 10, 16);
+  for (let i = 0; i < crew; i++) {
+    const y = 24 + (h - 40) * (i + 1) / (crew + 1);
+    if (troop.complete) g.drawImage(troop, base - 28, y - 20, 36, 48);
+    else g.fillRect(base - 16, y, 10, 16);
+  }
   g.fillStyle = "#f2d16b"; shots.forEach(s => g.fillRect(s.x, s.y, 8, 3));
   g.fillStyle = "#e07a5f"; foes.forEach(f => g.fillRect(f.x, f.y, 16, 16));
   requestAnimationFrame(frame);

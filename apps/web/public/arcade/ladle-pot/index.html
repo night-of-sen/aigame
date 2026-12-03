@@ -15,6 +15,8 @@
 <div id="hud"><b id="order">mushroom</b> · <span id="s">0</span></div>
 <canvas id="c"></canvas>
 <script>
+const BG = new Image(); BG.src = "art/pot-bg.jpg";
+const potArt = [0,1,2,3].map(i => { const im = new Image(); im.src = "art/pot-" + i + ".png"; return im; });
 const c = document.getElementById("c"), g = c.getContext("2d");
 const kinds = ["mushroom", "tofu", "shrimp", "leaf"];
 let w, h, score = 0, order = "mushroom", t = 0;
@@ -37,11 +39,12 @@ function frame(){
       break;
     }
   }
-  g.fillStyle = "#4a140f"; g.fillRect(0,0,w,h);
-  g.fillStyle = "#c4512c"; g.beginPath(); g.ellipse(w/2, h*0.62, w*0.34, h*0.22, 0, 0, 7); g.fill();
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#4a140f"; g.fillRect(0,0,w,h); }
+  if (!BG.complete) { g.fillStyle = "#c4512c"; g.beginPath(); g.ellipse(w/2, h*0.62, w*0.34, h*0.22, 0, 0, 7); g.fill(); }
   g.fillStyle = "#ffb15a";
   for (let i = 0; i < 5; i++) { const y = h*0.5 + Math.sin(t*0.05 + i) * 8; g.beginPath(); g.arc(w*0.3 + i * 40, y, 6, 0, 7); g.fill(); }
-  bits.forEach(b => { const p = pos(b); g.fillStyle = b.k === "shrimp" ? "#ffd1dc" : b.k === "leaf" ? "#b7e38a" : b.k === "tofu" ? "#fff4d6" : "#e8d5b5"; g.beginPath(); g.arc(p.x, p.y, b.r, 0, 7); g.fill(); });
+  const kindIndex = { mushroom: 0, tofu: 1, shrimp: 2, leaf: 3 };
+  bits.forEach(b => { const p = pos(b); const im = potArt[kindIndex[b.k] || 0]; if (im.complete) g.drawImage(im, p.x - b.r, p.y - b.r, b.r * 2, b.r * 2); else { g.fillStyle = "#fff"; g.beginPath(); g.arc(p.x, p.y, b.r, 0, 7); g.fill(); } });
   g.strokeStyle = "#ffe8d2"; g.lineWidth = 4; g.beginPath(); g.arc(ladle.x, ladle.y, 26, 0.2, Math.PI); g.stroke();
   requestAnimationFrame(frame);
 }

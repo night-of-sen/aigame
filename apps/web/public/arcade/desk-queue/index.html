@@ -6,19 +6,21 @@
 <link rel="icon" href="data:,">
 <title>Desk Queue</title>
 <style>
-  html,body{margin:0;height:100%;background:#1b2430;color:#d5e2d2;font:15px/1.45 ui-monospace,monospace}
-  #app{display:flex;flex-direction:column;height:100%}
-  header{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;background:#121922}
-  #log{flex:1;overflow:auto;padding:12px;white-space:pre-wrap}
-  form{display:flex;gap:8px;padding:8px;background:#121922}
-  input{flex:1;min-width:0;background:#0c1218;color:#d5e2d2;border:1px solid #3c4c3a;border-radius:6px;padding:10px;font:inherit}
-  button{background:#d5e2d2;color:#121922;border:0;border-radius:6px;padding:10px 14px;font:inherit}
+  html,body{margin:0;height:100%;background:#1b2430 url('art/desk-bg.jpg') center/cover;color:#d5e2d2;font:15px/1.45 ui-monospace,monospace}
+  #app{display:flex;flex-direction:column;height:100%;padding:12px;gap:8px}
+  header{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;background:rgba(18,25,34,.78);border-radius:16px}
+  header img{width:54px;height:54px;object-fit:contain}
+  #log{flex:1;overflow:auto;padding:12px;white-space:pre-wrap;background:rgba(8,12,16,.82);border:8px solid #c4b08a;border-radius:18px;box-shadow:inset 0 0 24px rgba(0,0,0,.45)}
+  form{display:flex;gap:8px;padding:8px;background:rgba(18,25,34,.78);border-radius:16px}
+  input{flex:1;min-width:0;background:#0c1218;color:#d5e2d2;border:1px solid #3c4c3a;border-radius:12px;padding:10px;font:inherit}
+  button{background:#d5e2d2;color:#121922;border:0;border-radius:12px;padding:10px 14px;font:inherit;box-shadow:0 3px 0 #6d7a68}
+  button:active{transform:translateY(2px)}
   .m{color:#9eb6ff}.bad{color:#ff9b8a}.ok{color:#b6f2a8}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><b>DESK QUEUE</b><span id="meta">shift 90s</span></header>
+  <header><img src="art/manager.png" alt=""><b>DESK QUEUE</b><span id="meta">shift 90s</span></header>
   <div id="log"></div>
   <form id="f"><input id="in" autocomplete="off" placeholder="help, ls, cat, mv, grep, reply"><button>RUN</button></form>
 </div>

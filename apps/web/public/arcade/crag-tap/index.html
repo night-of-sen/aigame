@@ -16,6 +16,8 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s"></span><button id="folk">VILLAGER</button><button id="cat">CATAPULT</button><button id="rest">PRESTIGE</button></div>
 <script>
+const BG = new Image(); BG.src = "art/crag-bg.jpg";
+const rockArt = new Image(); rockArt.src = "art/boulder.png";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, ore = 0, folk = 0, cats = 0, mult = 1, rocks = [];
 function size(){ w = c.width = innerWidth; h = c.height = innerHeight - 48; if (!rocks.length) rocks = [{ x: w/2, y: h/2, r: 70, hp: 40, vx: 0, vy: 0 }]; }
@@ -48,8 +50,12 @@ function frame(){
   if (cats && tick % 45 === 0 && rocks[0]) chip(rocks[0], cats);
   rocks.forEach(r => { r.vy += 0.05; r.x += r.vx; r.y += r.vy; if (r.y > h - r.r) { r.y = h - r.r; r.vy *= -0.3; } r.vx *= 0.99; });
   if (!rocks.length) rocks = [{ x: w/2, y: h/2 - 20, r: 64, hp: 36, vx: 0, vy: 0 }];
-  g.fillStyle = "#241910"; g.fillRect(0, 0, w, h);
-  rocks.forEach(r => { g.fillStyle = "#8d8478"; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.fill(); g.fillStyle = "#241910"; g.fillText(Math.ceil(r.hp), r.x - 6, r.y); });
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#241910"; g.fillRect(0, 0, w, h); }
+  rocks.forEach(r => {
+    if (rockArt.complete) g.drawImage(rockArt, r.x - r.r, r.y - r.r, r.r * 2, r.r * 2);
+    else { g.fillStyle = "#8d8478"; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.fill(); }
+    g.fillStyle = "#fff8ee"; g.fillText(Math.ceil(r.hp), r.x - 6, r.y);
+  });
   requestAnimationFrame(frame);
 }
 frame();

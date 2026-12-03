@@ -16,6 +16,7 @@
 <canvas id="c"></canvas>
 <div id="bar"><span id="s">scrub the pane</span><button id="rinse">RINSE</button><button id="polish">POLISH</button></div>
 <script>
+const BG = new Image(); BG.src = "art/scrub-bg.jpg";
 const c = document.getElementById("c"), g = c.getContext("2d");
 let w, h, stage = "scrub", clean = 0, water = 0, shine = 0, last = null;
 const dirt = [];
@@ -39,8 +40,7 @@ function rub(e){
 document.getElementById("rinse").onclick = () => { if (clean > 18) stage = "rinse"; score(); };
 document.getElementById("polish").onclick = () => { if (water > 15) stage = "polish"; score(); };
 function frame(){
-  g.fillStyle = "#d9e4ea"; g.fillRect(0,0,w,h);
-  g.fillStyle = "#b7d4e4"; g.fillRect(30, 24, w-60, h-48);
+  if (BG.complete) g.drawImage(BG, 0, 0, w, h); else { g.fillStyle = "#d9e4ea"; g.fillRect(0,0,w,h); }
   dirt.forEach(d => { g.fillStyle = "rgba(90,70,40," + d.a + ")"; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); });
   if (water) { g.fillStyle = "rgba(180,220,240," + Math.min(0.45, water/80) + ")"; g.fillRect(30, 24, w-60, h-48); }
   if (shine) { g.fillStyle = "rgba(255,255,255," + Math.min(0.7, shine/50) + ")"; g.fillRect(w*0.55, 40, 40, h*0.4); }
