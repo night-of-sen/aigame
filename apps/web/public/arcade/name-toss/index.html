@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NAME TOSS</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100%;background:#fdf2f8;color:#4a044e;font-family:ui-sans-serif,system-ui,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:16px}
+  .banner{background:#fbcfe8;border-radius:12px;padding:10px 12px;font-weight:800}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  label{flex:1;min-width:140px;display:flex;flex-direction:column;gap:4px;font-weight:700}
+  input{font:inherit;padding:10px;border-radius:10px;border:1px solid #f9a8d4;min-height:44px}
+  .people{display:flex;gap:16px;justify-content:center;margin:16px 0;flex-wrap:wrap}
+  .p{text-align:center}
+  canvas{background:#fff;border-radius:16px;touch-action:manipulation}
+  button{border:0;background:#86198f;color:#fff;border-radius:999px;padding:10px 14px;min-height:44px;font:inherit;font-weight:800;cursor:pointer}
+  button.g{background:#fff;color:#4a044e;border:1px solid #f9a8d4}
+  .cards{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  .card{width:120px;height:150px;border-radius:12px;background:#86198f;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;cursor:pointer;font-weight:700}
+  .card.open{background:#fff;color:#4a044e;border:1px solid #f9a8d4}
+  #pct{font-size:42px;text-align:center;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+  <p class="banner">Just for fun. This is not a real compatibility test, a prediction, or advice.</p>
+  <div class="row">
+    <label>Name A<input id="a" value="Moth"></label>
+    <label>Name B<input id="b" value="Quill"></label>
+  </div>
+  <div class="people">
+    <div class="p"><canvas id="c1" width="140" height="160"></canvas><br>
+      <button class="g" data-who="0" data-k="hue" type="button">Hue</button>
+      <button class="g" data-who="0" data-k="hat" type="button">Hat</button>
+    </div>
+    <div class="p"><canvas id="c2" width="140" height="160"></canvas><br>
+      <button class="g" data-who="1" data-k="hue" type="button">Hue</button>
+      <button class="g" data-who="1" data-k="hat" type="button">Hat</button>
+    </div>
+  </div>
+  <p style="text-align:center"><button id="go" type="button">TOSS THE NAMES</button></p>
+  <div id="pct"></div>
+  <div class="cards" id="cards"></div>
+</main>
+<script>
+(() => {
+  const looks=[{hue:320,hat:0},{hue:200,hat:1}];
+  function hash(s){let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0;}
+  function draw(id, look, name){
+    const c=document.getElementById(id), x=c.getContext('2d');
+    x.clearRect(0,0,140,160);
+    x.fillStyle=`hsl(${look.hue} 55% 55%)`;
+    x.beginPath(); x.arc(70,78,28,0,Math.PI*2); x.fill();
+    x.fillRect(48,100,44,36);
+    if(look.hat){ x.fillStyle='#111'; x.fillRect(46,42,48,12); x.fillRect(58,28,24,16); }
+    x.fillStyle='#1c140f'; x.font='14px system-ui'; x.textAlign='center'; x.fillText(name||'',70,152);
+  }
+  function paint(){ draw('c1', looks[0], document.getElementById('a').value); draw('c2', looks[1], document.getElementById('b').value); }
+  document.querySelectorAll('button.g').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.who;
+    if(b.dataset.k==='hue') looks[i].hue=(looks[i].hue+37)%360;
+    else looks[i].hat=looks[i].hat?0:1;
+    paint();
+  });
+  ['a','b'].forEach(id=>document.getElementById(id).addEventListener('input', paint));
+  const FORT=[
+    'A shared Tuesday. Nothing cosmic.','They both forget umbrellas.','A quiet kitchen win.',
+    'One of them brings snacks.','They argue about a map and laugh.','A letter arrives late and kind.',
+    'They split the last orange.','A song neither can name.'
+  ];
+  document.getElementById('go').onclick=()=>{
+    const A=document.getElementById('a').value.trim()||'A';
+    const B=document.getElementById('b').value.trim()||'B';
+    const key=[A,B].map(s=>s.toLowerCase()).sort().join('|')+'|'+looks[0].hat+looks[1].hat;
+    const pct=hash(key)%101;
+    document.getElementById('pct').textContent=pct+'% · just for fun';
+    const box=document.getElementById('cards'); box.innerHTML='';
+    for(let i=0;i<3;i++){
+      const d=document.createElement('div'); d.className='card'; d.textContent='Flip';
+      const line=FORT[hash(key+'#'+i)%FORT.length];
+      d.onclick=()=>{ d.classList.add('open'); d.textContent=line; };
+      box.appendChild(d);
+    }
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:pct},'*');}catch(e){}
+  };
+  paint();
+})();
+</script>
+</body>
+</html>

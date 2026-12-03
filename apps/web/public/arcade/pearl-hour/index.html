@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>PEARL HOUR</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;background:#0b1220;color:#e2e8f0;font-family:ui-sans-serif,system-ui,sans-serif}
+  #app{height:100%;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;padding:10px;gap:8px;flex-wrap:wrap}
+  .pill{background:#111827;border-radius:999px;padding:6px 10px;font-weight:800}
+  .pill b{color:#f9a8d4}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+  #clam{width:180px;height:120px;border:0;border-radius:0 0 90px 90px;background:#d6d3d1;position:relative;cursor:pointer}
+  #clam i{position:absolute;left:20px;right:20px;top:-28px;height:50px;background:#e7e5e4;border-radius:90px 90px 0 0;display:block}
+  #pearl{width:36px;height:36px;border-radius:50%;margin-top:-18px}
+  #book{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px}
+  .dot{width:28px;height:28px;border-radius:50%;background:#1f2937;border:1px solid #334155}
+  #chat{height:72px;overflow:hidden;font-size:13px;padding:0 12px;color:#94a3b8}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">VIEWERS <b id="view">128</b></div>
+    <div class="pill">HYPE <b id="hype">10</b></div>
+    <div class="pill">No purchases. Just a pretend room.</div>
+  </header>
+  <div id="chat"></div>
+  <div id="stage">
+    <button id="clam" type="button" aria-label="Open clam"><i></i></button>
+    <div id="pearl"></div>
+    <div id="label">Tap the clam</div>
+  </div>
+  <div id="book"></div>
+</div>
+<script>
+(() => {
+  const RAR=[
+    {id:'sand', name:'Sand pearl', color:'#e7e5e4', w:50, hype:1},
+    {id:'cream', name:'Cream pearl', color:'#fde68a', w:28, hype:3},
+    {id:'blush', name:'Blush pearl', color:'#fda4af', w:14, hype:6},
+    {id:'tide', name:'Tide pearl', color:'#67e8f9', w:6, hype:12},
+    {id:'night', name:'Night pearl', color:'#6d28d9', w:2, hype:24}
+  ];
+  const book={}; let viewers=120, hype=10, busy=false;
+  const chat=document.getElementById('chat');
+  function line(t){ const d=document.createElement('div'); d.textContent=t; chat.prepend(d); if(chat.children.length>4) chat.lastChild.remove(); }
+  function roll(){
+    let t=RAR.reduce((s,r)=>s+r.w,0)*Math.random();
+    for(const r of RAR){ t-=r.w; if(t<=0) return r; }
+    return RAR[0];
+  }
+  function renderBook(){
+    const b=document.getElementById('book'); b.innerHTML='';
+    RAR.forEach(r=>{
+      const d=document.createElement('div'); d.className='dot'; d.title=r.name;
+      d.style.background=book[r.id]?r.color:'#1f2937';
+      b.appendChild(d);
+    });
+  }
+  document.getElementById('clam').onclick=()=>{
+    if(busy) return; busy=true;
+    const r=roll(); book[r.id]=(book[r.id]||0)+1;
+    const p=document.getElementById('pearl');
+    p.style.background=r.color;
+    document.getElementById('label').textContent=r.name;
+    hype=Math.min(100, hype+r.hype);
+    viewers+=r.hype*3;
+    line((r.hype>10?'!!! ':'')+'a viewer gasped at a '+r.name);
+    document.getElementById('hype').textContent=hype;
+    document.getElementById('view').textContent=viewers;
+    renderBook();
+    const found=Object.keys(book).length;
+    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:found*20+hype},'*');}catch(e){}
+    setTimeout(()=>{ busy=false; }, 350);
+  };
+  setInterval(()=>{ viewers=Math.max(40, viewers+Math.floor(Math.random()*7)-3); document.getElementById('view').textContent=viewers; hype=Math.max(0,hype-1); document.getElementById('hype').textContent=hype; }, 1500);
+  renderBook();
+})();
+</script>
+</body>
+</html>
