@@ -12,7 +12,8 @@
   header{width:100%;display:flex;justify-content:space-between;padding:10px}
   .pill{background:#1e293b;border-radius:999px;padding:6px 10px;font-weight:800}
   #board{display:grid;gap:6px;padding:12px;touch-action:manipulation}
-  button.cell{width:64px;height:64px;border-radius:12px;border:0;background:#1e293b;color:#fde68a;font-size:28px;cursor:pointer}
+  button.cell{width:64px;height:64px;border-radius:12px;border:0;background:rgba(255,248,230,.35);cursor:pointer;display:grid;place-items:center}
+  button.cell img{width:70%;height:70%;object-fit:contain;pointer-events:none}
   button.cell:disabled{opacity:.25}
 button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
@@ -71,7 +72,11 @@ button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:
     for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
       const b=document.createElement('button'); b.className='cell'; b.type='button';
       const cell=grid[y][x];
-      b.textContent=cell?GLYPH[cell.d]:'';
+      if(cell){
+        const img=document.createElement('img'); img.src='art/arrow.png'; img.alt='';
+        img.style.transform='rotate(' + ({R:0,D:90,L:180,U:-90}[cell.d]) + 'deg)';
+        b.appendChild(img);
+      }
       b.disabled=!cell;
       b.onclick=()=>{
         if(!clearPath(x,y)) { b.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:180}); return; }

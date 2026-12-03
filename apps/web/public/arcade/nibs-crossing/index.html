@@ -39,6 +39,8 @@ button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:
 (() => {
 
   const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  const bird=new Image(); bird.src='art/nib.png';
+  const fishArt=new Image(); fishArt.src='art/fish.png';
   function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
   function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
   document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
@@ -61,9 +63,9 @@ button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:
     if(!paintScene(w,h)){ctx.fillStyle='#075985'; ctx.fillRect(0,0,w,h);}
     ctx.fillStyle='#fde68a'; ctx.fillRect(w*0.4, h*0.35, w*0.2, h*0.3);
     ctx.fillStyle='#fff'; ctx.fillRect(marker*w, h*0.2, 8, h*0.6);
-    ctx.fillStyle='#e0f2fe'; ctx.font='24px system-ui'; ctx.fillText('Nib', 24, h-20);
-    ctx.beginPath(); ctx.arc(70, h*0.45, 28, 0, Math.PI*2); ctx.fillStyle='#f8fafc'; ctx.fill();
-    ctx.fillStyle='#0f172a'; ctx.beginPath(); ctx.arc(80, h*0.42, 4, 0, Math.PI*2); ctx.fill();
+    if(bird.complete) ctx.drawImage(bird, 24, h*0.28, 70, 100);
+    else { ctx.beginPath(); ctx.arc(70, h*0.45, 28, 0, Math.PI*2); ctx.fillStyle='#f8fafc'; ctx.fill(); }
+    if(fish>0 && fishArt.complete) ctx.drawImage(fishArt, w*0.62, h*0.55, 70, 36);
   }
   function frame(){
     if(casting){ marker+=dir*0.012; if(marker>0.92||marker<0.02) dir*=-1; }

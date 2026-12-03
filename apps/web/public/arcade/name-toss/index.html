@@ -55,14 +55,18 @@ button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:
 
   const looks=[{hue:320,hat:0},{hue:200,hat:1}];
   function hash(s){let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0;}
+  const busts=[new Image(), new Image()];
+  busts[0].src='art/bust-a.png'; busts[1].src='art/bust-b.png';
   function draw(id, look, name){
     const c=document.getElementById(id), x=c.getContext('2d');
+    const who=id==='c2'?1:0;
     x.clearRect(0,0,140,160);
-    x.fillStyle=`hsl(${look.hue} 55% 55%)`;
-    x.beginPath(); x.arc(70,78,28,0,Math.PI*2); x.fill();
-    x.fillRect(48,100,44,36);
-    if(look.hat){ x.fillStyle='#111'; x.fillRect(46,42,48,12); x.fillRect(58,28,24,16); }
-    x.fillStyle='#1c140f'; x.font='14px system-ui'; x.textAlign='center'; x.fillText(name||'',70,152);
+    const img=busts[who];
+    if(img.complete && img.naturalWidth){
+      x.save(); x.filter='hue-rotate('+look.hue+'deg)';
+      x.drawImage(img, 18, 8, 104, 120); x.restore();
+    }
+    x.fillStyle='#1c140f'; x.font='700 14px ui-rounded,system-ui'; x.textAlign='center'; x.fillText(name||'',70,152);
   }
   function paint(){ draw('c1', looks[0], document.getElementById('a').value); draw('c2', looks[1], document.getElementById('b').value); }
   document.querySelectorAll('button.g').forEach(b=>b.onclick=()=>{

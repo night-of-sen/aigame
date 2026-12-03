@@ -13,7 +13,9 @@
   .pill{background:rgba(0,0,0,.3);border-radius:999px;padding:6px 10px;font-weight:800}
   #tree{flex:1;border:0;background:transparent;color:#f0fdf4;font:inherit;font-size:28px;font-weight:900;cursor:pointer}
   #bag{display:flex;gap:6px;flex-wrap:wrap;padding:8px;min-height:72px}
-  .axe{border:0;background:#fde68a;color:#1c1408;border-radius:12px;padding:8px;font-weight:800;min-height:44px;cursor:pointer}
+  .axe{border:0;background:rgba(255,248,230,.85);color:#1c1408;border-radius:16px;padding:6px;font-weight:800;min-height:84px;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+  .axe img{width:64px;height:64px;object-fit:contain;pointer-events:none}
+  #tree{font-size:0;background:url('art/bg.jpg') center 30%/cover}
 button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
@@ -47,7 +49,9 @@ button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:
     bag.forEach(a=>counts[a]=(counts[a]||0)+1);
     Object.keys(counts).forEach(k=>{
       const b=document.createElement('button'); b.className='axe';
-      b.textContent=`${NAMES[k]||'Axe'} ×${counts[k]}`;
+      const img=document.createElement('img'); img.src='art/axe-'+( (+k)%3 )+'.png'; img.alt='';
+      b.appendChild(img);
+      b.append(NAMES[k]||'Axe', ' ×'+counts[k]);
       b.onclick=()=>{
         if(counts[k]>=3){
           for(let i=0,removed=0;i<bag.length && removed<3;){ if(bag[i]===+k){ bag.splice(i,1); removed++; } else i++; }

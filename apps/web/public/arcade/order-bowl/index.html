@@ -7,89 +7,110 @@
 <link rel="icon" href="data:,">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;height:100%;overflow:hidden;background:#f4efe6 url('art/bg.jpg') center/cover fixed;color:#2a2118;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
-  #app{height:100%;display:flex;flex-direction:column}
-  header{display:flex;justify-content:space-between;padding:10px;gap:8px}
-  .pill{background:#fff;border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
-  .pill b{color:#9a3412}
-  #stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px} #bowl,#order{background:rgba(255,250,244,.88);border-radius:16px;padding:8px 12px}
-  #bowl{width:min(280px,70vw);height:140px;border:8px solid #c4a574;border-bottom-width:16px;border-radius:0 0 80px 80px;background:#fffaf3;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:4px;padding:8px}
-  .ing{width:min(30%,140px);min-height:64px;border:0;border-radius:16px;font:inherit;font-weight:800;cursor:pointer}
-  #row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  button.go{border:0;background:#2a2118;color:#fff;border-radius:999px;padding:12px 18px;font:inherit;font-weight:800;min-height:44px;cursor:pointer}
-button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1810;color:#2a2118;font-family:ui-rounded,"Segoe UI",system-ui,sans-serif;touch-action:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  @media (prefers-reduced-motion: reduce){ canvas{image-rendering:auto} }
+</style>
 </head>
 <body>
-<div id="app">
-  <header>
-    <div class="pill">TIPS <b id="tips">0</b></div>
-    <div class="pill" id="order">Loading order</div>
-  </header>
-  <div id="stage">
-    <div id="bowl"></div>
-    <div id="row"></div>
-    <button class="go" id="serve" type="button">SERVE</button>
-    <div id="msg"></div>
-  </div>
-</div>
+<canvas id="c"></canvas>
 <script>
 (() => {
-
-  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
-  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
-  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
-  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
-
-  const ITEMS=[
-    {id:'rice',name:'Rice',g:180,price:3,color:'#f5f0e6'},
-    {id:'broth',name:'Broth',g:220,price:4,color:'#e7c27a'},
-    {id:'greens',name:'Greens',g:60,price:2,color:'#86efac'},
-    {id:'egg',name:'Egg',g:50,price:2,color:'#fde68a'},
-    {id:'tofu',name:'Tofu',g:90,price:3,color:'#fff'},
-    {id:'chili',name:'Chili',g:15,price:1,color:'#f87171'}
-  ];
-  let tips=0, order=null, picks=[];
-  const row=document.getElementById('row'), bowl=document.getElementById('bowl');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const bg = new Image(); bg.src = 'art/bg.jpg';
+  const foods = ['rice','broth','greens','egg','tofu','chili'].map((id,i) => {
+    const img = new Image(); img.src = 'art/food-'+i+'.png';
+    return { id, name: ['Rice','Broth','Greens','Egg','Tofu','Chili'][i], g:[180,220,60,50,90,15][i], price:[3,4,2,2,3,1][i], img };
+  });
+  let W=800,H=600, tips=0, order=null, picks=[], msg='Add by eye. Numbers stay hidden.', flash=0, bits=[];
+  function resize(){
+    const r=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.floor(W*dpr); canvas.height=Math.floor(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize);
+  function tone(f){
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume();
+    const o=a.createOscillator(), g=a.createGain();
+    o.type='triangle'; o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.08,a.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.18);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.2);
+  }
   function next(){
     const mode=Math.random()<0.5?'weight':'price';
-    const n=2+Math.floor(Math.random()*3);
     const chosen=[];
-    while(chosen.length<n){ const it=ITEMS[Math.floor(Math.random()*ITEMS.length)]; if(!chosen.includes(it)) chosen.push(it); }
+    while(chosen.length<2+Math.floor(Math.random()*3)){ const it=foods[Math.floor(Math.random()*foods.length)]; if(!chosen.includes(it)) chosen.push(it); }
     const target=chosen.reduce((s,it)=>s+(mode==='weight'?it.g:it.price),0);
-    order={mode, target, name:['Auntie Lin','Porter Jo','Kid with a book','Night clerk'][Math.floor(Math.random()*4)]};
-    picks=[];
-    document.getElementById('order').textContent=order.name+' wants about '+(mode==='weight'?target+' g':'$'+target);
-    document.getElementById('msg').textContent='Add by eye. Sizes hint, numbers stay hidden.';
-    draw();
+    order={mode,target,name:['Auntie Lin','Porter Jo','Kid with a book','Night clerk'][Math.floor(Math.random()*4)]};
+    picks=[]; msg='Add by eye. Numbers stay hidden.';
+  }
+  function layoutButtons(){
+    const n=foods.length, gap=8, w=Math.min(92,(W-40)/n-gap);
+    return foods.map((it,i)=>({it, x: (W - n*(w+gap))/2 + i*(w+gap), y: H-w-28, w, h:w}));
+  }
+  function serveBtn(){ return {x:W/2-70, y:H*0.62, w:140, h:48}; }
+  function hit(p,b){ return p.x>b.x && p.x<b.x+b.w && p.y>b.y && p.y<b.y+b.h; }
+  function burst(x,y,color){
+    if(reduce) return;
+    for(let i=0;i<10;i++) bits.push({x,y,vx:(Math.random()-0.5)*4,vy:-1-Math.random()*3,life:0.7,color});
   }
   function draw(){
-    bowl.innerHTML='';
-    picks.forEach(it=>{
-      const d=document.createElement('div');
-      d.textContent=it.name;
-      d.style.cssText=`background:${it.color};border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700`;
-      bowl.appendChild(d);
+    if(bg.complete && bg.naturalWidth) ctx.drawImage(bg,0,0,W,H);
+    else { ctx.fillStyle='#3a2418'; ctx.fillRect(0,0,W,H); }
+    ctx.fillStyle='rgba(255,248,236,.88)';
+    round(16,14,Math.min(420,W-32),44,16); ctx.fill();
+    ctx.fillStyle='#2a2118'; ctx.font='800 15px ui-rounded,system-ui'; ctx.textAlign='left';
+    ctx.fillText('TIPS '+tips, 28, 42);
+    ctx.textAlign='right';
+    ctx.fillText(order.name+' · about '+(order.mode==='weight'?order.target+' g':'$'+order.target), Math.min(420,W-16)-8, 42);
+    const spots=[[0.42,0.48],[0.52,0.5],[0.47,0.56],[0.38,0.55],[0.56,0.44],[0.5,0.42]];
+    picks.forEach((it,i)=>{
+      const s=spots[i%spots.length];
+      const size=64+ (it.g/220)*28;
+      if(it.img.complete) ctx.drawImage(it.img, W*s[0]-size/2, H*s[1]-size/2, size, size);
     });
+    layoutButtons().forEach(b=>{
+      ctx.save();
+      ctx.shadowColor='rgba(0,0,0,.28)'; ctx.shadowBlur=8; ctx.shadowOffsetY=3;
+      if(b.it.img.complete) ctx.drawImage(b.it.img, b.x, b.y, b.w, b.h);
+      ctx.restore();
+    });
+    const s=serveBtn();
+    ctx.fillStyle='#2a2118'; round(s.x,s.y,s.w,s.h,24); ctx.fill();
+    ctx.fillStyle='#fff8ee'; ctx.textAlign='center'; ctx.font='800 16px ui-rounded,system-ui';
+    ctx.fillText('SERVE', s.x+s.w/2, s.y+30);
+    ctx.fillStyle='rgba(255,248,236,.9)'; ctx.font='700 14px ui-rounded,system-ui';
+    ctx.fillText(msg, W/2, s.y+s.h+22);
+    bits.forEach(p=>{ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,4,0,7); ctx.fill(); });
+    ctx.globalAlpha=1;
   }
-  ITEMS.forEach(it=>{
-    const b=document.createElement('button');
-    b.className='ing'; b.style.background=it.color;
-    b.textContent=it.name;
-    b.style.transform=`scale(${0.85+it.g/300})`;
-    b.onclick=()=>{ picks.push(it); draw(); };
-    row.appendChild(b);
+  function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function pos(e){const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener('pointerdown', e=>{
+    const p=pos(e);
+    const b=layoutButtons().find(b=>hit(p,b));
+    if(b){ picks.push(b.it); tone(420+picks.length*40); burst(b.x+b.w/2,b.y, '#fff'); return; }
+    const s=serveBtn();
+    if(hit(p,s)){
+      const got=picks.reduce((n,it)=>n+(order.mode==='weight'?it.g:it.price),0);
+      const err=Math.abs(got-order.target)/order.target;
+      const tip=err<0.08?12:err<0.18?7:err<0.35?3:0;
+      tips+=tip; msg=tip?`Close enough. Tip ${tip}.`:'Too far. No tip.';
+      tone(tip?660:220); burst(s.x+s.w/2,s.y, tip?'#f6c453':'#e07a5f');
+      try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:tips},'*');}catch(err){}
+      setTimeout(next, 700);
+    }
   });
-  document.getElementById('serve').onclick=()=>{
-    const got=picks.reduce((s,it)=>s+(order.mode==='weight'?it.g:it.price),0);
-    const err=Math.abs(got-order.target)/order.target;
-    const tip=err<0.08?12:err<0.18?7:err<0.35?3:0;
-    tips+=tip;
-    document.getElementById('tips').textContent=tips;
-    document.getElementById('msg').textContent=tip?`Close enough. Tip ${tip}.`:'Too far. No tip.';
-    try{parent.postMessage({source:'synthplay-sdk',type:'SCORE',score:tips},'*');}catch(e){}
-    setTimeout(next, 700);
-  };
-  next();
+  function frame(){
+    bits=bits.filter(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.08; p.life-=0.02; return p.life>0; });
+    draw(); requestAnimationFrame(frame);
+  }
+  resize(); next(); requestAnimationFrame(frame);
 })();
 </script>
 </body>
