@@ -455,6 +455,62 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave7_original_8_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      // Wave 8: purr press, daily OCD bench, pebble miner, jelly orchard
+      const wave8Flag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'seed_wave8_four_minigames_v1'`;
+      if (wave8Flag.length === 0) {
+        const seed = getDefaultStoreSnapshot();
+        const wave8Ids = new Set(["gm-040", "gm-041", "gm-042", "gm-043"]);
+        const wave8 = seed.games.filter((g) => wave8Ids.has(g.id));
+        for (const g of wave8) {
+          await sql`
+            INSERT INTO sp_games (id, slug, title, title_zh, tagline, tagline_zh, translations, creator_id, creator_name, creator_country_code, play_type, category, is_ai_created, ai_tools, ai_prompt_note, cover_image, accent_color, status, total_valid_plays, plays_24h, rating, country_plays, sandbox_html, sandbox_url, security_score, security_verdict, creator_tip_url, published_at)
+            VALUES (${g.id}, ${g.slug}, ${g.title}, ${g.titleZh}, ${g.tagline}, ${g.taglineZh}, ${sql.json((g.translations || {}) as unknown as postgres.JSONValue)}, ${g.creatorId}, ${g.creatorName}, ${g.creatorCountryCode}, ${g.playType}, ${g.category}, ${g.isAiCreated}, ${sql.json(g.aiTools)}, ${g.aiPromptNote}, ${g.coverImage}, ${g.accentColor}, ${g.status}, ${g.totalValidPlays}, ${g.plays24h}, ${g.rating}, ${sql.json(g.countryPlays)}, ${g.sandboxHtml ?? null}, ${g.sandboxUrl ?? null}, ${g.securityScore}, ${g.securityVerdict}, ${g.creatorTipUrl ?? null}, ${g.publishedAt})
+            ON CONFLICT (id) DO UPDATE SET
+              sandbox_url = EXCLUDED.sandbox_url,
+              cover_image = EXCLUDED.cover_image,
+              title = EXCLUDED.title,
+              title_zh = EXCLUDED.title_zh,
+              tagline = EXCLUDED.tagline,
+              tagline_zh = EXCLUDED.tagline_zh,
+              translations = EXCLUDED.translations,
+              category = EXCLUDED.category,
+              status = EXCLUDED.status,
+              play_type = EXCLUDED.play_type,
+              ai_tools = EXCLUDED.ai_tools,
+              ai_prompt_note = EXCLUDED.ai_prompt_note
+          `;
+        }
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave8_four_minigames_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
+      // Wave 9: fiber bench, roost stroke, gravy alley, rink loaf
+      const wave9Flag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'seed_wave9_four_minigames_v1'`;
+      if (wave9Flag.length === 0) {
+        const seed = getDefaultStoreSnapshot();
+        const wave9Ids = new Set(["gm-044", "gm-045", "gm-046", "gm-047"]);
+        const wave9 = seed.games.filter((g) => wave9Ids.has(g.id));
+        for (const g of wave9) {
+          await sql`
+            INSERT INTO sp_games (id, slug, title, title_zh, tagline, tagline_zh, translations, creator_id, creator_name, creator_country_code, play_type, category, is_ai_created, ai_tools, ai_prompt_note, cover_image, accent_color, status, total_valid_plays, plays_24h, rating, country_plays, sandbox_html, sandbox_url, security_score, security_verdict, creator_tip_url, published_at)
+            VALUES (${g.id}, ${g.slug}, ${g.title}, ${g.titleZh}, ${g.tagline}, ${g.taglineZh}, ${sql.json((g.translations || {}) as unknown as postgres.JSONValue)}, ${g.creatorId}, ${g.creatorName}, ${g.creatorCountryCode}, ${g.playType}, ${g.category}, ${g.isAiCreated}, ${sql.json(g.aiTools)}, ${g.aiPromptNote}, ${g.coverImage}, ${g.accentColor}, ${g.status}, ${g.totalValidPlays}, ${g.plays24h}, ${g.rating}, ${sql.json(g.countryPlays)}, ${g.sandboxHtml ?? null}, ${g.sandboxUrl ?? null}, ${g.securityScore}, ${g.securityVerdict}, ${g.creatorTipUrl ?? null}, ${g.publishedAt})
+            ON CONFLICT (id) DO UPDATE SET
+              sandbox_url = EXCLUDED.sandbox_url,
+              cover_image = EXCLUDED.cover_image,
+              title = EXCLUDED.title,
+              title_zh = EXCLUDED.title_zh,
+              tagline = EXCLUDED.tagline,
+              tagline_zh = EXCLUDED.tagline_zh,
+              translations = EXCLUDED.translations,
+              category = EXCLUDED.category,
+              status = EXCLUDED.status,
+              play_type = EXCLUDED.play_type,
+              ai_tools = EXCLUDED.ai_tools,
+              ai_prompt_note = EXCLUDED.ai_prompt_note
+          `;
+        }
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave9_four_minigames_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       // Curation pass: upgrade gm-015 to 3D Volumetric Shell-Fur & archive low-visual prototype games to draft
       const curateFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'curate_3d_fur_and_archive_prototypes_v1'`;
       if (curateFlag.length === 0) {

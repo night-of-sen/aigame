@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>ROOST STROKE</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#1d160f; color:#2a2118; font-family:ui-sans-serif, system-ui, sans-serif; touch-action:none; }
+  #app { height:100%; display:flex; flex-direction:column; background:radial-gradient(circle at 50% 40%, #f3e2c4, #e7c99a 70%, #c9a36e); }
+  header, footer { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 10px; }
+  header { justify-content:space-between; }
+  footer { justify-content:center; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
+  canvas { flex:1; width:100%; min-height:0; touch-action:none; }
+  .pill { background:rgba(255,248,236,.9); border-radius:999px; padding:6px 12px; font-weight:750; font-size:13px; }
+  .pill b { color:#b45309; }
+  button { border:0; border-radius:999px; min-height:36px; padding:8px 12px; font:inherit; font-weight:800; cursor:pointer; background:rgba(255,248,236,.92); color:#2a2118; }
+  button.on { background:#2a2118; color:#fff6e8; }
+  input[type=range] { width:110px; accent-color:#b45309; }
+  #toast { position:fixed; left:50%; top:64px; transform:translateX(-50%); font-weight:900; letter-spacing:.14em; color:#9a3412; opacity:0; pointer-events:none; font-size:22px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">ROOST STROKE <b id="score">0</b></div>
+    <div class="pill">CROW <b id="crow">0%</b></div>
+    <div class="pill" id="mood">calm</div>
+  </header>
+  <canvas id="c"></canvas>
+  <footer>
+    <label class="pill">SIZE <input id="size" type="range" min="70" max="150" value="100"></label>
+    <span id="breeds"></span>
+  </footer>
+</div>
+<div id="toast">CROW</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const crowEl = document.getElementById('crow');
+  const moodEl = document.getElementById('mood');
+  const toast = document.getElementById('toast');
+  const BREEDS = [
+    { id:'copper', name:'Copper', body:'#e08a3c', wing:'#f2c14e', tail:'#6b2b12', comb:'#d62828', speck:null },
+    { id:'ink', name:'Ink', body:'#2e2b33', wing:'#4c4852', tail:'#111014', comb:'#c1121f', speck:'#f4f1ea' },
+    { id:'butter', name:'Butter', body:'#f4e4b0', wing:'#fff6d4', tail:'#e2b656', comb:'#e07a5f', speck:null },
+    { id:'slate', name:'Slate', body:'#6d7c93', wing:'#b7c4d4', tail:'#243044', comb:'#e63946', speck:null },
+    { id:'snow', name:'Snow', body:'#f7f4ef', wing:'#ffffff', tail:'#d9d0c4', comb:'#e76f51', speck:null },
+    { id:'ember', name:'Ember', body:'#8d3c2a', wing:'#c4623a', tail:'#ffb703', comb:'#9b2226', speck:'#ffd6a5' }
+  ];
+  let breed = BREEDS[0];
+  let W = 800, H = 600, dpr = 1;
+  let scale = 1;
+  let score = 0, reported = 0, crow = 0;
+  let puff = 0, bob = 0, crowing = 0;
+  let feathers = [], tail = [];
+  let pointer = { x:0, y:0, down:false, id:null, px:0, py:0 };
+  let audio = null;
+
+  function layout() {
+    feathers = [];
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      feathers.push({ a, press:0, vel:0, len: 0.55 + (i % 3) * 0.12, side: Math.cos(a) });
+    }
+    tail = [];
+    for (let i = 0; i < 7; i++) {
+      const ang = Math.PI * 0.55 + (i / 6) * Math.PI * 0.9;
+      const chain = [];
+      for (let k = 0; k < 4; k++) chain.push({ x:0, y:0, px:0, py:0 });
+      tail.push({ ang, chain, press:0 });
+    }
+  }
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(2, r.width); H = Math.max(2, r.height);
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layout();
+  }
+  addEventListener('resize', resize);
+
+  function tone(f, dur, type, vol, slide) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audio) audio = new AC();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime;
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function cluck() {
+    tone(180 + Math.random() * 40, 0.07, 'square', 0.04, 60);
+    tone(420, 0.05, 'triangle', 0.03, -80);
+  }
+  function crowCall() {
+    tone(330, 0.18, 'sawtooth', 0.05, 40);
+    tone(440, 0.22, 'square', 0.04, 90);
+    tone(554, 0.34, 'triangle', 0.05, -20);
+  }
+  function report() {
+    const n = Math.floor(score);
+    if (n < reported + 12) return;
+    reported = n;
+    try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score:n }, '*'); } catch (e) {}
+  }
+
+  function center() { return { x: W * 0.5, y: H * 0.52 }; }
+  function bodyR() { return Math.min(W, H) * 0.16 * scale * (1 + puff * 0.18); }
+
+  function step(dt) {
+    const c = center();
+    const R = bodyR();
+    puff += (0 - puff) * Math.min(1, dt * 2.2);
+    if (crowing > 0) { crowing -= dt; bob = Math.sin((0.6 - crowing) * 18) * 6; }
+    else bob *= 0.9;
+    const speed = pointer.down ? Math.hypot(pointer.x - pointer.px, pointer.y - pointer.py) : 0;
+    if (pointer.down) {
+      const hx = pointer.x - c.x, hy = pointer.y - (c.y + bob);
+      const head = hy < -R * 0.45 && Math.abs(hx) < R * 0.7;
+      for (const f of feathers) {
+        const fx = Math.cos(f.a) * R * 0.85;
+        const fy = Math.sin(f.a) * R * 0.7;
+        const d = Math.hypot(pointer.x - (c.x + fx), pointer.y - (c.y + fy));
+        if (d < R * 0.55) {
+          f.vel += (0.9 - f.press) * 8;
+          f.press = Math.min(1, f.press + dt * 6);
+          score += dt * 18;
+        }
+      }
+      for (const t of tail) {
+        const last = t.chain[t.chain.length - 1];
+        if (Math.hypot(pointer.x - last.x, pointer.y - last.y) < 36) {
+          last.x += (pointer.x - last.x) * 0.35;
+          last.y += (pointer.y - last.y) * 0.35;
+          t.press = 1;
+          score += dt * 10;
+        }
+      }
+      if (head) {
+        crow += dt * 0.55;
+        moodEl.textContent = 'preening the comb';
+      } else if (speed > 18) {
+        puff = Math.min(1, puff + dt * 3);
+        moodEl.textContent = 'puffed up';
+      } else moodEl.textContent = 'clucking';
+      if (crow >= 1 && crowing <= 0) {
+        crow = 0; crowing = 0.7; puff = 1; crowCall();
+        toast.style.opacity = '1';
+        setTimeout(() => { toast.style.opacity = '0'; }, 700);
+        score += 40;
+      }
+    } else moodEl.textContent = crowing > 0 ? 'crowing' : 'calm';
+    for (const f of feathers) {
+      f.vel += (0 - f.press) * 18 * dt;
+      f.vel *= 0.86;
+      f.press = Math.max(0, f.press + f.vel * dt);
+    }
+    for (const t of tail) {
+      t.press = Math.max(0, t.press - dt * 0.8);
+      let prev = {
+        x: c.x + Math.cos(t.ang) * R * 0.2,
+        y: c.y + Math.sin(t.ang) * R * 0.15 + R * 0.35
+      };
+      // anchor the fan behind the bird (screen-down is the tail in this top view)
+      prev = { x: c.x + Math.cos(t.ang) * R * 0.15, y: c.y + R * 0.55 };
+      const spread = (t.ang - Math.PI) * R * 0.9;
+      for (let k = 0; k < t.chain.length; k++) {
+        const p = t.chain[k];
+        const tx = prev.x + spread * 0.08 + (k + 1) * Math.cos(t.ang) * 16 * (1 - t.press * 0.25);
+        const ty = prev.y + (k + 1) * 18;
+        if (!(pointer.down && k === t.chain.length - 1 && Math.hypot(pointer.x - p.x, pointer.y - p.y) < 36)) {
+          p.x += (tx - p.x) * 0.35;
+          p.y += (ty - p.y) * 0.35;
+        }
+        prev = p;
+      }
+    }
+    crowEl.textContent = Math.round(Math.min(1, crow) * 100) + '%';
+    scoreEl.textContent = Math.floor(score).toLocaleString();
+    report();
+    pointer.px = pointer.x; pointer.py = pointer.y;
+  }
+
+  function quill(x, y, ang, len, width, color, press) {
+    const lift = (1 - press);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.scale(1, 0.45 + lift * 0.55);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(width, len * 0.45, 0, len);
+    ctx.quadraticCurveTo(-width, len * 0.45, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40,24,16,.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, len * 0.92); ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    const c = center();
+    const R = bodyR();
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(120,78,32,.18)';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + 8, R * 2.4, R * 1.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,60,20,.25)';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 2.6, R * 2.05, 0, 0, Math.PI * 2); ctx.stroke();
+
+    for (const t of tail) {
+      const tip = t.chain[t.chain.length - 1];
+      const ang = Math.atan2(tip.y - (c.y + R * 0.2), tip.x - c.x);
+      const len = Math.max(36, Math.hypot(tip.x - c.x, tip.y - (c.y + R * 0.3)));
+      quill(c.x + Math.cos(ang) * R * 0.2, c.y + R * 0.35, ang - Math.PI / 2, len, 11, breed.tail, t.press);
+    }
+    for (const f of feathers) {
+      if (Math.sin(f.a) < -0.15) continue;
+      const x = c.x + Math.cos(f.a) * R * 0.78;
+      const y = c.y + Math.sin(f.a) * R * 0.55;
+      quill(x, y, f.a - Math.PI / 2, R * f.len * (1.15 - f.press * 0.65), 9, breed.wing, f.press);
+    }
+
+    ctx.fillStyle = breed.body;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + bob * 0.2, R * 0.92, R * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,24,16,.25)'; ctx.lineWidth = 2; ctx.stroke();
+    if (breed.speck) {
+      ctx.fillStyle = breed.speck;
+      for (let i = 0; i < 10; i++) {
+        const a = i * 1.7, rr = R * (0.2 + (i % 4) * 0.12);
+        ctx.beginPath(); ctx.arc(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * 0.7, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath(); ctx.ellipse(c.x - R * 0.2, c.y - R * 0.2, R * 0.28, R * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
+
+    const headY = c.y - R * 0.72 + bob;
+    ctx.fillStyle = breed.body;
+    ctx.beginPath(); ctx.ellipse(c.x, headY, R * 0.42, R * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = breed.comb;
+    ctx.beginPath();
+    ctx.moveTo(c.x - R * 0.18, headY - R * 0.18);
+    ctx.quadraticCurveTo(c.x - R * 0.22, headY - R * 0.55, c.x - R * 0.05, headY - R * 0.28);
+    ctx.quadraticCurveTo(c.x, headY - R * 0.62, c.x + R * 0.08, headY - R * 0.26);
+    ctx.quadraticCurveTo(c.x + R * 0.24, headY - R * 0.5, c.x + R * 0.16, headY - R * 0.16);
+    ctx.fill();
+    ctx.fillStyle = '#f4d35e';
+    ctx.beginPath();
+    ctx.moveTo(c.x - 4, headY + R * 0.08);
+    ctx.lineTo(c.x + R * 0.28, headY + R * 0.16);
+    ctx.lineTo(c.x - 2, headY + R * 0.24);
+    ctx.closePath(); ctx.fill();
+    const eyeOpen = crowing > 0.3 ? 0.2 : 1;
+    ctx.fillStyle = '#1c140f';
+    ctx.beginPath(); ctx.ellipse(c.x - R * 0.16, headY, 3.2, 3.2 * eyeOpen + 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c.x + R * 0.1, headY, 3.2, 3.2 * eyeOpen + 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = breed.comb;
+    ctx.beginPath(); ctx.ellipse(c.x - R * 0.12, headY + R * 0.22, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  let lastCluck = 0;
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000); last = now;
+    if (pointer.down && now - lastCluck > 180) { cluck(); lastCluck = now; }
+    step(dt); draw();
+    requestAnimationFrame(frame);
+  }
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointer.down = true; pointer.id = e.pointerId; pos(e); pointer.px = pointer.x; pointer.py = pointer.y;
+    cluck();
+  });
+  canvas.addEventListener('pointermove', (e) => { if (pointer.down && e.pointerId === pointer.id) pos(e); });
+  function up(e) { if (e.pointerId === pointer.id) { pointer.down = false; pointer.id = null; } }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  document.getElementById('size').addEventListener('input', (e) => { scale = Number(e.target.value) / 100; });
+  const holder = document.getElementById('breeds');
+  BREEDS.forEach((b, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = b.name.toUpperCase();
+    btn.style.background = i === 0 ? '#2a2118' : b.body;
+    btn.style.color = i === 0 ? '#fff' : '#2a2118';
+    btn.addEventListener('click', () => {
+      breed = b;
+      [...holder.children].forEach((el, j) => {
+        el.style.background = j === i ? '#2a2118' : BREEDS[j].body;
+        el.style.color = j === i ? '#fff' : '#2a2118';
+      });
+    });
+    holder.appendChild(btn);
+  });
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

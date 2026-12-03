@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>FIBER BENCH</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#16130f; color:#241c16; font-family:ui-sans-serif, system-ui, sans-serif; touch-action:none; }
+  #app { height:100%; display:flex; flex-direction:column; background:linear-gradient(#efe4d4, #d9c7ae); }
+  header, footer { display:flex; gap:8px; align-items:center; padding:8px 10px; flex-wrap:wrap; }
+  header { justify-content:space-between; }
+  footer { justify-content:center; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
+  canvas { flex:1; width:100%; min-height:0; touch-action:none; cursor:grab; }
+  canvas:active { cursor:grabbing; }
+  .pill { background:rgba(255,250,244,.88); border-radius:999px; padding:6px 12px; font-weight:750; font-size:13px; }
+  .pill b { color:#9a3412; }
+  button { border:0; background:rgba(255,250,244,.92); color:#241c16; border-radius:999px; padding:8px 12px; font:inherit; font-weight:800; letter-spacing:.04em; cursor:pointer; min-height:36px; }
+  button.on { background:#241c16; color:#f6efe6; }
+  #toast { position:fixed; left:50%; bottom:78px; transform:translateX(-50%); background:#241c16; color:#fff; border-radius:999px; padding:8px 14px; opacity:0; transition:opacity .2s; pointer-events:none; font-size:13px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">FIBER BENCH <b id="stat">0</b></div>
+    <div class="pill" id="hint">Drag to pull · flick to rub · two fingers to pinch</div>
+  </header>
+  <canvas id="c"></canvas>
+  <footer id="bar"></footer>
+</div>
+<div id="toast"></div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const statEl = document.getElementById('stat');
+  const hintEl = document.getElementById('hint');
+  const bar = document.getElementById('bar');
+  const toast = document.getElementById('toast');
+  const FABRICS = {
+    silk:  { name:'Silk',  stiff:0.82, tear:1.32, grav:90,  color:'#f6e7c1', accent:'#fffaf0', kind:'silk' },
+    knit:  { name:'Knit',  stiff:0.38, tear:2.35, grav:160, color:'#d4534e', accent:'#f3b4ae', kind:'knit' },
+    denim: { name:'Denim', stiff:0.96, tear:1.85, grav:210, color:'#35557a', accent:'#8eafd2', kind:'denim' },
+    mesh:  { name:'Mesh',  stiff:0.66, tear:1.16, grav:70,  color:'#d5e7f6', accent:'#ffffff', kind:'mesh' },
+    linen: { name:'Linen', stiff:0.6,  tear:1.58, grav:150, color:'#e7d3b0', accent:'#f7efe0', kind:'linen' }
+  };
+  const FORMS = [
+    { id:'swatch', name:'Swatch' },
+    { id:'banner', name:'Banner' },
+    { id:'curtain', name:'Curtain' },
+    { id:'cloth', name:'Tablecloth' }
+  ];
+  let fabric = 'silk', form = 'swatch';
+  let W = 800, H = 600, dpr = 1;
+  let cols = 22, rows = 15;
+  let pts = [], links = [], frays = [];
+  let grabs = new Map();
+  let score = 0, reported = 0, time = 0;
+  const pointers = new Map();
+
+  function idx(x, y) { return y * cols + x; }
+  function build() {
+    pts = []; links = []; frays = []; grabs.clear();
+    const margin = 36;
+    let x0 = W * 0.16, y0 = H * 0.12, cw = W * 0.68, ch = H * 0.7;
+    if (form === 'banner') { x0 = W * 0.22; y0 = H * 0.16; cw = W * 0.58; ch = H * 0.5; }
+    if (form === 'curtain') { x0 = W * 0.1; y0 = H * 0.08; cw = W * 0.8; ch = H * 0.78; }
+    if (form === 'cloth') { x0 = W * 0.14; y0 = H * 0.18; cw = W * 0.72; ch = H * 0.58; }
+    x0 = Math.max(margin, x0);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const px = x0 + (cols === 1 ? 0 : (x / (cols - 1)) * cw);
+        const py = y0 + (rows === 1 ? 0 : (y / (rows - 1)) * ch);
+        let pin = false;
+        if (form === 'swatch') pin = (x === 0 || x === cols - 1) && (y === 0 || y === rows - 1);
+        if (form === 'banner') pin = x === 0;
+        if (form === 'curtain') pin = y === 0;
+        pts.push({ x:px, y:py, px, py, pin, hx:px, hy:py });
+      }
+    }
+    const add = (a, b) => {
+      if (a < 0 || b < 0 || a >= pts.length || b >= pts.length) return;
+      const dx = pts[a].x - pts[b].x, dy = pts[a].y - pts[b].y;
+      links.push({ a, b, rest: Math.hypot(dx, dy), broke:false });
+    };
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = idx(x, y);
+        if (x + 1 < cols) add(i, idx(x + 1, y));
+        if (y + 1 < rows) add(i, idx(x, y + 1));
+        if (x + 1 < cols && y + 1 < rows) add(i, idx(x + 1, y + 1));
+        if (x > 0 && y + 1 < rows) add(i, idx(x - 1, y + 1));
+      }
+    }
+  }
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(2, r.width); H = Math.max(2, r.height);
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const small = Math.min(W, H) < 520;
+    cols = small ? 16 : 22;
+    rows = small ? 12 : 15;
+    build();
+  }
+  addEventListener('resize', resize);
+
+  function nearest(x, y) {
+    let best = -1, bd = 46 * 46;
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].pin) continue;
+      const dx = pts[i].x - x, dy = pts[i].y - y;
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function spawnFray(a, b) {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    for (let i = 0; i < 3; i++) {
+      frays.push({
+        x: mx, y: my,
+        vx: (Math.random() - 0.5) * 40,
+        vy: 20 + Math.random() * 40,
+        life: 1.4,
+        len: 8 + Math.random() * 14,
+        ang: Math.random() * Math.PI
+      });
+    }
+    score += 4;
+  }
+  function rub(x, y, vx, vy) {
+    const sp = Math.hypot(vx, vy) || 1;
+    const nx = -vy / sp, ny = vx / sp;
+    const reach = 42;
+    for (const p of pts) {
+      if (p.pin) continue;
+      const dx = p.x - x, dy = p.y - y;
+      const d = Math.hypot(dx, dy);
+      if (d > reach) continue;
+      const k = (1 - d / reach) * 14;
+      p.bx = (p.bx || 0) + nx * k;
+      p.by = (p.by || 0) + ny * k;
+    }
+    score += 0.15;
+  }
+  function report() {
+    const n = Math.floor(score);
+    if (n < reported + 8) return;
+    reported = n;
+    try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score:n }, '*'); } catch (e) {}
+  }
+
+  function step(dt) {
+    time += dt;
+    const f = FABRICS[fabric];
+    const wind = form === 'banner' ? Math.sin(time * 1.6) * 140 + 40 : 0;
+    for (const p of pts) {
+      if (p.pin) { p.px = p.x; p.py = p.y; continue; }
+      let ax = wind * (0.35 + p.y / Math.max(1, H));
+      let ay = form === 'cloth' ? 0 : f.grav;
+      if (form === 'cloth') {
+        ax += (p.hx - p.x) * 26;
+        ay += (p.hy - p.y) * 26;
+      }
+      const vx = (p.x - p.px) * 0.985;
+      const vy = (p.y - p.py) * 0.985;
+      p.px = p.x; p.py = p.y;
+      p.x += vx + ax * dt * dt;
+      p.y += vy + ay * dt * dt;
+      if (p.y > H - 16) { p.y = H - 16; p.py = p.y; }
+      if (p.x < 8) p.x = 8;
+      if (p.x > W - 8) p.x = W - 8;
+    }
+    for (const g of grabs.values()) {
+      const p = pts[g.i];
+      if (!p || p.pin) continue;
+      p.x += (g.x - p.x) * 0.72;
+      p.y += (g.y - p.y) * 0.72;
+    }
+    const iters = fabric === 'denim' ? 6 : fabric === 'knit' ? 3 : 4;
+    for (let k = 0; k < iters; k++) {
+      for (const L of links) {
+        if (L.broke) continue;
+        const a = pts[L.a], b = pts[L.b];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy) || 0.0001;
+        if (dist > L.rest * f.tear) {
+          L.broke = true;
+          spawnFray(a, b);
+          continue;
+        }
+        const diff = (dist - L.rest) / dist * f.stiff * 0.5;
+        const ox = dx * diff, oy = dy * diff;
+        if (!a.pin) { a.x += ox; a.y += oy; }
+        if (!b.pin) { b.x -= ox; b.y -= oy; }
+      }
+    }
+    for (const p of pts) {
+      if (!p.bx && !p.by) continue;
+      p.x += p.bx || 0;
+      p.y += p.by || 0;
+      p.bx *= 0.9;
+      p.by *= 0.9;
+      if (Math.hypot(p.bx, p.by) < 0.2) { p.bx = 0; p.by = 0; }
+    }
+    for (const t of frays) {
+      t.vy += 80 * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.life -= dt; t.ang += dt * 3;
+    }
+    frays = frays.filter(t => t.life > 0);
+    statEl.textContent = Math.floor(score).toLocaleString();
+    report();
+  }
+
+  function shade(hex, light) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const k = Math.max(0.25, Math.min(1.35, light));
+    const c = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
+    return `rgb(${c(r)},${c(g)},${c(b)})`;
+  }
+  function drawTable() {
+    if (form !== 'cloth') return;
+    ctx.fillStyle = '#8d5a34';
+    round(W * 0.08, H * 0.12, W * 0.84, H * 0.76, 18);
+    ctx.fill();
+    ctx.fillStyle = '#a56b3e';
+    round(W * 0.12, H * 0.16, W * 0.76, H * 0.68, 12);
+    ctx.fill();
+  }
+  function drawRod() {
+    if (form === 'curtain') {
+      ctx.fillStyle = '#6b5344';
+      ctx.fillRect(W * 0.06, H * 0.06, W * 0.88, 10);
+    }
+    if (form === 'banner') {
+      ctx.fillStyle = '#6b5344';
+      ctx.fillRect(pts[0].x - 8, pts[0].y - 8, 10, pts[idx(0, rows - 1)].y - pts[0].y + 16);
+    }
+  }
+  function round(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawTable();
+    drawRod();
+    const f = FABRICS[fabric];
+    if (form === 'banner') {
+      ctx.fillStyle = 'rgba(20,40,48,.08)';
+      ctx.fillRect(0, 0, W, H);
+    }
+    for (let y = 0; y < rows - 1; y++) {
+      for (let x = 0; x < cols - 1; x++) {
+        const a = pts[idx(x, y)], b = pts[idx(x + 1, y)], c = pts[idx(x, y + 1)], d = pts[idx(x + 1, y + 1)];
+        const horiz = links.find(L => (L.a === idx(x, y) && L.b === idx(x + 1, y)));
+        const vert = links.find(L => (L.a === idx(x, y) && L.b === idx(x, y + 1)));
+        if ((horiz && horiz.broke) && (vert && vert.broke)) continue;
+        const ex = b.x - a.x, ey = b.y - a.y;
+        const fx = c.x - a.x, fy = c.y - a.y;
+        const cross = ex * fy - ey * fx;
+        const light = 0.45 + Math.max(-0.28, Math.min(0.7, cross / 90));
+        if (f.kind !== 'mesh') {
+          ctx.fillStyle = shade(f.color, light);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(c.x, c.y);
+          ctx.closePath();
+          ctx.fill();
+          if (f.kind === 'silk' && light > 0.95) {
+            ctx.fillStyle = 'rgba(255,255,255,.28)';
+            ctx.fill();
+          }
+          if (f.kind === 'denim') {
+            ctx.strokeStyle = 'rgba(255,255,255,.18)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y + (c.y - a.y) * 0.2);
+            ctx.lineTo(b.x, b.y + (d.y - b.y) * 0.75);
+            ctx.stroke();
+          }
+          if (f.kind === 'knit') {
+            ctx.fillStyle = 'rgba(0,0,0,.08)';
+            ctx.beginPath();
+            ctx.arc((a.x + d.x) / 2, (a.y + d.y) / 2, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (form === 'cloth' && ((x + y) % 2 === 0)) {
+            ctx.fillStyle = 'rgba(120,60,40,.16)';
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(c.x, c.y);
+            ctx.fill();
+          }
+          if (form === 'banner' && x > cols * 0.35 && x < cols * 0.62 && y > rows * 0.28 && y < rows * 0.72) {
+            ctx.fillStyle = 'rgba(242,193,78,.85)';
+            ctx.beginPath();
+            ctx.arc((a.x + d.x) / 2, (a.y + d.y) / 2, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+    ctx.lineWidth = f.kind === 'mesh' ? 1.4 : 0.6;
+    ctx.strokeStyle = f.kind === 'mesh' ? 'rgba(80,120,150,.75)' : 'rgba(40,24,16,.18)';
+    for (const L of links) {
+      if (L.broke) continue;
+      if (f.kind !== 'mesh' && L.a + 1 !== L.b && L.a + cols !== L.b) continue;
+      const a = pts[L.a], b = pts[L.b];
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.strokeStyle = f.accent;
+    ctx.lineWidth = 1.2;
+    for (const t of frays) {
+      ctx.globalAlpha = Math.max(0, t.life);
+      ctx.beginPath();
+      ctx.moveTo(t.x, t.y);
+      ctx.lineTo(t.x + Math.cos(t.ang) * t.len, t.y + Math.sin(t.ang) * t.len + 6);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (form === 'swatch') {
+      ctx.fillStyle = '#6b5344';
+      for (const p of pts) if (p.pin) { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    step(dt); draw();
+    requestAnimationFrame(frame);
+  }
+
+  function local(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const p = local(e);
+    const rec = { x:p.x, y:p.y, lx:p.x, ly:p.y, t:performance.now(), i: nearest(p.x, p.y) };
+    pointers.set(e.pointerId, rec);
+    if (rec.i >= 0) grabs.set(e.pointerId, { i: rec.i, x: p.x, y: p.y });
+    score += 0.2;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const rec = pointers.get(e.pointerId);
+    if (!rec) return;
+    const p = local(e);
+    const dt = Math.max(0.008, (performance.now() - rec.t) / 1000);
+    const vx = (p.x - rec.x) / dt, vy = (p.y - rec.y) / dt;
+    const speed = Math.hypot(vx, vy);
+    rec.t = performance.now();
+    if (speed > 1500 && pointers.size === 1) {
+      grabs.delete(e.pointerId);
+      rub(p.x, p.y, vx, vy);
+      hintEl.textContent = 'Rubbing a wrinkle into the weave';
+    } else {
+      const g = grabs.get(e.pointerId);
+      if (g) { g.x = p.x; g.y = p.y; }
+      hintEl.textContent = pointers.size > 1 ? 'Pinching the cloth' : 'Pulling a thread';
+    }
+    rec.x = p.x; rec.y = p.y;
+  });
+  function up(e) {
+    pointers.delete(e.pointerId);
+    grabs.delete(e.pointerId);
+    if (!pointers.size) hintEl.textContent = 'Drag to pull · flick to rub · two fingers to pinch';
+  }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  function buttons() {
+    bar.innerHTML = '';
+    for (const [id, f] of Object.entries(FABRICS)) {
+      const b = document.createElement('button');
+      b.textContent = f.name.toUpperCase();
+      b.className = id === fabric ? 'on' : '';
+      b.addEventListener('click', () => { fabric = id; buttons(); build(); });
+      bar.appendChild(b);
+    }
+    for (const f of FORMS) {
+      const b = document.createElement('button');
+      b.textContent = f.name.toUpperCase();
+      b.className = f.id === form ? 'on' : '';
+      b.addEventListener('click', () => { form = f.id; buttons(); build(); });
+      bar.appendChild(b);
+    }
+    const reset = document.createElement('button');
+    reset.textContent = 'RESET';
+    reset.addEventListener('click', () => { score = Math.floor(score); build(); toast.textContent = 'Cloth rewoven'; toast.style.opacity = '1'; setTimeout(() => { toast.style.opacity = '0'; }, 900); });
+    bar.appendChild(reset);
+  }
+  buttons();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

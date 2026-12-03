@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>DAILY OCD</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink:#1c1915; --paper:#f4efe6; --line:#d9d0c3; --good:#1f7a4d; --bad:#b42318; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:#12110f; color:var(--ink); font-family:"Iowan Old Style", Palatino, Georgia, serif; overflow:hidden; }
+  #app { height:100%; display:flex; flex-direction:column; background:var(--paper); touch-action:none; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); font-family:ui-sans-serif, system-ui, sans-serif; }
+  header b { letter-spacing:.16em; font-size:13px; }
+  header span { font-size:12px; color:#6b645b; }
+  #stage { flex:1; min-height:0; position:relative; }
+  canvas { width:100%; height:100%; display:block; touch-action:none; }
+  #hub { position:absolute; inset:0; display:flex; flex-direction:column; gap:12px; padding:16px; overflow:auto; background:var(--paper); z-index:2; }
+  #hub[hidden], canvas[hidden], #float[hidden] { display:none !important; }
+  canvas { position:relative; z-index:1; }
+  #hub h1 { font-weight:500; font-size:clamp(28px, 6vw, 44px); margin:4px 0 0; letter-spacing:-.03em; }
+  #hub p.lead { margin:0 0 6px; color:#5c564e; font-family:ui-sans-serif, system-ui, sans-serif; font-size:14px; }
+  .cards { display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:720px) { .cards { grid-template-columns:repeat(3, 1fr); } }
+  .card { text-align:left; background:#fffdf8; border:1px solid var(--line); border-radius:16px; padding:16px; cursor:pointer; font:inherit; color:inherit; min-height:120px; }
+  .card:active { transform:scale(.99); }
+  .card small { font-family:ui-sans-serif, system-ui, sans-serif; letter-spacing:.14em; color:#8a8175; }
+  .card strong { display:block; font-size:22px; margin:6px 0; font-weight:560; }
+  .card em { font-style:normal; font-family:ui-sans-serif, system-ui, sans-serif; font-size:13px; color:#3d3832; }
+  .bar { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); font-family:ui-sans-serif, system-ui, sans-serif; }
+  button.act { border:0; background:#1c1915; color:#f4efe6; border-radius:999px; padding:10px 14px; font-weight:700; letter-spacing:.06em; cursor:pointer; min-height:40px; }
+  button.ghost { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:10px 14px; cursor:pointer; min-height:40px; font-weight:650; }
+  #toast { position:fixed; left:50%; bottom:72px; transform:translateX(-50%); background:#1c1915; color:#fff; padding:8px 14px; border-radius:999px; font:13px ui-sans-serif, system-ui, sans-serif; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .hudfloat { position:absolute; left:12px; top:12px; right:12px; display:flex; justify-content:space-between; pointer-events:none; font-family:ui-sans-serif, system-ui, sans-serif; font-weight:750; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>DAILY OCD</b>
+    <span id="date"></span>
+  </header>
+  <div id="stage">
+    <div id="hub"></div>
+    <canvas id="c" hidden></canvas>
+    <div class="hudfloat" id="float" hidden></div>
+  </div>
+  <div class="bar">
+    <button class="ghost" id="back" type="button" hidden>HUB</button>
+    <button class="act" id="share" type="button">SHARE RESULT</button>
+    <span id="status" style="margin-left:auto;align-self:center;font-size:13px;color:#5c564e;"></span>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hub = document.getElementById('hub');
+  const floatEl = document.getElementById('float');
+  const backBtn = document.getElementById('back');
+  const shareBtn = document.getElementById('share');
+  const statusEl = document.getElementById('status');
+  const toast = document.getElementById('toast');
+  const today = new Date();
+  const dayKey = today.toISOString().slice(0, 10);
+  document.getElementById('date').textContent = dayKey;
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const seed = hash(dayKey);
+  const rnd = (n) => ((seed >> (n % 16)) & 255) / 255;
+  let W = 400, H = 600, dpr = 1;
+  let mode = 'hub';
+  const saveKey = 'daily-ocd-' + dayKey;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) {}
+  function persist() { try { localStorage.setItem(saveKey, JSON.stringify(saved)); } catch (e) {} }
+
+  function gradePct(pct) {
+    if (pct <= 0.7) return 'S';
+    if (pct <= 2) return 'A';
+    if (pct <= 4.5) return 'B';
+    if (pct <= 9) return 'C';
+    if (pct <= 16) return 'D';
+    return 'F';
+  }
+  function gradeHeight(cm) {
+    if (cm >= 70) return 'S';
+    if (cm >= 48) return 'A';
+    if (cm >= 30) return 'B';
+    if (cm >= 16) return 'C';
+    if (cm >= 6) return 'D';
+    return 'F';
+  }
+  function showToast(msg) {
+    toast.textContent = msg; toast.style.opacity = '1';
+    clearTimeout(showToast.t); showToast.t = setTimeout(() => { toast.style.opacity = '0'; }, 1600);
+  }
+  function report(score) {
+    try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score: Math.round(score) }, '*'); } catch (e) {}
+  }
+  function shareText() {
+    const t = saved.tie ? `Tie ${saved.tie.grade} (${saved.tie.detail})` : 'Tie —';
+    const c = saved.cabbage ? `Cabbage ${saved.cabbage.grade} (${saved.cabbage.detail})` : 'Cabbage —';
+    const p = saved.pour ? `Pour ${saved.pour.grade} (${saved.pour.detail})` : 'Pour —';
+    return `DAILY OCD · ${dayKey}\n${t}\n${c}\n${p}\nsynthplay.games/games/daily-ocd-bench`;
+  }
+  function renderHub() {
+    mode = 'hub';
+    canvas.hidden = true; floatEl.hidden = true; backBtn.hidden = true; hub.hidden = false;
+    const cell = (k, title, blurb) => {
+      const g = saved[k];
+      return `<button class="card" data-go="${k}"><small>${k.toUpperCase()}</small><strong>${title}</strong><em>${g ? g.grade + ' · ' + g.detail : blurb}</em></button>`;
+    };
+    hub.innerHTML = `<h1>Three precise seconds.</h1><p class="lead">One gesture. A grade. Today’s targets shift a little — ${dayKey}.</p><div class="cards">
+      ${cell('tie', 'Center the knot', 'Push the knot to dead center. Too high chokes.')}
+      ${cell('cabbage', 'Shred the cabbage', 'Swipe for 30 seconds. Stack it high.')}
+      ${cell('pour', 'Pour to the line', 'Hold to pour. Let the surface settle.')}
+    </div>`;
+    statusEl.textContent = 'Pick a ritual';
+    hub.querySelectorAll('.card').forEach(btn => btn.addEventListener('click', () => start(btn.dataset.go)));
+  }
+
+  function fit() {
+    const r = canvas.getBoundingClientRect();
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(2, r.width); H = Math.max(2, r.height);
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const pointer = { x:0, y:0, down:false, id:null };
+  function local(e) {
+    const r = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+  }
+
+  let tie, cab, pour, raf = 0, last = 0;
+
+  function start(which) {
+    mode = which;
+    hub.hidden = true; canvas.hidden = false; floatEl.hidden = false; backBtn.hidden = false;
+    fit();
+    if (which === 'tie') setupTie();
+    if (which === 'cabbage') setupCabbage();
+    if (which === 'pour') setupPour();
+    last = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  }
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (mode === 'tie') stepTie(dt), drawTie();
+    else if (mode === 'cabbage') stepCabbage(dt), drawCabbage();
+    else if (mode === 'pour') stepPour(dt), drawPour();
+    if (mode !== 'hub') raf = requestAnimationFrame(loop);
+  }
+
+  function setupTie() {
+    const friction = 2.4 + rnd(1) * 1.6;
+    tie = {
+      x: W * 0.5, y: H * 0.78, vx:0, vy:0,
+      cx: W * 0.5, target: H * 0.46, choke: H * 0.33,
+      friction, settled:0, done:false, dragging:false
+    };
+    statusEl.textContent = 'Drag the knot. Release to let it settle.';
+    floatEl.textContent = '';
+  }
+  function stepTie(dt) {
+    if (tie.done) return;
+    if (tie.dragging) {
+      tie.vx = (pointer.x - tie.x) * 4;
+      tie.vy = (pointer.y - tie.y) * 4;
+      tie.x += (pointer.x - tie.x) * 0.65;
+      tie.y += (pointer.y - tie.y) * 0.65;
+      tie.settled = 0;
+    } else {
+      tie.x += tie.vx * dt; tie.y += tie.vy * dt;
+      const damp = Math.exp(-9 * dt);
+      tie.vx *= damp; tie.vy *= damp;
+      if (Math.hypot(tie.vx, tie.vy) < 36) {
+        tie.settled += dt;
+        if (tie.settled > 0.28) finishTie();
+      } else tie.settled = 0;
+    }
+    const minY = H * 0.22, maxY = H * 0.84;
+    if (tie.y < minY) { tie.y = minY; tie.vy = 0; }
+    if (tie.y > maxY) { tie.y = maxY; tie.vy = 0; }
+    tie.x = Math.max(W * 0.32, Math.min(W * 0.68, tie.x));
+    if (tie.x <= W * 0.32 || tie.x >= W * 0.68) tie.vx = 0;
+  }
+  function finishTie() {
+    tie.done = true;
+    const dx = Math.abs(tie.x - tie.cx);
+    const dy = tie.y - tie.target;
+    const choke = tie.y < tie.choke;
+    const span = H * 0.5;
+    const err = Math.hypot(dx, Math.max(0, dy)) / span * 100;
+    let grade = choke ? 'F' : gradePct(err);
+    if (!choke && dx > 22) grade = grade === 'S' || grade === 'A' ? 'B' : grade;
+    const detail = choke ? 'choke' : `${err.toFixed(1)}% off`;
+    saved.tie = { grade, detail, score: choke ? 0 : Math.max(0, Math.round(1000 - err * 40)) };
+    persist(); report(saved.tie.score + (saved.cabbage?.score || 0) + (saved.pour?.score || 0));
+    statusEl.textContent = choke ? 'Too far. The knot choked the collar.' : `Knot ${grade} · ${detail}`;
+    floatEl.innerHTML = `<span>${choke ? 'CHOKE' : grade}</span><span>${detail}</span>`;
+  }
+  function drawTie() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#f7f1e8'; ctx.fillRect(0, 0, W, H);
+    const cx = W * 0.5;
+    ctx.fillStyle = '#d7e3f2';
+    round(ctx, cx - 130, H * 0.18, 260, H * 0.7, 24); ctx.fill();
+    ctx.fillStyle = '#fbfaf7';
+    ctx.beginPath();
+    ctx.moveTo(cx - 70, H * 0.22); ctx.lineTo(cx, H * 0.42); ctx.lineTo(cx + 70, H * 0.22); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(180,40,40,.45)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 80, tie.choke); ctx.lineTo(cx + 80, tie.choke); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(180,40,40,.12)';
+    ctx.fillRect(cx - 36, H * 0.2, 72, tie.choke - H * 0.2);
+    ctx.strokeStyle = '#1f7a4d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 90, tie.target); ctx.lineTo(cx + 90, tie.target); ctx.stroke();
+    ctx.fillStyle = '#7a1f2b';
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, tie.y + 16);
+    ctx.lineTo(cx, tie.y + Math.min(H * 0.42, 220));
+    ctx.lineTo(cx + 22, tie.y + 16);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5c1420';
+    ctx.beginPath();
+    ctx.moveTo(tie.x, tie.y - 26);
+    ctx.lineTo(tie.x + 26, tie.y + 8);
+    ctx.lineTo(tie.x, tie.y + 22);
+    ctx.lineTo(tie.x - 26, tie.y + 8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f4efe6';
+    ctx.font = '600 13px ui-sans-serif, system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('CENTER', cx, tie.target - 8);
+    ctx.fillStyle = '#b42318';
+    ctx.fillText('CHOKE', cx, tie.choke - 8);
+    if (!tie.done) {
+      ctx.fillStyle = '#1c1915';
+      ctx.font = '600 14px ui-sans-serif, system-ui';
+      ctx.fillText(tie.dragging ? 'Release to settle' : 'Drag the knot up', cx, 36);
+    }
+  }
+
+  function setupCabbage() {
+    cab = { t:30, strips:[], stack:0, path:[], down:false, done:false, cuts:0 };
+    statusEl.textContent = 'Swipe across the cabbage. 30 seconds.';
+  }
+  function stepCabbage(dt) {
+    if (cab.done) return;
+    cab.t -= dt;
+    for (const s of cab.strips) {
+      s.vy += 1600 * dt; s.y += s.vy * dt;
+      const floor = H * 0.86 - s.stackIndex * 7;
+      if (s.y > floor) { s.y = floor; s.vy = 0; }
+    }
+    if (cab.t <= 0) {
+      cab.done = true; cab.t = 0;
+      const cm = cab.stack;
+      const grade = gradeHeight(cm);
+      saved.cabbage = { grade, detail: cm.toFixed(1) + ' cm', score: Math.round(cm * 12) };
+      persist(); report((saved.tie?.score || 0) + saved.cabbage.score + (saved.pour?.score || 0));
+      statusEl.textContent = `Stack ${grade} · ${cm.toFixed(1)} cm`;
+    }
+    floatEl.innerHTML = `<span>${cab.t.toFixed(1)}s</span><span>${cab.stack.toFixed(1)} cm</span>`;
+  }
+  function tryCut() {
+    if (cab.path.length < 2 || cab.done) return;
+    const a = cab.path[0], b = cab.path[cab.path.length - 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const speed = len / Math.max(0.05, (b.t - a.t) / 1000);
+    const cabbage = { x: W * 0.42, y: H * 0.42, r: Math.min(W, H) * 0.16 };
+    const hit = segmentHitsCircle(a, b, cabbage);
+    const horizontal = Math.abs(dx) > Math.abs(dy) * 1.2 && Math.abs(dx) > 50;
+    if (hit && horizontal && speed > 450) {
+      const thick = Math.max(0.35, 1.35 - Math.abs(dy) / Math.max(40, Math.abs(dx)));
+      cab.cuts++;
+      cab.stack += thick * (0.85 + rnd(cab.cuts + 3) * 0.3);
+      cab.strips.push({ x: cabbage.x, y: cabbage.y, vy: 40, w: 70 + Math.random()*30, stackIndex: cab.strips.length, rot: (Math.random()-0.5)*0.4 });
+      if (cab.strips.length > 40) cab.strips.shift();
+    }
+    cab.path = [];
+  }
+  function segmentHitsCircle(a, b, c) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const fx = a.x - c.x, fy = a.y - c.y;
+    const A = dx*dx + dy*dy || 1;
+    const B = 2 * (fx*dx + fy*dy);
+    const C = fx*fx + fy*fy - c.r*c.r;
+    let disc = B*B - 4*A*C;
+    if (disc < 0) return false;
+    disc = Math.sqrt(disc);
+    const t1 = (-B - disc) / (2*A), t2 = (-B + disc) / (2*A);
+    return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
+  }
+  function drawCabbage() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#efe6d6'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#c4a574';
+    round(ctx, W*0.08, H*0.62, W*0.84, H*0.3, 18); ctx.fill();
+    const c = { x: W*0.42, y: H*0.42, r: Math.min(W,H)*0.16 };
+    for (let i = 6; i >= 1; i--) {
+      ctx.fillStyle = i % 2 ? '#d9e7b8' : '#f4f7ea';
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r * (i/6), 0, Math.PI*2); ctx.fill();
+    }
+    ctx.strokeStyle = '#6d8f3c'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#6d8f3c';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y - c.r - 8, 16, 8, 0, 0, Math.PI*2); ctx.fill();
+    for (const s of cab.strips) {
+      ctx.save(); ctx.translate(W*0.72, s.y); ctx.rotate(s.rot);
+      ctx.fillStyle = '#e7f0cf';
+      round(ctx, -s.w/2, -5, s.w, 8, 3); ctx.fill();
+      ctx.restore();
+    }
+    if (cab.path.length > 1) {
+      ctx.strokeStyle = 'rgba(28,25,21,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cab.path[0].x, cab.path[0].y);
+      for (const p of cab.path) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#1c1915'; ctx.font = '600 15px ui-sans-serif, system-ui'; ctx.textAlign = 'left';
+    ctx.fillText(cab.done ? 'Time' : 'Swipe through the leaves', 16, 28);
+  }
+
+  function setupPour() {
+    const line = 0.42 + rnd(5) * 0.32;
+    pour = { level:0, target: line, pouring:false, phase:'pour', slosh:0, sloshV:0, done:false, overshoot:0 };
+    statusEl.textContent = 'Hold to pour. Release before the line, it keeps coming.';
+  }
+  function stepPour(dt) {
+    if (pour.done) return;
+    if (pour.phase === 'pour') {
+      if (pour.pouring) {
+        pour.level = Math.min(1.05, pour.level + dt * 0.16);
+        pour.overshoot = 0.012 + Math.min(0.02, pour.level * 0.01);
+      }
+    } else if (pour.phase === 'settle') {
+      pour.level += pour.slosh * dt;
+      pour.sloshV += -pour.slosh * 28 * dt;
+      pour.sloshV *= Math.exp(-2.4 * dt);
+      pour.slosh += pour.sloshV * dt;
+      pour.settleT += dt;
+      if (pour.settleT > 1.35) finishPour();
+    }
+    floatEl.innerHTML = `<span>LINE ${(pour.target*100).toFixed(0)}%</span><span>${(pour.level*100).toFixed(1)}%</span>`;
+  }
+  function releasePour() {
+    if (pour.phase !== 'pour' || pour.done) return;
+    pour.phase = 'settle';
+    pour.level = Math.min(1.08, pour.level + pour.overshoot);
+    pour.slosh = 0.04;
+    pour.sloshV = 0;
+    pour.settleT = 0;
+    statusEl.textContent = 'Surface settling…';
+  }
+  function finishPour() {
+    pour.done = true;
+    const err = Math.abs(pour.level - pour.target) * 100;
+    const grade = gradePct(err);
+    saved.pour = { grade, detail: err.toFixed(1) + '% off the line', score: Math.max(0, Math.round(1000 - err * 45)) };
+    persist(); report((saved.tie?.score || 0) + (saved.cabbage?.score || 0) + saved.pour.score);
+    statusEl.textContent = `Pour ${grade} · ${saved.pour.detail}`;
+  }
+  function drawPour() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0, 0, W, H);
+    const gx = W*0.5 - 70, gy = H*0.22, gw = 140, gh = H*0.52;
+    ctx.strokeStyle = '#9bb7c9'; ctx.lineWidth = 4;
+    ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = 'rgba(120,190,220,.18)'; ctx.fillRect(gx, gy, gw, gh);
+    const waterTop = gy + gh - gh * Math.max(0, Math.min(1.05, pour.level + (pour.phase==='settle' ? Math.sin(pour.settleT*9)*pour.slosh : 0)));
+    const grd = ctx.createLinearGradient(0, waterTop, 0, gy+gh);
+    grd.addColorStop(0, '#b9e6f5'); grd.addColorStop(1, '#3d8eb5');
+    ctx.fillStyle = grd;
+    ctx.fillRect(gx+3, waterTop, gw-6, gy+gh - waterTop);
+    const ly = gy + gh - gh * pour.target;
+    ctx.strokeStyle = '#b42318'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(gx-16, ly); ctx.lineTo(gx+gw+16, ly); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#b42318'; ctx.font = '600 12px ui-sans-serif, system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('LINE', gx+gw+8, ly-4);
+    const px = W*0.78, py = H*0.16;
+    ctx.save(); ctx.translate(px, py); if (pour.pouring) ctx.rotate(-0.5);
+    ctx.fillStyle = '#ded4c4';
+    round(ctx, -28, 0, 56, 70, 8); ctx.fill();
+    ctx.fillStyle = '#3d8eb5'; ctx.fillRect(-8, 54, 16, 18);
+    ctx.restore();
+    if (pour.pouring) {
+      ctx.strokeStyle = '#7ec8e3'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(px-20, py+70); ctx.lineTo(W*0.5, waterTop); ctx.stroke();
+    }
+    ctx.fillStyle = '#1c1915'; ctx.textAlign = 'center'; ctx.font = '600 15px ui-sans-serif, system-ui';
+    ctx.fillText(pour.done ? pour && saved.pour.grade : (pour.phase==='settle' ? 'Settling' : 'Hold anywhere to pour'), W/2, 32);
+  }
+
+  function round(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x+r, y);
+    c.arcTo(x+w, y, x+w, y+h, r);
+    c.arcTo(x+w, y+h, x, y+h, r);
+    c.arcTo(x, y+h, x, y, r);
+    c.arcTo(x, y, x+w, y, r);
+    c.closePath();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointer.down = true; pointer.id = e.pointerId; local(e);
+    if (mode === 'tie' && !tie.done) tie.dragging = true;
+    if (mode === 'cabbage' && !cab.done) { cab.down = true; cab.path = [{x:pointer.x,y:pointer.y,t:performance.now()}]; }
+    if (mode === 'pour' && pour.phase === 'pour' && !pour.done) pour.pouring = true;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointer.down || e.pointerId !== pointer.id) return;
+    local(e);
+    if (mode === 'cabbage' && cab.down) {
+      const lastp = cab.path[cab.path.length-1];
+      if (!lastp || Math.hypot(pointer.x-lastp.x, pointer.y-lastp.y) > 6) cab.path.push({x:pointer.x,y:pointer.y,t:performance.now()});
+    }
+  });
+  function endPointer(e) {
+    if (pointer.id !== null && e.pointerId !== pointer.id) return;
+    pointer.down = false; pointer.id = null;
+    if (mode === 'tie' && tie) tie.dragging = false;
+    if (mode === 'cabbage' && cab && cab.down) { cab.down = false; tryCut(); }
+    if (mode === 'pour' && pour && pour.pouring) { pour.pouring = false; releasePour(); }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  addEventListener('resize', () => { if (mode !== 'hub') { fit(); if (mode==='tie') { tie.cx = W*0.5; tie.target = H*0.46; tie.choke = H*0.33; } } });
+  addEventListener('keydown', (e) => {
+    if (mode !== 'tie' || !tie || tie.done) return;
+    const step = e.shiftKey ? 1 : 4;
+    if (e.key === 'ArrowUp') tie.y -= step;
+    if (e.key === 'ArrowDown') tie.y += step;
+    if (e.key === 'ArrowLeft') tie.x -= step;
+    if (e.key === 'ArrowRight') tie.x += step;
+    if (e.key === 'Enter') finishTie();
+  });
+
+  backBtn.addEventListener('click', () => { cancelAnimationFrame(raf); renderHub(); });
+  shareBtn.addEventListener('click', async () => {
+    const text = shareText();
+    try {
+      if (navigator.share) { await navigator.share({ title:'Daily OCD', text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); showToast('Result copied'); }
+    catch (e) { showToast('Copy failed'); }
+  });
+  renderHub();
+})();
+</script>
+</body>
+</html>

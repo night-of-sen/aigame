@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>JELLY ORCHARD</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#140e18; color:#fff7ef; font-family:ui-rounded, "Segoe UI", system-ui, sans-serif; touch-action:none; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hud { position:fixed; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; gap:8px; pointer-events:none; z-index:2; }
+  .pill { pointer-events:auto; background:rgba(20,12,24,.72); border:1px solid rgba(255,255,255,.16); border-radius:999px; padding:6px 12px; font-weight:750; font-size:13px; backdrop-filter:blur(8px); }
+  .pill b { color:#ffe27a; }
+  button { pointer-events:auto; border:0; background:#ffe27a; color:#2a1a10; font:inherit; font-weight:800; border-radius:999px; padding:8px 12px; cursor:pointer; min-height:36px; }
+  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(12,6,16,.55); z-index:3; padding:18px; }
+  #overlay.hidden { display:none; }
+  .card { width:min(420px, 94vw); background:rgba(32,18,36,.94); border:1px solid rgba(255,226,122,.4); border-radius:20px; padding:22px; text-align:center; }
+  .card h1 { margin:0 0 8px; font-size:clamp(26px, 6vw, 36px); letter-spacing:.04em; }
+  .card p { margin:0 0 14px; color:#f0d9c8; line-height:1.45; font-size:14px; }
+  .card .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#fff7ef; color:#2a1a10; padding:8px 14px; border-radius:999px; font-weight:700; opacity:0; transition:opacity .2s; z-index:4; pointer-events:none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="pill">SCORE <b id="score">0</b></div>
+  <div class="pill">BEST <b id="best">0</b></div>
+  <div class="pill" id="next">NEXT</div>
+  <button id="share" type="button">SHARE</button>
+</div>
+<div id="overlay">
+  <div class="card">
+    <h1>JELLY ORCHARD</h1>
+    <p>Drop squishy fruits into the jar. Poke them and they dent. When two of the same kind touch, they melt into the next fruit. Don’t let the pile kiss the brim.</p>
+    <div class="row">
+      <button id="play" type="button">DROP FRUIT</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const nextEl = document.getElementById('next');
+  const overlay = document.getElementById('overlay');
+  const toast = document.getElementById('toast');
+  const TIERS = [
+    { name:'Dew', color:'#9be7ff', shade:'#3aa0c4', leaf:'#7dffa0' },
+    { name:'Berry', color:'#ff5d8f', shade:'#c42358', leaf:'#b6f5c2' },
+    { name:'Plum', color:'#8d6bff', shade:'#4a2db5', leaf:'#d7ff9a' },
+    { name:'Apricot', color:'#ffb15a', shade:'#d46a1e', leaf:'#8ee07a' },
+    { name:'Mango', color:'#ffe14a', shade:'#e0a106', leaf:'#6fbf73' },
+    { name:'Peach', color:'#ff8f6b', shade:'#d4523a', leaf:'#9be07a' },
+    { name:'Pomelo', color:'#d6f56a', shade:'#7ea818', leaf:'#3e9a4a' },
+    { name:'Aurora', color:'#f3a6ff', shade:'#b14ec4', leaf:'#ffe27a' }
+  ];
+  const NPTS = 14;
+  let W = 400, H = 700, dpr = 1;
+  let jar = { x:40, y:120, w:320, h:520 };
+  let fruits = [];
+  let nextTier = 0;
+  let previewX = 200;
+  let score = 0;
+  let best = Number(localStorage.getItem('jelly-orchard-best') || 0);
+  let over = false, running = false, reported = 0;
+  let danger = 0;
+  let pointer = { x:0, y:0, down:false, id:null, mode:null, lx:0, ly:0 };
+  let pops = [];
+  bestEl.textContent = best.toLocaleString();
+
+  function radius(tier) { return 16 + tier * 9 + tier * tier * 0.35; }
+  function chord(r) { return 2 * r * Math.sin(Math.PI / NPTS); }
+  function makeFruit(tier, x, y, vx, vy) {
+    const r = radius(tier);
+    const pts = [];
+    for (let i = 0; i < NPTS; i++) {
+      const a = (i / NPTS) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      pts.push({ x:px, y:py, px:px - (vx||0)*0.016, py:py - (vy||0)*0.016 });
+    }
+    const c = { x, y, px:x - (vx||0)*0.016, py:y - (vy||0)*0.016 };
+    return { tier, r, chord: chord(r), pts, c, age:0, alive:true };
+  }
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(2, rect.width); H = Math.max(2, rect.height);
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const jw = Math.min(W * 0.86, 460);
+    const jh = H * 0.72;
+    jar = { x:(W - jw)/2, y:H * 0.18, w:jw, h:jh };
+    previewX = jar.x + jar.w / 2;
+  }
+  function verlet(p, ay, dt, damp) {
+    const vx = (p.x - p.px) * damp;
+    const vy = (p.y - p.py) * damp;
+    p.px = p.x; p.py = p.y;
+    p.x += vx;
+    p.y += vy + ay * dt * dt;
+  }
+  function constrain(a, b, rest, stiff) {
+    let dx = b.x - a.x, dy = b.y - a.y;
+    let d = Math.hypot(dx, dy) || 0.0001;
+    const diff = (d - rest) / d * 0.5 * stiff;
+    a.x += dx * diff; a.y += dy * diff;
+    b.x -= dx * diff; b.y -= dy * diff;
+  }
+  function separate(a, b, min) {
+    let dx = b.x - a.x, dy = b.y - a.y;
+    let d = Math.hypot(dx, dy) || 0.0001;
+    if (d >= min) return false;
+    const push = (min - d) / d * 0.5;
+    a.x -= dx * push; a.y -= dy * push;
+    b.x += dx * push; b.y += dy * push;
+    return true;
+  }
+  function speed(p) { return Math.hypot(p.x - p.px, p.y - p.py); }
+
+  function physics(dt) {
+    const sub = 3;
+    const h = dt / sub;
+    for (let s = 0; s < sub; s++) {
+      for (const f of fruits) {
+        if (!f.alive) continue;
+        f.age += h;
+        verlet(f.c, 1700, h, 0.992);
+        for (const p of f.pts) verlet(p, 1700, h, 0.992);
+        for (let k = 0; k < 5; k++) {
+          for (let i = 0; i < NPTS; i++) {
+            constrain(f.c, f.pts[i], f.r, 0.28);
+            constrain(f.pts[i], f.pts[(i+1)%NPTS], f.chord, 0.65);
+          }
+        }
+        const left = jar.x + 6, right = jar.x + jar.w - 6, floor = jar.y + jar.h - 6;
+        const walls = [f.c, ...f.pts];
+        for (const p of walls) {
+          if (p.x < left) { p.x = left; p.px = Math.max(p.px, p.x); }
+          if (p.x > right) { p.x = right; p.px = Math.min(p.px, p.x); }
+          if (p.y > floor) { p.y = floor; p.py = Math.min(p.py, p.y); }
+          const maxY = jar.y - f.r * 0.2;
+          if (p === f.c && p.y < maxY && f.age > 0.4) { /* allow overflow for game over */ }
+        }
+        for (const p of f.pts) {
+          const dx = p.x - f.c.x, dy = p.y - f.c.y;
+          const d = Math.hypot(dx, dy) || 0.0001;
+          const max = f.r * 1.45, min = f.r * 0.55;
+          if (d > max) { p.x = f.c.x + dx / d * max; p.y = f.c.y + dy / d * max; }
+          if (d < min) { p.x = f.c.x + dx / d * min; p.y = f.c.y + dy / d * min; }
+        }
+      }
+      for (let a = 0; a < fruits.length; a++) {
+        const A = fruits[a]; if (!A.alive) continue;
+        for (let b = a + 1; b < fruits.length; b++) {
+          const B = fruits[b]; if (!B.alive) continue;
+          if (Math.hypot(A.c.x - B.c.x, A.c.y - B.c.y) > A.r + B.r + 18) continue;
+          separate(A.c, B.c, (A.r + B.r) * 0.78);
+          for (let i = 0; i < NPTS; i += 2) {
+            for (let j = 0; j < NPTS; j += 2) separate(A.pts[i], B.pts[j], 9);
+          }
+        }
+      }
+    }
+  }
+
+  function tryMerges() {
+    const dead = new Set();
+    const born = [];
+    for (let i = 0; i < fruits.length; i++) {
+      const A = fruits[i];
+      if (!A.alive || dead.has(i) || A.age < 0.2) continue;
+      for (let j = i + 1; j < fruits.length; j++) {
+        const B = fruits[j];
+        if (!B.alive || dead.has(j) || B.age < 0.2) continue;
+        if (A.tier !== B.tier || A.tier >= TIERS.length - 1) continue;
+        const d = Math.hypot(A.c.x - B.c.x, A.c.y - B.c.y);
+        if (d < (A.r + B.r) * 0.86) {
+          dead.add(i); dead.add(j);
+          const vx = ((A.c.x - A.c.px) + (B.c.x - B.c.px)) * 20;
+          const vy = ((A.c.y - A.c.py) + (B.c.y - B.c.py)) * 20;
+          born.push(makeFruit(A.tier + 1, (A.c.x + B.c.x) / 2, (A.c.y + B.c.y) / 2, vx, vy - 40));
+          const gain = (A.tier + 2) * (A.tier + 2) * 10;
+          score += gain;
+          pops.push({ x:(A.c.x+B.c.x)/2, y:(A.c.y+B.c.y)/2, life:0.8, text:'+'+gain, color:TIERS[A.tier+1].color });
+          break;
+        }
+      }
+    }
+    if (!dead.size) return;
+    fruits = fruits.filter((_, idx) => !dead.has(idx)).concat(born);
+    scoreEl.textContent = score.toLocaleString();
+    if (score > best) {
+      best = score; bestEl.textContent = best.toLocaleString();
+      try { localStorage.setItem('jelly-orchard-best', String(best)); } catch (e) {}
+    }
+    if (score - reported >= 40) {
+      reported = score;
+      try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score }, '*'); } catch (e) {}
+    }
+  }
+
+  function poke() {
+    if (!pointer.down || pointer.mode !== 'poke') return;
+    const dx = pointer.x - pointer.lx, dy = pointer.y - pointer.ly;
+    for (const f of fruits) {
+      for (const p of f.pts) {
+        const d = Math.hypot(p.x - pointer.x, p.y - pointer.y);
+        if (d < 64) {
+          const k = (1 - d / 64) * 1.35;
+          p.x += dx * k; p.y += dy * k;
+        }
+      }
+      const d = Math.hypot(f.c.x - pointer.x, f.c.y - pointer.y);
+      if (d < f.r) { f.c.x += dx * 0.25; f.c.y += dy * 0.25; }
+    }
+  }
+
+  function drop() {
+    if (over || !running) return;
+    const x = Math.max(jar.x + radius(nextTier) + 8, Math.min(jar.x + jar.w - radius(nextTier) - 8, previewX));
+    const y = jar.y - radius(nextTier) * 0.2;
+    for (const f of fruits) {
+      if (Math.hypot(f.c.x - x, f.c.y - y) < f.r + radius(nextTier) * 0.85) return;
+    }
+    fruits.push(makeFruit(nextTier, x, y, 0, 40));
+    nextTier = Math.floor(Math.random() * Math.min(4, TIERS.length - 1));
+    nextEl.textContent = 'NEXT ' + TIERS[nextTier].name.toUpperCase();
+  }
+
+  function checkOver(dt) {
+    const line = jar.y + 36;
+    let crowding = false;
+    for (const f of fruits) {
+      if (f.age > 0.8 && f.c.y < line && speed(f.c) < 1.2) crowding = true;
+    }
+    danger = crowding ? danger + dt : Math.max(0, danger - dt);
+    if (danger > 1.6) {
+      over = true; running = false;
+      try { parent.postMessage({ source:'synthplay-sdk', type:'SCORE', score }, '*'); } catch (e) {}
+      const card = overlay.querySelector('.card');
+      card.querySelector('h1').textContent = 'Jar full';
+      card.querySelector('p').textContent = `Score ${score.toLocaleString()}. Same fruits still melt together if you try again.`;
+      overlay.classList.remove('hidden');
+      document.getElementById('play').textContent = 'AGAIN';
+    }
+  }
+
+  function drawFruit(f) {
+    const t = TIERS[f.tier];
+    ctx.beginPath();
+    ctx.moveTo(f.pts[0].x, f.pts[0].y);
+    for (let i = 1; i < NPTS; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+    ctx.closePath();
+    const g = ctx.createRadialGradient(f.c.x - f.r*0.3, f.c.y - f.r*0.35, f.r*0.1, f.c.x, f.c.y, f.r*1.2);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.25, t.color); g.addColorStop(1, t.shade);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
+    ctx.fillStyle = t.leaf;
+    ctx.beginPath();
+    ctx.ellipse(f.c.x + f.r*0.15, f.c.y - f.r*0.85, f.r*0.28, f.r*0.14, 0.6, 0, Math.PI*2);
+    ctx.fill();
+    const eye = f.r * 0.16;
+    ctx.fillStyle = '#2a1a22';
+    ctx.beginPath(); ctx.arc(f.c.x - f.r*0.28, f.c.y - f.r*0.05, eye, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(f.c.x + f.r*0.28, f.c.y - f.r*0.05, eye, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(f.c.x - f.r*0.28 - 1, f.c.y - f.r*0.08, eye*0.35, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(f.c.x + f.r*0.28 - 1, f.c.y - f.r*0.08, eye*0.35, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#2a1a22'; ctx.lineWidth = Math.max(1.5, f.r*0.06); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(f.c.x, f.c.y + f.r*0.18, f.r*0.22, 0.15*Math.PI, 0.85*Math.PI);
+    ctx.stroke();
+  }
+
+  function drawPreview() {
+    const r = radius(nextTier);
+    const x = Math.max(jar.x + r + 8, Math.min(jar.x + jar.w - r - 8, previewX));
+    const y = jar.y - 8;
+    const ghost = makeFruit(nextTier, x, y, 0, 0);
+    ctx.globalAlpha = 0.85;
+    drawFruit(ghost);
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#2a1438'); sky.addColorStop(1, '#120910');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 97) % W, y = (i * 53) % (H * 0.4);
+      ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,240,220,.04)';
+    round(jar.x, jar.y, jar.w, jar.h, 28); ctx.fill();
+    ctx.save();
+    round(jar.x, jar.y, jar.w, jar.h, 28); ctx.clip();
+    for (const f of fruits) drawFruit(f);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,226,160,.55)'; ctx.lineWidth = 4;
+    round(jar.x, jar.y, jar.w, jar.h, 28); ctx.stroke();
+    ctx.strokeStyle = danger > 0.2 ? '#ff6b6b' : 'rgba(255,255,255,.35)';
+    ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(jar.x + 12, jar.y + 36); ctx.lineTo(jar.x + jar.w - 12, jar.y + 36); ctx.stroke();
+    ctx.setLineDash([]);
+    if (running && !over) drawPreview();
+    for (const p of pops) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color; ctx.font = '800 16px ui-sans-serif, system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = 'rgba(255,247,239,.7)'; ctx.font = '600 12px ui-sans-serif, system-ui'; ctx.textAlign = 'center';
+    if (running && !over) ctx.fillText('Drag the brim to aim · release to drop · drag the pile to squish', W/2, H - 16);
+  }
+  function round(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000); last = now;
+    if (running && !over) {
+      physics(dt);
+      poke();
+      tryMerges();
+      checkOver(dt);
+      pops = pops.filter(p => { p.y -= 30*dt; p.life -= dt; return p.life > 0; });
+    }
+    pointer.lx = pointer.x; pointer.ly = pointer.y;
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function local(e) {
+    const r = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running) return;
+    canvas.setPointerCapture(e.pointerId);
+    local(e);
+    pointer.down = true; pointer.id = e.pointerId;
+    pointer.lx = pointer.x; pointer.ly = pointer.y;
+    pointer.mode = pointer.y < jar.y + 28 ? 'aim' : 'poke';
+    if (pointer.mode === 'aim') previewX = pointer.x;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointer.down || e.pointerId !== pointer.id) return;
+    local(e);
+    if (pointer.mode === 'aim') previewX = pointer.x;
+  });
+  function up(e) {
+    if (pointer.id !== null && e.pointerId !== pointer.id) return;
+    const wasAim = pointer.mode === 'aim';
+    pointer.down = false; pointer.id = null; pointer.mode = null;
+    if (wasAim) drop();
+  }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  addEventListener('resize', resize);
+
+  function boot() {
+    fruits = []; score = 0; over = false; danger = 0; reported = 0;
+    nextTier = 0; scoreEl.textContent = '0';
+    nextEl.textContent = 'NEXT ' + TIERS[0].name.toUpperCase();
+    running = true;
+    overlay.classList.add('hidden');
+  }
+  document.getElementById('play').addEventListener('click', boot);
+  document.getElementById('share').addEventListener('click', async () => {
+    const text = `JELLY ORCHARD · score ${score} · best ${best} · synthplay.games/games/jelly-orchard`;
+    try {
+      if (navigator.share) { await navigator.share({ title:'Jelly Orchard', text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast.textContent = 'Result copied'; toast.style.opacity = '1'; setTimeout(() => { toast.style.opacity = '0'; }, 1400); }
+    catch (err) {}
+  });
+
+  resize();
+  nextEl.textContent = 'NEXT DEW';
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
