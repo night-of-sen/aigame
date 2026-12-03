@@ -10,12 +10,12 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#070814;color:#e8f0ff;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
   canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
   .hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
-  .pill{background:rgba(8,10,24,.72);border:1px solid rgba(180,200,255,.25);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
+  .pill{backdrop-filter:blur(8px);background:rgba(8,10,24,.72);border:1px solid rgba(180,200,255,.25);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
   .pill b{color:#fde68a}
   button{position:fixed;z-index:2;border:0;background:#fde68a;color:#1c1408;font:inherit;font-weight:900;border-radius:999px;min-height:44px;padding:10px 14px;cursor:pointer}
   #land{right:12px;bottom:16px;display:none}
   #mine{left:50%;bottom:16px;transform:translateX(-50%);display:none}
-</style>
+button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -29,6 +29,12 @@
 <button id="mine" type="button">HOLD TO MINE</button>
 <script>
 (() => {
+
+  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
+  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
+  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
+
   const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   let W=800,H=600,dpr=1;
   const planets=[];
@@ -94,7 +100,7 @@
   }
   function draw(){
     ctx.clearRect(0,0,W,H);
-    ctx.fillStyle='#070814'; ctx.fillRect(0,0,W,H);
+    if(!paintScene(W,H)){ctx.fillStyle='#070814'; ctx.fillRect(0,0,W,H);}
     const c=cam();
     for(let i=0;i<80;i++){
       const sx=((i*97)%W), sy=((i*53)%H);

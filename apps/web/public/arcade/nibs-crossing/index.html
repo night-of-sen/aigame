@@ -7,15 +7,15 @@
 <link rel="icon" href="data:,">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#082f49;color:#e0f2fe;font-family:ui-sans-serif,system-ui,sans-serif}
+  html,body{margin:0;height:100%;background:#082f49 url('art/bg.jpg') center/cover;color:#e0f2fe;font-family:ui-sans-serif,system-ui,sans-serif}
   #app{height:100%;display:flex;flex-direction:column;align-items:center}
   header{width:100%;display:flex;justify-content:space-between;padding:10px;gap:6px;flex-wrap:wrap}
-  .pill{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 10px;font-weight:800}
+  .pill{backdrop-filter:blur(8px);background:rgba(255,255,255,.12);border-radius:999px;padding:6px 10px;font-weight:800}
   canvas{width:min(520px,100%);height:220px;background:#0369a1;touch-action:none}
   #acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px}
   button{border:0;background:#fde68a;color:#1c1408;border-radius:999px;padding:10px 12px;min-height:44px;font:inherit;font-weight:800;cursor:pointer}
   #note{padding:0 12px;text-align:center}
-</style>
+button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
 <div id="app">
@@ -37,6 +37,12 @@
 </div>
 <script>
 (() => {
+
+  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
+  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
+  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
+
   const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   let fish=0, hunger=70, boat=0, coin=0, marker=0, dir=1, casting=false;
   function resize(){ const r=canvas.getBoundingClientRect(); canvas.width=r.width*2; canvas.height=r.height*2; }
@@ -52,7 +58,7 @@
   function draw(){
     const w=canvas.width,h=canvas.height;
     ctx.setTransform(1,0,0,1,0,0);
-    ctx.fillStyle='#075985'; ctx.fillRect(0,0,w,h);
+    if(!paintScene(w,h)){ctx.fillStyle='#075985'; ctx.fillRect(0,0,w,h);}
     ctx.fillStyle='#fde68a'; ctx.fillRect(w*0.4, h*0.35, w*0.2, h*0.3);
     ctx.fillStyle='#fff'; ctx.fillRect(marker*w, h*0.2, 8, h*0.6);
     ctx.fillStyle='#e0f2fe'; ctx.font='24px system-ui'; ctx.fillText('Nib', 24, h-20);

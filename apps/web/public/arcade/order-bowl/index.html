@@ -7,17 +7,17 @@
 <link rel="icon" href="data:,">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;height:100%;overflow:hidden;background:#f4efe6;color:#2a2118;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4efe6 url('art/bg.jpg') center/cover fixed;color:#2a2118;font-family:ui-sans-serif,system-ui,sans-serif;touch-action:none}
   #app{height:100%;display:flex;flex-direction:column}
   header{display:flex;justify-content:space-between;padding:10px;gap:8px}
   .pill{background:#fff;border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px}
   .pill b{color:#9a3412}
-  #stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+  #stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px} #bowl,#order{background:rgba(255,250,244,.88);border-radius:16px;padding:8px 12px}
   #bowl{width:min(280px,70vw);height:140px;border:8px solid #c4a574;border-bottom-width:16px;border-radius:0 0 80px 80px;background:#fffaf3;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:4px;padding:8px}
   .ing{width:min(30%,140px);min-height:64px;border:0;border-radius:16px;font:inherit;font-weight:800;cursor:pointer}
   #row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
   button.go{border:0;background:#2a2118;color:#fff;border-radius:999px;padding:12px 18px;font:inherit;font-weight:800;min-height:44px;cursor:pointer}
-</style>
+button{box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .12s ease}button:active{transform:translateY(2px)}@media (prefers-reduced-motion: reduce){button{transition:none}}</style>
 </head>
 <body>
 <div id="app">
@@ -34,6 +34,12 @@
 </div>
 <script>
 (() => {
+
+  const sceneArt=new Image(); sceneArt.src='art/bg.jpg';
+  function paintScene(w,h){ if(sceneArt.complete&&sceneArt.naturalWidth){ ctx.drawImage(sceneArt,0,0,w,h); return true;} return false; }
+  function tone(){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const a=tone.ac||(tone.ac=new AC()); if(a.state==='suspended') a.resume(); const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=540; g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.07,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.16); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.18); }
+  document.addEventListener('pointerdown', e=>{ if(e.target.closest&&e.target.closest('button')) tone(); }, {passive:true});
+
   const ITEMS=[
     {id:'rice',name:'Rice',g:180,price:3,color:'#f5f0e6'},
     {id:'broth',name:'Broth',g:220,price:4,color:'#e7c27a'},
