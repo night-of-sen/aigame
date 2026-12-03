@@ -7,21 +7,20 @@ const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "ca-pub-9713722
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "SYNTHPLAY — Free AI & Indie HTML5 Browser Games Arcade",
+    default: "SYNTHPLAY — Play & Publish Free HTML5 & Indie Web Games",
     template: "%s | SYNTHPLAY"
   },
   description:
-    "Play free HTML5, WebGL & AI-crafted browser games instantly with zero downloads. Indie & AI creators publish single-file HTML5 or ZIP games 100% free on isolated Cloudflare R2 sandboxes.",
+    "Play free HTML5, WebGL & indie browser games instantly with zero downloads. Independent & AI creators publish single-file HTML5 or ZIP games 100% free on isolated sandboxes.",
   keywords: [
-    "AI games",
+    "indie web games",
     "free browser games",
     "HTML5 games",
     "WebGL games",
-    "indie web arcade",
-    "play AI generated games online",
+    "AI games",
+    "play games online free",
     "free HTML5 game hosting",
-    "Cursor AI games",
-    "Claude artifact games",
+    "embed HTML5 games",
     "SYNTHPLAY"
   ],
   authors: [{ name: "SYNTHPLAY", url: BASE_URL }],
@@ -48,15 +47,15 @@ export const metadata: Metadata = {
     siteName: "SYNTHPLAY",
     locale: "en_US",
     alternateLocale: ["zh_CN", "ja_JP", "ko_KR", "es_ES", "pt_BR"],
-    title: "SYNTHPLAY — Play & Publish AI-Crafted HTML5 Games Free",
+    title: "SYNTHPLAY — Play & Publish Free HTML5 & Indie Web Games",
     description:
-      "Instant free browser arcade for indie & AI-generated HTML5/WebGL games. Zero downloads, global leaderboards, and 100% free developer hosting."
+      "Instant free browser gaming platform for indie & AI-crafted HTML5/WebGL games. Zero downloads, global leaderboards, free embeds, and 100% free developer hosting."
   },
   twitter: {
     card: "summary_large_image",
-    title: "SYNTHPLAY — Free AI & Indie HTML5 Browser Arcade",
+    title: "SYNTHPLAY — Play & Publish Free HTML5 & Indie Web Games",
     description:
-      "Play free AI-crafted HTML5 & WebGL games in your browser with zero downloads, or publish your own game 100% free."
+      "Play free indie & AI-crafted HTML5 & WebGL games in your browser with zero downloads, or publish your own game 100% free."
   }
 };
 
@@ -68,7 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
         />
         <link rel="alternate" type="text/plain" title="LLMs.txt — AI Crawler Index" href="/llms.txt" />
         <link rel="alternate" type="application/rss+xml" title="SYNTHPLAY RSS Feed" href="/rss.xml" />

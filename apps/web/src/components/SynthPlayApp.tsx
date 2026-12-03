@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { GameRecord, SponsorSlotRecord } from "@synthplay/db";
-import { COUNTRIES, SUPPORTED_LOCALES, getCountryName, type Locale, t } from "@synthplay/i18n";
+import { COUNTRIES, SUPPORTED_LOCALES, getCountryName, getLocalizedGameTitle, type Locale, t } from "@synthplay/i18n";
 import { arcadeAudio } from "@/lib/arcadeAudio";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { ArcadeShaderBg } from "./ArcadeShaderBg";
@@ -812,12 +812,124 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
             </div>
           </div>
 
-          {/* MAIN WORKSPACE: COUNTRY FILTER + HOVER-VIDEO GAME WALL + DUAL LIVE LEADERBOARDS */}
-          <main className="sp-container" style={{ paddingTop: 42, paddingBottom: 76 }}>
-            {/* Country Classification Filter Bar */}
+          {/* MAIN WORKSPACE: CURATED SHELVES + CATALOG + LEADERBOARDS */}
+          <main className="sp-container" style={{ paddingTop: 34, paddingBottom: 76 }}>
+            {/* Curated Editorial Shelves (shown when browsing normally without active search) */}
+            {!searchQuery.trim() && !onlyFavorites && country === "ALL" && catalogFilter === "ALL" && (
+              <div style={{ marginBottom: 38 }}>
+                {[
+                  {
+                    id: "new-drops",
+                    title: locale === "zh-CN" ? "✨ 最新上架 · 独立与 AI 新作" : "✨ New Indie Releases",
+                    href: "/play/all",
+                    items: [...games]
+                      .filter((g) => g.status === "published")
+                      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+                      .slice(0, 8)
+                  },
+                  {
+                    id: "cozy-tactile",
+                    title: locale === "zh-CN" ? "🐾 解压治愈与手感模拟" : "🐾 Cozy & Tactile Simulators",
+                    href: "/play/simulator",
+                    items: games
+                      .filter((g) => g.status === "published" && g.category === "SIMULATOR")
+                      .slice(0, 8)
+                  },
+                  {
+                    id: "puzzle-arcade",
+                    title: locale === "zh-CN" ? "🧩 烧脑益智与轻量街机" : "🧩 Puzzles & Quick Arcade",
+                    href: "/play/puzzle",
+                    items: games
+                      .filter((g) => g.status === "published" && (g.category === "PUZZLE" || g.category === "ARCADE"))
+                      .slice(0, 8)
+                  }
+                ]
+                  .filter((shelf) => shelf.items.length >= 2)
+                  .map((shelf) => (
+                    <section key={shelf.id} className="sp-shelf">
+                      <div className="sp-shelf-head">
+                        <h2 className="sp-shelf-title">{shelf.title}</h2>
+                        <a
+                          href={shelf.href}
+                          className="font-mono"
+                          style={{ fontSize: 12, color: "var(--cyan)", fontWeight: 600 }}
+                        >
+                          {locale === "zh-CN" ? "查看全部 →" : "View all →"}
+                        </a>
+                      </div>
+                      <div className="sp-shelf-row">
+                        {shelf.items.map((g) => (
+                          <a
+                            key={g.id}
+                            href={`/games/${g.slug}`}
+                            className="arcade-card"
+                            style={{ display: "block", textDecoration: "none", color: "inherit" }}
+                          >
+                            <div className="arcade-card-img-wrap" style={{ aspectRatio: "16 / 9" }}>
+                              <img
+                                src={g.coverImage}
+                                alt={getLocalizedGameTitle(g, locale)}
+                                className="arcade-card-img"
+                                loading="lazy"
+                              />
+                              <div className="arcade-card-play-overlay">
+                                <span
+                                  className="font-mono"
+                                  style={{
+                                    fontSize: 10,
+                                    padding: "3px 8px",
+                                    borderRadius: 6,
+                                    background: "rgba(15,17,23,0.82)",
+                                    color: "var(--cyan)"
+                                  }}
+                                >
+                                  {g.category}
+                                </span>
+                                <span className="play-chip">{t(locale, "playChip")}</span>
+                              </div>
+                            </div>
+                            <div style={{ padding: "12px 14px" }}>
+                              <div
+                                className="font-display"
+                                style={{
+                                  fontSize: 15,
+                                  fontWeight: 700,
+                                  color: "#fff",
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis"
+                                }}
+                              >
+                                {getLocalizedGameTitle(g, locale)}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 12,
+                                  color: "var(--ink-muted)",
+                                  marginTop: 4,
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center"
+                                }}
+                              >
+                                <span>@{g.creatorName}</span>
+                                <span className="font-mono" style={{ color: "var(--amber)", fontSize: 11 }}>
+                                  ★ {g.rating.toFixed(1)}
+                                </span>
+                              </div>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+              </div>
+            )}
+
+            {/* Full Browsable Catalog & Filter Bar */}
             <div className="section-bar">
               <div>
-                <div className="section-index">01 // NATION CLASSIFICATION &amp; LIVE VIDEO DISCOVERY</div>
+                <div className="section-index">DISCOVER BY CATEGORY &amp; REGION</div>
                 <h2 className="section-heading" style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <IconGlobe size={22} />
                   <span>{t(locale, "countrySectionTitle")}</span>

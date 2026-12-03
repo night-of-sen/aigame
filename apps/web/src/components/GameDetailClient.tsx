@@ -13,12 +13,14 @@ import {
 } from "@synthplay/i18n";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { persistClientLocale, readClientLocaleCookie } from "@/lib/localeClient";
-import { ArcadeCabinetModal } from "./ArcadeCabinetModal";
 import { EmbedCodeModal } from "./EmbedCodeModal";
+import { BuiltInGameRouter } from "./games/BuiltInGameRouter";
 import { AdSenseSlot } from "./AdSenseSlot";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { AiToolsShelf } from "./AiToolsShelf";
 import { IconPlay, IconShield, IconSpark, IconTrophy } from "./Icons";
+
+const INLINE_ASSET_VERSION = "v=20261203";
 
 export function GameDetailClient({
   game,
@@ -36,8 +38,14 @@ export function GameDetailClient({
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [playing, setPlaying] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
-  const playingRef = useRef(false);
-  const modalPushedRef = useRef(false);
+  const [restartKey, setRestartKey] = useState(0);
+  const [isFull, setIsFull] = useState(false);
+  const [sdkScore, setSdkScore] = useState(0);
+  const [submittingScore, setSubmittingScore] = useState(false);
+  const [scoreStatus, setScoreStatus] = useState<string | null>(null);
+  const [reportedBroken, setReportedBroken] = useState(false);
+  const [heartbeatSent, setHeartbeatSent] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [plays, setPlays] = useState(game.totalValidPlays);
   const [reviews, setReviews] = useState<ReviewRecord[]>(initialReviews);
   const [scores, setScores] = useState<ScoreRecord[]>(initialScores);
@@ -54,6 +62,12 @@ export function GameDetailClient({
   const displayTitle = getLocalizedGameTitle(game, locale);
   const displayTagline = getLocalizedGameTagline(game, locale);
   const displayAiNote = getLocalizedAiPromptNote(game, locale);
+
+  const resolvedSandboxUrl = game.sandboxUrl
+    ? game.sandboxUrl.startsWith("/arcade/")
+      ? `${game.sandboxUrl}${game.sandboxUrl.includes("?") ? "&" : "?"}${INLINE_ASSET_VERSION}`
+      : game.sandboxUrl
+    : undefined;
 
   // Keep locale in sync with synthplay_locale cookie across soft navigations / bfcache
   useEffect(() => {
@@ -78,46 +92,119 @@ export function GameDetailClient({
   }, [game.id]);
 
   useEffect(() => {
-    playingRef.current = playing;
-    if (!playing) refreshScores();
-  }, [playing, refreshScores]);
-
-  useEffect(() => {
     setIsFav(readFavoriteIds().includes(game.id));
   }, [game.id]);
 
+  // Listen for fullscreen changes
   useEffect(() => {
-    const onPopState = (ev: PopStateEvent) => {
-      const st = ev.state as { spDetailModal?: boolean } | null;
-      if (playingRef.current && !st?.spDetailModal) {
-        modalPushedRef.current = false;
-        setPlaying(false);
+    const onFs = () => {
+      const d = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFull(Boolean(document.fullscreenElement || d.webkitFullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
+  }, []);
+
+  // Listen for synthplay-sdk SCORE messages from inline game iframe
+  useEffect(() => {
+    if (!playing) return;
+    const onMessage = (ev: MessageEvent) => {
+      const data = ev.data;
+      if (!data || typeof data !== "object") return;
+      if (data.source === "synthplay-sdk" && data.type === "SCORE" && typeof data.score === "number" && data.score > 0) {
+        setSdkScore((prev) => Math.max(prev, Math.floor(data.score)));
       }
     };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [playing]);
 
-  const openCabinet = useCallback(() => {
-    if (typeof window !== "undefined") {
+  // Verified play heartbeat after 8s of inline play
+  useEffect(() => {
+    if (!playing || heartbeatSent) return;
+    const timer = window.setTimeout(() => {
+      setHeartbeatSent(true);
+      fetch("/api/play-heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId: game.id, countryCode: "US", visibleSeconds: 8 })
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (typeof d.totalValidPlays === "number") setPlays(d.totalValidPlays);
+        })
+        .catch(() => {});
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [playing, heartbeatSent, game.id]);
+
+  const toggleFullscreen = useCallback(async () => {
+    const el = stageRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!el) return;
+    if (isFull) {
       try {
-        window.history.pushState({ spDetailModal: true }, "", "#play");
-        modalPushedRef.current = true;
-      } catch {
-        modalPushedRef.current = false;
-      }
-    }
-    setPlaying(true);
-  }, []);
-
-  const closeCabinet = useCallback(() => {
-    if (typeof window !== "undefined" && modalPushedRef.current) {
-      modalPushedRef.current = false;
-      setPlaying(false);
-      window.history.back();
+        if (document.fullscreenElement) await document.exitFullscreen();
+      } catch {}
+      setIsFull(false);
       return;
     }
-    setPlaying(false);
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      setIsFull(true);
+    } catch {
+      setIsFull(true);
+    }
+  }, [isFull]);
+
+  const handleSubmitScore = async () => {
+    if (sdkScore <= 0 || submittingScore) return;
+    setSubmittingScore(true);
+    setScoreStatus(null);
+    try {
+      const res = await fetch("/api/scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId: game.id, score: sdkScore, countryCode: "US" })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (Array.isArray(data.scores)) setScores(data.scores);
+        setScoreStatus(
+          data.saved
+            ? `${t(locale, "newRecordSaved")}${data.personalBest.toLocaleString()}!`
+            : `${t(locale, "personalBestLabel")}${data.personalBest.toLocaleString()}`
+        );
+        refreshScores();
+      }
+    } finally {
+      setSubmittingScore(false);
+    }
+  };
+
+  const handleReportBroken = async () => {
+    if (reportedBroken) return;
+    setReportedBroken(true);
+    try {
+      await fetch("/api/games/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId: game.id, slug: game.slug, reason: "Player reported broken/unresponsive game" })
+      });
+    } catch {}
+  };
+
+  const openCabinet = useCallback(() => {
+    setPlaying(true);
+    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+
+  const handleBuiltInScore = useCallback((score: number) => {
+    if (score > 0) setSdkScore((prev) => Math.max(prev, Math.floor(score)));
   }, []);
 
   const handleToggleFav = () => {
@@ -232,39 +319,102 @@ export function GameDetailClient({
         </div>
       </header>
 
-      <main className="sp-container" style={{ paddingTop: 34, paddingBottom: 72 }}>
-        {/* Hero Key Art Banner */}
-        <div className="cab-energy-border" style={{ overflow: "hidden", marginBottom: 28 }}>
-          <div style={{ position: "relative", minHeight: 360, display: "flex", alignItems: "flex-end" }}>
-            <img
-              src={game.coverImage}
-              alt={displayTitle}
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-            />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(6,7,10,0.96) 0%, rgba(6,7,10,0.45) 55%, rgba(6,7,10,0.25) 100%)" }} />
-            <div style={{ position: "relative", zIndex: 2, padding: 28, width: "100%", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 20 }}>
-              <div>
-                <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.14em" }}>
-                  [{game.creatorCountryCode}] {game.category} · {game.playType.toUpperCase()} · {t(locale, "freeOnlineBadge")}
+      <main className="sp-container" style={{ paddingTop: 26, paddingBottom: 72 }}>
+        {/* Inline 16:9 Playable Stage (CrazyGames / Poki style) */}
+        <div
+          ref={stageRef}
+          className="sp-inline-stage"
+          style={
+            isFull
+              ? { position: "fixed", inset: 0, zIndex: 100000, width: "100vw", height: "100dvh", maxHeight: "none", borderRadius: 0 }
+              : { marginBottom: 14 }
+          }
+        >
+          {playing ? (
+            <>
+              {resolvedSandboxUrl ? (
+                <iframe
+                  key={restartKey}
+                  title={displayTitle}
+                  src={resolvedSandboxUrl}
+                  allow="fullscreen; pointer-lock; autoplay; gamepad"
+                  allowFullScreen
+                  sandbox={
+                    resolvedSandboxUrl.startsWith("https://") || resolvedSandboxUrl.startsWith("/arcade/")
+                      ? "allow-scripts allow-pointer-lock allow-same-origin"
+                      : "allow-scripts allow-pointer-lock"
+                  }
+                  style={{ width: "100%", height: "100%", border: 0, display: "block", background: "#07080b" }}
+                />
+              ) : game.sandboxHtml ? (
+                <iframe
+                  key={restartKey}
+                  title={displayTitle}
+                  srcDoc={game.sandboxHtml}
+                  allow="fullscreen; pointer-lock; autoplay"
+                  allowFullScreen
+                  sandbox="allow-scripts allow-pointer-lock"
+                  style={{ width: "100%", height: "100%", border: 0, display: "block", background: "#07080b" }}
+                />
+              ) : (
+                <div key={restartKey} style={{ width: "100%", height: "100%", overflow: "hidden" }}>
+                  <BuiltInGameRouter game={game} onScore={handleBuiltInScore} />
                 </div>
-                <h1 className="font-display" style={{ margin: "8px 0 10px", fontSize: "clamp(2rem, 4vw, 3.2rem)" }}>
+              )}
+              {isFull && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="btn-steel font-mono"
+                  style={{ position: "absolute", left: 10, bottom: 10, zIndex: 10, padding: "7px 12px", fontSize: 11, opacity: 0.9 }}
+                >
+                  ✕ {t(locale, "backBtn")}
+                </button>
+              )}
+            </>
+          ) : (
+            <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 28 }}>
+              <img
+                src={game.coverImage}
+                alt={displayTitle}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "brightness(0.68)" }}
+              />
+              <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle at 50% 45%, rgba(15,17,23,0.18) 0%, rgba(15,17,23,0.88) 100%)" }} />
+              <div style={{ position: "relative", zIndex: 2, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <span className="font-mono" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 999, background: "rgba(15,17,23,0.75)", border: "1px solid var(--hairline-strong)", color: "var(--cyan)" }}>
+                  {game.category} · {game.playType.toUpperCase()}
+                </span>
+                <span className="font-mono" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 999, background: "rgba(15,17,23,0.75)", border: "1px solid var(--hairline-strong)", color: "var(--ink)" }}>
+                  ★ {game.rating.toFixed(2)} · {plays.toLocaleString()}
+                </span>
+              </div>
+              <div style={{ position: "relative", zIndex: 2, textAlign: "center", margin: "auto 0" }}>
+                <h1 className="font-display" style={{ margin: "0 0 10px", fontSize: "clamp(1.8rem, 3.8vw, 3rem)", color: "#fff", textShadow: "0 4px 20px rgba(0,0,0,0.6)" }}>
                   {displayTitle}
                 </h1>
-                <p style={{ maxWidth: 660, color: "#d5dae6", margin: 0, lineHeight: 1.6 }}>
+                <p style={{ maxWidth: 580, margin: "0 auto 22px", color: "#e2e8f0", fontSize: 14.5, lineHeight: 1.55 }}>
                   {displayTagline}
                 </p>
+                <button
+                  type="button"
+                  className="btn-volt"
+                  onClick={openCabinet}
+                  style={{ padding: "14px 34px", fontSize: 15, borderRadius: 999 }}
+                >
+                  <IconPlay size={18} />
+                  <span>{t(locale, "playFreeBtn")}</span>
+                </button>
               </div>
-              <button type="button" className="btn-volt" onClick={openCabinet}>
-                <IconPlay size={16} />
-                <span>{t(locale, "bootArcadeCabinet")}</span>
-              </button>
+              <div style={{ position: "relative", zIndex: 2, textAlign: "center", fontSize: 12, color: "var(--ink-muted)" }}>
+                {t(locale, "freeOnlineBadge")} · by @{game.creatorName}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Embed Widget Action Bar below Player */}
+        {/* Unified Player Action Bar (Fullscreen, Restart, Score, Embed, Report) */}
         <div
-          className="cab-surface font-mono"
+          className="cab-surface"
           style={{
             display: "flex",
             flexWrap: "wrap",
@@ -272,30 +422,79 @@ export function GameDetailClient({
             alignItems: "center",
             gap: 12,
             padding: "12px 18px",
-            marginBottom: 24,
-            fontSize: 12
+            marginBottom: 26
           }}
         >
-          <div style={{ color: "var(--ink-muted)" }}>
-            <span style={{ color: "var(--cyan)", fontWeight: 700 }}>&lt;/&gt; FREE EMBED</span>
-            {" · "}Add <strong style={{ color: "#fff" }}>{displayTitle}</strong> to your blog, website, or community for free.
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <strong className="font-display" style={{ fontSize: 16, color: "#fff" }}>{displayTitle}</strong>
+            <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+              by{" "}
+              <Link href={`/u/${encodeURIComponent(game.creatorName)}`} style={{ color: "var(--cyan)" }}>
+                @{game.creatorName}
+              </Link>
+            </span>
+            {sdkScore > 0 && (
+              <button
+                type="button"
+                className="btn-volt font-mono"
+                onClick={handleSubmitScore}
+                disabled={submittingScore}
+                style={{ padding: "6px 12px", fontSize: 11 }}
+              >
+                <IconTrophy size={13} />
+                <span>{submittingScore ? t(locale, "savingBtn") : `${t(locale, "postScoreBtn")} (${sdkScore.toLocaleString()})`}</span>
+              </button>
+            )}
+            {scoreStatus && (
+              <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", fontWeight: 600 }}>
+                {scoreStatus}
+              </span>
+            )}
           </div>
+
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {playing && (
+              <>
+                <button
+                  type="button"
+                  className="btn-steel font-mono"
+                  onClick={() => setRestartKey((k) => k + 1)}
+                  style={{ padding: "7px 12px", fontSize: 11 }}
+                >
+                  ↻ Restart
+                </button>
+                <button
+                  type="button"
+                  className="btn-steel font-mono"
+                  onClick={toggleFullscreen}
+                  style={{ padding: "7px 12px", fontSize: 11 }}
+                >
+                  ⛶ {t(locale, "fullscreenBtn")}
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn-steel font-mono"
               onClick={() => setEmbedOpen(true)}
-              style={{ padding: "8px 14px", fontSize: 12, borderColor: "rgba(0,240,212,0.45)", color: "var(--cyan)" }}
+              style={{ padding: "7px 12px", fontSize: 11, borderColor: "rgba(56,189,248,0.4)", color: "var(--cyan)" }}
             >
               &lt;/&gt; Embed This Game
             </button>
-            <Link
-              href="/embed-games"
-              className="font-mono"
-              style={{ fontSize: 11, color: "var(--ink-muted)", textDecoration: "none", padding: "6px 8px" }}
+            <button
+              type="button"
+              className="btn-steel font-mono"
+              onClick={handleReportBroken}
+              disabled={reportedBroken}
+              style={{
+                padding: "7px 11px",
+                fontSize: 11,
+                color: reportedBroken ? "var(--cyan)" : "var(--ink-muted)"
+              }}
+              title="Report if this game fails to load or has a bug"
             >
-              ALL EMBED GAMES →
-            </Link>
+              {reportedBroken ? "✓ Reported" : "⚠ Report Broken"}
+            </button>
           </div>
         </div>
 
@@ -537,17 +736,6 @@ export function GameDetailClient({
           locale={locale}
         />
       </main>
-
-      {playing && (
-        <ArcadeCabinetModal
-          game={game}
-          playerCountry="JP"
-          locale={locale}
-          onClose={closeCabinet}
-          onPlayCounted={(_id, total) => setPlays(total)}
-          onOpenSponsor={() => { window.location.href = "/"; }}
-        />
-      )}
 
       {embedOpen && (
         <EmbedCodeModal
