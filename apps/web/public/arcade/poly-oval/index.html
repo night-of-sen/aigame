@@ -2,96 +2,257 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
 <title>Poly Oval</title>
 <style>
-  html,body{margin:0;height:100%;background:#87b4d4;overflow:hidden;font:14px system-ui}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#7eb6e0;font:14px ui-rounded,system-ui}
   canvas{display:block;width:100%;height:100%}
-  #ui{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:8px;flex-wrap:wrap}
-  button,label{background:#fff;border:0;border-radius:10px;padding:10px 12px}
+  #hud{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;z-index:2}
+  .pill{background:rgba(12,22,36,.72);color:#f4fbff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 12px;font-weight:800;letter-spacing:.04em;backdrop-filter:blur(8px)}
+  .pill b{color:#ffe08a}
+  #touch{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:12px 16px max(16px, env(safe-area-inset-bottom));z-index:2;pointer-events:none}
+  #touch button{pointer-events:auto;width:84px;height:84px;border:0;border-radius:50%;font:inherit;font-weight:900;color:#1b1408;background:radial-gradient(circle at 35% 30%, #fff6c8, #f0b429 55%, #c4841d);box-shadow:0 6px 0 #7a4e0c, 0 10px 18px rgba(0,0,0,.28)}
+  #touch button:active{transform:translateY(3px);box-shadow:0 3px 0 #7a4e0c}
+  #gas{width:108px}
+  @media (prefers-reduced-motion: reduce){#touch button{transition:none}}
 </style>
 </head>
 <body>
-<div id="ui">
-  <button id="gas">GAS</button>
-  <button id="left">LEFT</button>
-  <button id="right">RIGHT</button>
-  <button id="hills">HILLS 2</button>
-  <label>lap <b id="laps">0</b></label>
+<div id="hud">
+  <div class="pill">SPD <b id="spd">0</b></div>
+  <div class="pill">LAP <b id="laps">0</b></div>
+  <div class="pill">POS <b>1/1</b></div>
+</div>
+<div id="touch">
+  <button id="left" type="button">◀</button>
+  <button id="gas" type="button">GAS</button>
+  <button id="right" type="button">▶</button>
 </div>
 <script type="module">
 import * as THREE from "./three.module.js";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8ec6ea);
-scene.fog = new THREE.Fog(0x8ec6ea, 20, 80);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
-scene.add(new THREE.HemisphereLight(0xd7ecff, 0x3d5c32, 0.85));
-const sun = new THREE.DirectionalLight(0xfff1c9, 1.6);
-sun.position.set(14, 26, 10);
+scene.background = new THREE.Color(0x8ec8ee);
+scene.fog = new THREE.Fog(0x9fd0f0, 28, 110);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 240);
+scene.add(new THREE.HemisphereLight(0xd6eeff, 0x6a8f48, 0.7));
+const sun = new THREE.DirectionalLight(0xfff3d0, 1.7);
+sun.position.set(24, 36, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 90;
+sun.shadow.camera.left = -30;
+sun.shadow.camera.right = 30;
+sun.shadow.camera.top = 30;
+sun.shadow.camera.bottom = -30;
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.CircleGeometry(48, 48), new THREE.MeshStandardMaterial({ color: 0x5f9a52, roughness: 0.95 }));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
-const track = new THREE.Group();
-scene.add(track);
-const car = new THREE.Group();
-const paint = new THREE.MeshStandardMaterial({ color: 0xe24b3b, metalness: 0.45, roughness: 0.32 });
-const glass = new THREE.MeshStandardMaterial({ color: 0xb7e4ff, metalness: 0.1, roughness: 0.08 });
-const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
-const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 2.05), paint);
-body.position.y = 0.42;
-const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.34, 0.95), glass);
-cabin.position.set(0, 0.72, -0.15);
-function wheel(x, z) {
-  const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 14), rubber);
-  w.rotation.z = Math.PI / 2;
-  w.position.set(x, 0.24, z);
-  return w;
+
+function canvasTex(draw, w = 256, h = 256) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
-car.add(body, cabin, wheel(-0.58, 0.68), wheel(0.58, 0.68), wheel(-0.58, -0.7), wheel(0.58, -0.7));
-scene.add(car);
-let hills = 2, a = 0, speed = 0, laps = 0, prev = 0, gas = false, steer = 0;
-function build(){
-  track.clear();
-  for (let i = 0; i < 48; i++) {
-    const t = i / 48 * Math.PI * 2;
-    const y = Math.sin(t * hills) * 1.4;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 2.2), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf4f4f4 : 0x2a2a2a, roughness: 0.55, metalness: 0.08 }));
-    mesh.position.set(Math.cos(t) * 16, y, Math.sin(t) * 16);
-    track.add(mesh);
+const grass = canvasTex((g, w, h) => {
+  g.fillStyle = "#5f9a4a"; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 400; i++) {
+    g.fillStyle = i % 2 ? "#6eae56" : "#4d843c";
+    g.fillRect(Math.random() * w, Math.random() * h, 3, 6);
   }
+});
+grass.repeat.set(12, 12);
+const asphalt = canvasTex((g, w, h) => {
+  g.fillStyle = "#3a3d44"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#f2f2f2"; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+  for (let i = 0; i < 80; i++) { g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(Math.random() * w, Math.random() * h, 8, 2); }
+}, 128, 256);
+asphalt.repeat.set(1, 18);
+const curbTex = canvasTex((g, w, h) => {
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#e23b3b" : "#f7f7f7"; g.fillRect(0, i * h / 8, w, h / 8); }
+}, 32, 128);
+curbTex.repeat.set(1, 24);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48), new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function ribbon(radius, width, yOf, material) {
+  const seg = 96;
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg * Math.PI * 2;
+    const y = yOf(t);
+    const c = Math.cos(t), s = Math.sin(t);
+    const inner = radius - width / 2, outer = radius + width / 2;
+    pos.push(c * inner, y, s * inner, c * outer, y, s * outer);
+    uv.push(0, i / 4, 1, i / 4);
+  }
+  for (let i = 0; i < seg; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  return mesh;
 }
-build();
-document.getElementById("hills").onclick = () => { hills = (hills + 1) % 7; document.getElementById("hills").textContent = "HILLS " + hills; build(); };
-const hold = (id, v) => {
+const R = 18;
+const yTrack = (t) => Math.sin(t * 3) * 1.1 + Math.sin(t) * 0.4;
+const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.85, metalness: 0.04 });
+const curbMat = new THREE.MeshStandardMaterial({ map: curbTex, roughness: 0.6 });
+scene.add(ribbon(R, 3.4, yTrack, roadMat));
+scene.add(ribbon(R - 1.9, 0.35, (t) => yTrack(t) + 0.08, curbMat));
+scene.add(ribbon(R + 1.9, 0.35, (t) => yTrack(t) + 0.08, curbMat));
+
+const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 });
+const leaf = new THREE.MeshStandardMaterial({ color: 0x3e8f45, roughness: 0.9 });
+const standMat = new THREE.MeshStandardMaterial({ color: 0xd8e4ee, roughness: 0.5 });
+for (let i = 0; i < 14; i++) {
+  const t = i / 14 * Math.PI * 2 + 0.2;
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.4, 6), wood);
+  trunk.position.y = 0.7;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 7), leaf);
+  top.position.y = 2.2;
+  trunk.castShadow = top.castShadow = true;
+  tree.add(trunk, top);
+  tree.position.set(Math.cos(t) * 28, yTrack(t) * 0.2, Math.sin(t) * 28);
+  scene.add(tree);
+}
+for (let i = 0; i < 4; i++) {
+  const t = i / 4 * Math.PI * 2;
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(4, 1.6, 1.2), standMat);
+  stand.position.set(Math.cos(t) * 24, 1 + yTrack(t) * 0.15, Math.sin(t) * 24);
+  stand.lookAt(0, stand.position.y, 0);
+  stand.castShadow = stand.receiveShadow = true;
+  scene.add(stand);
+}
+for (let i = 0; i < 6; i++) {
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(6 + i, 4 + (i % 3), 7), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x6ea85a : 0x8d7a58, roughness: 1 }));
+  const t = i / 6 * Math.PI * 2;
+  hill.position.set(Math.cos(t) * 48, 0.2, Math.sin(t) * 48);
+  scene.add(hill);
+}
+for (let i = 0; i < 40; i++) {
+  const t = i / 40 * Math.PI * 2;
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.4 }));
+  post.position.set(Math.cos(t) * (R + 2.3), yTrack(t) + 0.45, Math.sin(t) * (R + 2.3));
+  post.castShadow = true;
+  scene.add(post);
+}
+
+const paint = new THREE.MeshStandardMaterial({ color: 0xd6453d, metalness: 0.35, roughness: 0.38 });
+const glass = new THREE.MeshStandardMaterial({ color: 0xc5e8ff, metalness: 0.15, roughness: 0.08, transparent: true, opacity: 0.85 });
+const rubber = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.95 });
+const lamp = new THREE.MeshStandardMaterial({ color: 0xfff4c4, emissive: 0xffe7a0, emissiveIntensity: 0.8 });
+const car = new THREE.Group();
+const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), paint);
+shell.scale.set(0.72, 0.38, 1.25);
+shell.position.y = 0.48;
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), paint);
+nose.scale.set(1.1, 0.7, 1.3);
+nose.position.set(0, 0.4, 1.15);
+const cabin = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 6), glass);
+cabin.scale.set(0.85, 0.62, 1.05);
+cabin.position.set(0, 0.78, -0.05);
+function lampMesh(x, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), lamp);
+  m.position.set(x, 0.42, z);
+  return m;
+}
+function wheel(x, z) {
+  const g = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 12), rubber);
+  tire.rotation.z = Math.PI / 2;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xd0d4dc, metalness: 0.7, roughness: 0.3 }));
+  hub.rotation.z = Math.PI / 2;
+  tire.castShadow = true;
+  g.add(tire, hub);
+  g.position.set(x, 0.26, z);
+  return g;
+}
+[shell, nose, cabin].forEach(m => { m.castShadow = true; });
+const wheels = [wheel(-0.62, 0.72), wheel(0.62, 0.72), wheel(-0.62, -0.72), wheel(0.62, -0.72)];
+car.add(shell, nose, cabin, lampMesh(-0.38, 1.28), lampMesh(0.38, 1.28), ...wheels);
+scene.add(car);
+
+let a = 0, speed = 0, laps = 0, prev = 0, gas = false, steer = 0;
+const AC = window.AudioContext || window.webkitAudioContext;
+let audio, eng;
+function hum() {
+  if (!AC) return;
+  if (!audio) {
+    audio = new AC();
+    eng = audio.createOscillator();
+    const g = audio.createGain();
+    eng.type = "sawtooth";
+    eng.frequency.value = 60;
+    g.gain.value = 0.0;
+    eng.connect(g); g.connect(audio.destination);
+    eng.start();
+    eng.gain = g;
+  }
+  if (audio.state === "suspended") audio.resume();
+  const t = audio.currentTime;
+  eng.frequency.setTargetAtTime(50 + speed * 2200, t, 0.05);
+  eng.gain.gain.setTargetAtTime(gas ? 0.03 : 0.0, t, 0.05);
+}
+const hold = (id, val) => {
   const b = document.getElementById(id);
-  const on = (n) => () => { if (id === "gas") gas = n; else steer = n ? v : 0; };
+  const on = (n) => (e) => { e.preventDefault(); if (id === "gas") gas = n; else steer = n ? val : (steer === val ? 0 : steer); hum(); };
   b.addEventListener("pointerdown", on(true));
   b.addEventListener("pointerup", on(false));
+  b.addEventListener("pointercancel", on(false));
   b.addEventListener("pointerleave", on(false));
 };
 hold("gas", 1); hold("left", 1); hold("right", -1);
-addEventListener("keydown", e => { if (e.key === "ArrowUp") gas = true; if (e.key === "ArrowLeft") steer = 1; if (e.key === "ArrowRight") steer = -1; });
+addEventListener("keydown", e => { if (e.key === "ArrowUp") gas = true; if (e.key === "ArrowLeft") steer = 1; if (e.key === "ArrowRight") steer = -1; hum(); });
 addEventListener("keyup", e => { if (e.key === "ArrowUp") gas = false; if (e.key.startsWith("Arrow")) steer = 0; });
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-function frame(){
+
+function frame() {
   requestAnimationFrame(frame);
-  speed += gas ? 0.004 : -0.002;
-  speed = Math.max(0, Math.min(0.08, speed));
-  a += speed * (1 + steer * 0.15);
-  const y = Math.sin(a * hills) * 1.4 + 0.6;
-  car.position.set(Math.cos(a) * 16, y, Math.sin(a) * 16);
-  car.rotation.y = -a + steer * 0.2;
-  camera.position.set(car.position.x - Math.cos(a) * 8, y + 4, car.position.z - Math.sin(a) * 8);
-  camera.lookAt(car.position);
-  if (prev > 5 && a % (Math.PI * 2) < 1) { laps++; document.getElementById("laps").textContent = laps; parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: laps * 100 }, "*"); prev = 0; }
+  speed += gas ? 0.0035 : -0.0016;
+  speed = Math.max(0, Math.min(0.075, speed));
+  a += speed * (1 + steer * 0.12);
+  const y = yTrack(a) + 0.15;
+  const x = Math.cos(a) * R, z = Math.sin(a) * R;
+  car.position.set(x, y, z);
+  car.rotation.y = -a + Math.PI / 2 + steer * 0.18;
+  wheels.forEach(w => { w.rotation.x = -speed * 40; });
+  const back = a - 0.42;
+  const camY = yTrack(back) + 3.4;
+  camera.position.set(Math.cos(back) * R, camY, Math.sin(back) * R);
+  const lookA = a + 0.35;
+  camera.lookAt(Math.cos(lookA) * R, yTrack(lookA) + 0.8, Math.sin(lookA) * R);
+  document.getElementById("spd").textContent = Math.round(speed * 1400);
+  if (prev > 5.5 && (a % (Math.PI * 2)) < 1) {
+    laps++;
+    document.getElementById("laps").textContent = laps;
+    parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score: laps * 100 }, "*");
+    prev = 0;
+  }
   prev = a % (Math.PI * 2);
+  if (!reduce) hum();
   renderer.render(scene, camera);
 }
 frame();
