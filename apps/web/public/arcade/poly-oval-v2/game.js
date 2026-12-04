@@ -188,31 +188,50 @@ for (let i = 0; i < 10; i++) {
   scene.add(rock);
 }
 
-function tree(x, y, z, scale) {
+const scenery = [];
+function mark(obj) { obj.userData.scenery = true; scenery.push(obj); return obj; }
+function tree(x, y, z, scale, kind) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.1, 8), toon(0xc4844a));
-  trunk.position.y = 0.55;
-  const leafMat = toon(scale > 1.3 ? 0x2f9e4a : 0x67d85a);
-  for (let i = 0; i < 3; i++) {
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.72 - i * 0.08, 14, 12), leafMat);
-    ball.position.set((i - 1) * 0.28, 1.35 + i * 0.28, (i % 2) * 0.15);
-    g.add(ball);
-  }
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, kind === 1 ? 1.6 : 1.05, 8), toon(0xc4844a));
+  trunk.position.y = kind === 1 ? 0.8 : 0.52;
   g.add(trunk);
+  if (kind === 1) {
+    for (let i = 0; i < 3; i++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95 - i * 0.22, 0.85, 8), toon(i === 2 ? 0x1f7a38 : 0x2f9e4a));
+      cone.position.y = 1.7 + i * 0.55;
+      g.add(cone);
+    }
+  } else if (kind === 2) {
+    const dark = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), toon(0x1f7a38));
+    dark.position.y = 1.15;
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), toon(0x8ee87a));
+    light.position.set(0.2, 1.7, 0.15);
+    const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), toon(0xff5d73));
+    fruit.position.set(-0.35, 1.45, 0.4);
+    g.add(dark, light, fruit);
+  } else {
+    const leaf = toon(0x3cba6a);
+    [[0, 1.25, 0, 0.7], [-0.4, 1.55, 0.1, 0.48], [0.38, 1.62, -0.05, 0.42]].forEach(([px, py, pz, r]) => {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), leaf);
+      ball.position.set(px, py, pz);
+      g.add(ball);
+    });
+  }
   g.position.set(x, y, z);
   g.scale.setScalar(scale);
   scene.add(g);
+  mark(g);
 }
-for (let i = 0; i < 16; i++) {
-  const t = i / 16 * TAU;
-  const rad = 46 + (i % 3) * 4;
-  tree(Math.cos(t) * rad, yTrack(t), Math.sin(t) * rad, 1.1 + (i % 3) * 0.35);
+for (let i = 0; i < 18; i++) {
+  const t = i / 18 * TAU + 0.35;
+  const rad = 48 + (i % 4) * 3.5;
+  tree(Math.cos(t) * rad, yTrack(t), Math.sin(t) * rad, 1.05 + (i % 3) * 0.28, i % 3);
 }
 for (let i = 0; i < 24; i++) {
   const bush = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), toon(i % 2 ? 0x3cba6a : 0xff6b9a));
   const t = i / 24 * TAU + 0.1;
   bush.position.set(Math.cos(t) * (R + 8.5), yTrack(t) + 0.35, Math.sin(t) * (R + 8.5));
-  scene.add(bush);
+  scene.add(mark(bush));
 }
 
 const houseColors = [0xff8fab, 0xffd166, 0x8ecaff, 0xb8f2a2, 0xffb4a2];
@@ -229,7 +248,7 @@ for (let i = 0; i < 7; i++) {
   const t = 2.2 + i * 0.22;
   h.position.set(Math.cos(t) * 50, yTrack(t), Math.sin(t) * 50);
   h.lookAt(0, h.position.y, 0);
-  scene.add(h);
+  scene.add(mark(h));
 }
 
 function banner(text, color, t) {
@@ -247,25 +266,36 @@ function banner(text, color, t) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.6), new THREE.MeshToonMaterial({ map: tex, gradientMap, side: THREE.DoubleSide }));
   mesh.position.set(Math.cos(t) * (R + 7.4), yTrack(t) + 2.6, Math.sin(t) * (R + 7.4));
   mesh.lookAt(0, mesh.position.y, 0);
-  scene.add(mesh);
+  scene.add(mark(mesh));
 }
 ["NOVA", "ZIP POP", "MANGO", "BUBBLE", "SUNCO"].forEach((name, i) => banner(name, ["#ff5d73", "#3d7eff", "#ffb703", "#2ec4b6", "#9b5de5"][i], 0.6 + i * 1.15));
 
 const crowd = [];
-for (let i = 0; i < 36; i++) {
+const shirtColors = [0xff5d73, 0x3d7eff, 0xffd166, 0x2ec4b6, 0xffffff, 0x9b5de5];
+for (let i = 0; i < 42; i++) {
   const person = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.35, 4, 8), toon([0xff5d73, 0x3d7eff, 0xffd166, 0x2ec4b6, 0xffffff][i % 5]));
-  body.position.y = 0.45;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), toon(0xffd0b0));
-  head.position.y = 0.92;
-  person.add(body, head);
-  const t = 1.05 + (i % 18) * 0.08;
-  const side = i < 18 ? 1 : -1;
-  person.position.set(Math.cos(t) * (R + 6.6 * side), yTrack(t), Math.sin(t) * (R + 6.6 * side));
+  const shirt = toon(shirtColors[i % shirtColors.length]);
+  const skin = toon(i % 2 ? 0xffd0b0 : 0xc68642);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.32, 4, 8), shirt);
+  body.position.y = 0.42;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), skin);
+  head.position.y = 0.86;
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.22, 3, 5), skin);
+  const armR = armL.clone();
+  armL.position.set(-0.22, 0.58, 0);
+  armR.position.set(0.22, 0.58, 0);
+  person.add(body, head, armL, armR);
+  const row = i % 3;
+  const t = 0.85 + Math.floor(i / 3) * 0.11;
+  const side = i % 2 === 0 ? 1 : -1;
+  person.position.set(Math.cos(t) * (R + 7.2 * side + row * 0.7), yTrack(t), Math.sin(t) * (R + 7.2 * side + row * 0.7));
+  person.lookAt(0, person.position.y, 0);
   person.userData.base = person.position.y;
-  person.userData.phase = i;
+  person.userData.phase = i * 0.7;
+  person.userData.arms = [armL, armR];
   scene.add(person);
   crowd.push(person);
+  mark(person);
 }
 
 const balloons = [];
@@ -275,43 +305,46 @@ for (let i = 0; i < 10; i++) {
   b.position.set(Math.cos(t) * (R + 9), yTrack(t) + 3.2, Math.sin(t) * (R + 9));
   b.userData.base = b.position.y;
   b.userData.phase = i;
-  scene.add(b);
+  scene.add(mark(b));
   balloons.push(b);
   const string = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 5), toon(0x243044));
   string.position.set(b.position.x, b.position.y - 0.8, b.position.z);
-  scene.add(string);
+  scene.add(mark(string));
 }
 
 for (let i = 0; i < 18; i++) {
   const t = i / 18 * TAU;
   for (let k = 0; k < 3; k++) {
     const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.16, 8, 12), toon(k === 1 ? 0xff5d73 : 0x243044));
-    tyre.rotation.y = -t;
-    tyre.position.set(Math.cos(t) * (R + 7.6), yTrack(t) + 0.38 + k * 0.28, Math.sin(t) * (R + 7.6));
-    scene.add(tyre);
+    tyre.rotation.x = Math.PI / 2;
+    tyre.position.set(Math.cos(t) * (R + 7.8), yTrack(t) + 0.22 + k * 0.3, Math.sin(t) * (R + 7.8));
+    scene.add(mark(tyre));
   }
 }
 
 const arch = new THREE.Group();
-const pillar = toon(0xfff3d0);
-[-6.4, 6.4].forEach((z) => {
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.2, 10), pillar);
-  p.position.set(R, yTrack(0) + 2.1, z);
+const span = HALF * 2 + 3.2;
+const postMat = toon(0xfff3d0);
+[-1, 1].forEach((side) => {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 4.4, 10), postMat);
+  p.position.set(R + side * (HALF + 1.5), yTrack(0) + 2.2, 0);
   arch.add(p);
 });
-const beam = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 14), toon(0xff5d73));
-beam.position.set(R, yTrack(0) + 4.2, 0);
+const beam = new THREE.Mesh(new THREE.BoxGeometry(span, 0.42, 0.42), toon(0xff5d73));
+beam.position.set(R, yTrack(0) + 4.35, 0);
 arch.add(beam);
-const lights = [-1.6, 0, 1.6].map((z) => {
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: 0x3a4254 }));
-  bulb.position.set(R, yTrack(0) + 3.7, z);
+const lights = [-1.7, 0, 1.7].map((x) => {
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x3a4254 }));
+  bulb.position.set(R + x, yTrack(0) + 3.95, 0);
   arch.add(bulb);
   return bulb;
 });
 scene.add(arch);
-const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), toon(0xffffff));
-flag.position.set(R + 2.2, yTrack(0) + 3.4, 2.6);
+arch.traverse((obj) => { if (obj.isMesh) mark(obj); });
+const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), toon(0xfff3d0));
+flag.position.set(R + HALF + 2.4, yTrack(0) + 3.2, 1.4);
 scene.add(flag);
+mark(flag);
 
 const pads = [];
 const arrows = (() => {
@@ -381,7 +414,24 @@ for (let i = 0; i < files.length; i++) {
     const tinted = tintMap(sourceImage, tints[i]);
     gltf.scene.traverse((obj) => { if (obj.isMesh && obj.material && obj.material.map) obj.material.map = tinted; });
   }
+  const character = gltf.scene.getObjectByName("character");
+  if (character) character.removeFromParent();
   paint(gltf.scene);
+  const driver = new THREE.Group();
+  const suit = toon([0xff5d73, 0x3d7eff, 0x3ecf8e, 0xffd166][i]);
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), suit);
+  shoulders.scale.set(1.45, 0.42, 0.85);
+  shoulders.position.y = 0.62;
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), toon(0xfff7ea));
+  helmet.scale.set(1.05, 0.9, 1.08);
+  helmet.position.set(0, 0.82, 0.02);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.16), suit);
+  stripe.position.set(0, 0.86, 0);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: 0x1b2740 }));
+  visor.scale.set(1.2, 0.45, 0.28);
+  visor.position.set(0, 0.82, 0.12);
+  driver.add(shoulders, helmet, stripe, visor);
+  gltf.scene.add(driver);
   const holder = new THREE.Group();
   holder.add(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
@@ -402,8 +452,11 @@ for (let i = 0; i < files.length; i++) {
   decal.position.set(0, 0.72, 0.55);
   gltf.scene.add(decal);
   scene.add(holder);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.55, 24), new THREE.MeshBasicMaterial({ color: 0x1a2433, transparent: true, opacity: 0.34, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  scene.add(shadow);
   cars.push({
-    root: holder, wheels, player: i === 0,
+    root: holder, wheels, shadow, player: i === 0,
     angle: [0, 0.1, 0.18, 0.27][i],
     lateral: [-1.5, 1.6, -1.2, 1.3][i],
     latVel: 0, speed: 0, lap: 0,
@@ -525,6 +578,7 @@ function place(car) {
   const b = car.root.userData.base;
   car.root.scale.set(b / Math.max(0.75, squash), b * squash, b);
   car.wheels.forEach((w) => { w.rotation.x -= car.speed * 0.08; });
+  car.shadow.position.set(car.root.position.x, y + 0.07, car.root.position.z);
 }
 function burst(x, y, z) {
   for (let i = 0; i < 8; i++) {
@@ -537,6 +591,7 @@ function burst(x, y, z) {
   }
 }
 
+const _near = new THREE.Vector3();
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -616,7 +671,17 @@ function frame(now) {
   if (boosting && !reduce) {
     puff(player.root.position.x, player.root.position.y + 0.3, player.root.position.z, 0xff7a1a);
   }
-  crowd.forEach((p) => { p.position.y = p.userData.base + Math.sin(clock * 5 + p.userData.phase) * (reduce ? 0 : 0.12); });
+  crowd.forEach((p) => {
+    p.position.y = p.userData.base + Math.sin(clock * 5 + p.userData.phase) * (reduce ? 0 : 0.08);
+    const wave = reduce ? 0.9 : 0.7 + Math.sin(clock * 7 + p.userData.phase) * 0.7;
+    p.userData.arms[0].rotation.z = wave;
+    p.userData.arms[1].rotation.z = -wave;
+  });
+  const camPos = camera.position;
+  scenery.forEach((obj) => {
+    obj.getWorldPosition(_near);
+    obj.visible = _near.distanceTo(camPos) > 4.2;
+  });
   balloons.forEach((b) => { b.position.y = b.userData.base + Math.sin(clock * 2 + b.userData.phase) * (reduce ? 0 : 0.25); });
   flag.rotation.y = Math.sin(clock * 3) * 0.4;
   arrows.offset.x = (clock * 0.6) % 1;
@@ -644,10 +709,10 @@ function frame(now) {
   document.getElementById("spd").textContent = String(Math.round(player.speed * 8));
   document.getElementById("nitroFill").style.width = Math.round(nitro * 100) + "%";
   drawMap();
-  const back = player.angle - (mobile ? 0.22 : 0.16);
+  const back = player.angle - (mobile ? 0.34 : 0.42);
   const y = yTrack(player.angle);
-  camera.position.set(Math.cos(back) * (R + player.lateral * 0.3), y + (mobile ? 3.3 : 2.5), Math.sin(back) * (R + player.lateral * 0.3));
-  camera.lookAt(Math.cos(player.angle + 0.05) * (R + player.lateral), y + 1.05, Math.sin(player.angle + 0.05) * (R + player.lateral));
+  camera.position.set(Math.cos(back) * (R + player.lateral * 0.25), y + (mobile ? 5.6 : 4.8), Math.sin(back) * (R + player.lateral * 0.25));
+  camera.lookAt(Math.cos(player.angle + 0.2) * (R + player.lateral), y + 1.25, Math.sin(player.angle + 0.2) * (R + player.lateral));
   fovKick = Math.max(0, fovKick - dt * 10);
   camera.fov = baseFov + player.speed * 0.18 + fovKick;
   camera.updateProjectionMatrix();

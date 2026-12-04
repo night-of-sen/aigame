@@ -11,7 +11,7 @@ Neither template is a static three.js cartoon racer, so none of that code is inc
 
 ## Karts
 
-Four Kenney Car Kit karts, CC0. The shared palette image is tinted per kart in the page (coral, blue, mint, gold) and drawn with a toon ramp plus a dark outline. Each kart includes its driver mesh.
+Four Kenney Car Kit karts, CC0. The shared palette image is tinted per kart in the page (coral, blue, mint, gold) and drawn with a toon ramp plus a dark outline. The kit's large character mesh is not shown. A small helmet, visor, and shoulders are modeled in the page so the kart body stays readable.
 
 | File | Model | Source |
 | --- | --- | --- |
