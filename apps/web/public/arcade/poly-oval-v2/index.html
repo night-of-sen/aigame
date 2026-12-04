@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Poly Oval v2</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#7ecbff;color:#243044;font-family:"Trebuchet MS","Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+  .stroke{paint-order:stroke fill;-webkit-text-stroke:5px #243044;color:#fff8df}
+  #pos{position:absolute;top:12px;left:14px;font-weight:900;font-style:italic;font-size:58px;line-height:.8;letter-spacing:-.04em}
+  #pos small{display:block;font-size:15px;letter-spacing:.14em;font-style:normal}
+  #badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:linear-gradient(#fff,#ffe7a3);border:4px solid #243044;border-radius:22px;padding:6px 16px 8px;text-align:center;box-shadow:0 5px 0 #243044}
+  #lap{font-weight:900;letter-spacing:.12em;font-size:13px}
+  #time{font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
+  #mapwrap{position:absolute;top:10px;right:10px;background:#fff8df;border:4px solid #243044;border-radius:22px;padding:6px;box-shadow:0 5px 0 #243044}
+  #map{display:block;width:120px;height:84px;border-radius:14px;background:#8fe388}
+  #nitroMeter{position:absolute;left:16px;bottom:118px;width:128px;height:18px;border-radius:99px;background:#243044;padding:3px;box-shadow:0 4px 0 #142033}
+  #nitroFill{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ffd166,#ff5d2a 70%,#ff2d55)}
+  #speed{position:absolute;right:16px;bottom:112px;text-align:right}
+  #speed b{font-size:58px;font-weight:900;font-style:italic;line-height:.8}
+  #speed small{display:block;font-weight:900;letter-spacing:.16em;font-size:12px}
+  #touch{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:10px 12px max(12px, env(safe-area-inset-bottom));pointer-events:none}
+  #touch button{pointer-events:auto;border:4px solid #243044;border-radius:26px;min-width:74px;height:78px;font:inherit;font-weight:900;color:#243044;background:linear-gradient(#fff,#ffd98a);box-shadow:0 6px 0 #243044;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;letter-spacing:.04em}
+  #touch button svg{width:28px;height:28px;display:block}
+  #touch button:active{transform:translateY(4px);box-shadow:0 2px 0 #243044}
+  #gas{height:96px;min-width:108px;background:linear-gradient(#b6ff8a,#2fbe55);color:#14321c}
+  #brake{background:linear-gradient(#ffd0d6,#ff4d6a);color:#4a1020}
+  #nitro{background:linear-gradient(#ffe08a,#ff7a1a);color:#4a2208}
+  #count{position:fixed;inset:0;z-index:5;display:grid;place-items:center;font-size:22vw;font-weight:900;font-style:italic;pointer-events:none}
+  #count b{display:block;animation:pop .38s cubic-bezier(.2,1.4,.4,1) both;text-shadow:0 10px 0 #243044}
+  @keyframes pop{from{transform:scale(.2) rotate(-8deg)}to{transform:scale(1) rotate(0)}}
+  #finish{position:fixed;inset:0;z-index:6;display:none;place-items:center;background:rgba(36,48,68,.35)}
+  #finish.show{display:grid}
+  #podium{background:linear-gradient(#fff,#ffe7a8);border:5px solid #243044;border-radius:32px;padding:18px 22px 22px;text-align:center;box-shadow:0 10px 0 #243044;width:min(520px,92vw)}
+  #podium h1{margin:0 0 8px;font-size:28px;letter-spacing:.08em}
+  .steps{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:160px;margin:8px 0 12px}
+  .step{width:28%;border:4px solid #243044;border-radius:16px 16px 8px 8px;display:flex;align-items:flex-start;justify-content:center;padding-top:8px;font-weight:900;color:#243044}
+  .s1{height:78%;background:#ffe14a}
+  .s2{height:58%;background:#d7dde8}
+  .s3{height:44%;background:#f0b48a}
+  #again{border:4px solid #243044;border-radius:999px;background:linear-gradient(#fff,#9ae6ff);font:inherit;font-weight:900;padding:12px 22px;box-shadow:0 5px 0 #243044}
+  #again:active{transform:translateY(3px);box-shadow:0 2px 0 #243044}
+  #load{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:linear-gradient(#8fd4ff,#ffe7a8)}
+  #barwrap{width:min(420px,78vw);height:18px;border:4px solid #243044;border-radius:99px;background:#fff;overflow:hidden}
+  #bar{height:100%;width:0;background:linear-gradient(90deg,#7CFF6B,#ffd166,#ff6b6b)}
+  #loadLabel{margin-top:12px;font-weight:900;letter-spacing:.14em}
+  @media(max-width:700px){
+    #pos{font-size:40px}
+    #speed b{font-size:40px}
+    #touch button{min-width:56px;height:62px;border-radius:20px}
+    #gas{height:78px;min-width:78px}
+    #map{width:84px;height:62px}
+  }
+  @media (prefers-reduced-motion: reduce){#count b,#touch button{animation:none}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="pos" class="stroke">4<small>TH</small></div>
+  <div id="badge"><div id="lap">LAP 1/3</div><div id="time">0:00.00</div></div>
+  <div id="mapwrap"><canvas id="map" width="120" height="84"></canvas></div>
+  <div id="nitroMeter"><i id="nitroFill"></i></div>
+  <div id="speed" class="stroke"><b id="spd">0</b><small>KM/H</small></div>
+</div>
+<div id="touch">
+  <button id="left" type="button" aria-label="Steer left"><svg viewBox="0 0 24 24" fill="none" stroke="#243044" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg></button>
+  <button id="brake" type="button" aria-label="Brake"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2" fill="#243044"/><rect x="14" y="4" width="5" height="16" rx="2" fill="#243044"/></svg><span>BRAKE</span></button>
+  <button id="nitro" type="button" aria-label="Nitro"><svg viewBox="0 0 24 24"><path d="M12 2c2 4 2 6 0 8 3 0 6 2 6 6a6 6 0 1 1-12 0c0-3 2-5 4-7-1 2-1 3 0 4 2-2 2-5 2-11z" fill="#243044"/></svg><span>NITRO</span></button>
+  <button id="gas" type="button" aria-label="Gas"><svg viewBox="0 0 24 24"><path d="M7 19 V9 L12 5 L17 9 V19 Z" fill="#14321c"/></svg><span>GAS</span></button>
+  <button id="right" type="button" aria-label="Steer right"><svg viewBox="0 0 24 24" fill="none" stroke="#243044" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 L16 12 L9 19"/></svg></button>
+</div>
+<div id="count"><b>3</b></div>
+<div id="finish"><div id="podium"><h1>FINISH!</h1><div class="steps"><div class="step s2" id="p2">2</div><div class="step s1" id="p1">1</div><div class="step s3" id="p3">3</div></div><p id="result"></p><button id="again" type="button">RACE AGAIN</button></div></div>
+<div id="load"><div><div id="barwrap"><div id="bar"></div></div><div id="loadLabel">LOADING KARTS</div></div></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
