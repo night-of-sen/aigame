@@ -39,6 +39,6 @@ jobs:
             cd /opt/synthplay
             git pull origin main
             docker compose up -d --build
-            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || docker compose restart caddy
+            docker compose up -d --force-recreate caddy
             docker image prune -f
           '
