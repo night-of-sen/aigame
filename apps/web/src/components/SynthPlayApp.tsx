@@ -1000,7 +1000,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                         onClick={() => launchGame(g)}
                       >
                         <div className="arcade-card-img-wrap">
-                          <img src={g.coverImage} alt={g.title} className="arcade-card-img" />
+                          <img src={g.coverImage} alt={g.title} className="arcade-card-img" loading="lazy" decoding="async" />
 
                           {/* REAL-TIME 60FPS HOVER GAMEPLAY VIDEO PREVIEW */}
                           <GameCardLivePreview

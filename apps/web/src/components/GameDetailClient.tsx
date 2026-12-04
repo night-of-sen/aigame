@@ -37,6 +37,7 @@ export function GameDetailClient({
 }) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [playing, setPlaying] = useState(false);
+  const [iframeLoading, setIframeLoading] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
   const [isFull, setIsFull] = useState(false);
@@ -46,6 +47,16 @@ export function GameDetailClient({
   const [reportedBroken, setReportedBroken] = useState(false);
   const [heartbeatSent, setHeartbeatSent] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!playing) {
+      setIframeLoading(false);
+      return;
+    }
+    setIframeLoading(true);
+    const tmr = window.setTimeout(() => setIframeLoading(false), 4500);
+    return () => window.clearTimeout(tmr);
+  }, [playing, restartKey]);
   const [plays, setPlays] = useState(game.totalValidPlays);
   const [reviews, setReviews] = useState<ReviewRecord[]>(initialReviews);
   const [scores, setScores] = useState<ScoreRecord[]>(initialScores);
@@ -337,6 +348,7 @@ export function GameDetailClient({
                   key={restartKey}
                   title={displayTitle}
                   src={resolvedSandboxUrl}
+                  onLoad={() => setIframeLoading(false)}
                   allow="fullscreen; pointer-lock; autoplay; gamepad"
                   allowFullScreen
                   sandbox={
@@ -351,6 +363,7 @@ export function GameDetailClient({
                   key={restartKey}
                   title={displayTitle}
                   srcDoc={game.sandboxHtml}
+                  onLoad={() => setIframeLoading(false)}
                   allow="fullscreen; pointer-lock; autoplay"
                   allowFullScreen
                   sandbox="allow-scripts allow-pointer-lock"
@@ -359,6 +372,29 @@ export function GameDetailClient({
               ) : (
                 <div key={restartKey} style={{ width: "100%", height: "100%", overflow: "hidden" }}>
                   <BuiltInGameRouter game={game} onScore={handleBuiltInScore} />
+                </div>
+              )}
+              {iframeLoading && (resolvedSandboxUrl || game.sandboxHtml) && (
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 8,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                    background: "rgba(15, 17, 23, 0.88)",
+                    pointerEvents: "none"
+                  }}
+                >
+                  <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: "#fff" }}>
+                    {displayTitle}
+                  </div>
+                  <div className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>
+                    Loading game...
+                  </div>
                 </div>
               )}
               {isFull && (

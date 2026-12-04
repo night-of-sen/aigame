@@ -1,6 +1,14 @@
 # SYNTHPLAY Option B Reverse Proxy (Automatic Let's Encrypt TLS)
 
-synthplay.games, www.synthplay.games {
+http://synthplay.games, http://www.synthplay.games {
+    redir https://synthplay.games{uri} permanent
+}
+
+https://www.synthplay.games {
+    redir https://synthplay.games{uri} permanent
+}
+
+https://synthplay.games {
     encode zstd gzip
     reverse_proxy web:3000
 
@@ -14,8 +22,23 @@ synthplay.games, www.synthplay.games {
         path /embed/* /arcade/*
     }
     header @embed {
+        defer
         -X-Frame-Options
         Content-Security-Policy "frame-ancestors *"
+    }
+    @arcadeAssets {
+        path /arcade/*
+    }
+    header @arcadeAssets {
+        defer
+        Cache-Control "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+    }
+    @gameCovers {
+        path /games/*.jpg /games/*.jpeg /games/*.png /games/*.webp /games/*.svg
+    }
+    header @gameCovers {
+        defer
+        Cache-Control "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
     }
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"

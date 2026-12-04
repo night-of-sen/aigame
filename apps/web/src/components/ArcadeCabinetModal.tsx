@@ -34,6 +34,13 @@ export function ArcadeCabinetModal({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [isFull, setIsFull] = useState(false);
+  const [iframeLoading, setIframeLoading] = useState(true);
+
+  useEffect(() => {
+    setIframeLoading(true);
+    const tmr = window.setTimeout(() => setIframeLoading(false), 4500);
+    return () => window.clearTimeout(tmr);
+  }, [game.id]);
 
   useEffect(() => {
     const onChange = () => {
@@ -286,6 +293,7 @@ export function ArcadeCabinetModal({
             <iframe
               ref={iframeRef}
               title={displayTitle}
+              onLoad={() => setIframeLoading(false)}
               allow="fullscreen; pointer-lock; autoplay; gamepad"
               allowFullScreen
               sandbox={
@@ -300,6 +308,7 @@ export function ArcadeCabinetModal({
             <iframe
               ref={iframeRef}
               title={displayTitle}
+              onLoad={() => setIframeLoading(false)}
               allow="fullscreen; pointer-lock; autoplay"
               allowFullScreen
               sandbox="allow-scripts allow-pointer-lock"
@@ -308,6 +317,29 @@ export function ArcadeCabinetModal({
             />
           ) : (
             <BuiltInGameRouter game={game} onScore={handleBuiltInScore} />
+          )}
+          {iframeLoading && (resolvedSandboxUrl || game.sandboxHtml) && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 4,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                background: "rgba(15, 17, 23, 0.88)",
+                pointerEvents: "none"
+              }}
+            >
+              <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: "#fff" }}>
+                {displayTitle}
+              </div>
+              <div className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>
+                Loading game...
+              </div>
+            </div>
           )}
         </div>
 
