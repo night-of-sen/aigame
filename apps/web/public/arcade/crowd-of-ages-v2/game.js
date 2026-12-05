@@ -27,12 +27,12 @@ const TIER = {
   mythic: { color: "#e6b325", n: 48 }
 };
 const UI = {
-  en: { kicker: "A FICTIONAL CENSUS", title: "Crowd of Ages", lede: "Open a pack and meet one invented life. Every face, name, and story is made up. Nobody here is real.", draws: "DRAWS", album: "ALBUM", today: "TODAY", open: "Open a life", shop: "Pack shop", daily: (n) => n + " free " + (n === 1 ? "pack" : "packs") + " left today on this device.", sealed: (h, m) => "Today's packs are open. The next three arrive in " + h + "h " + m + "m.", share: "Share card", save: "Save image", story: "Read the life", close: "Close", saved: "Image saved.", copied: "Image copied.", shared: "Shared.", opening: "The pack is waking.", tear: "The foil tears.", once: "Once in all of time", basic: "Atlas pack", basicBlurb: "One life, drawn from the whole crowd.", era: "Era pack", eraBlurb: "Three lives from a single age.", legend: "Legend pack", legendBlurb: "Three lives, and the first is epic or once-in-time.", all: "All", empty: "The album is still blank. Open today's pack.", filtered: "Nothing matches these filters.", fictional: "Fictional person. Not a real life.", trophy: "Atlas", trophyBody: (d, a) => d + " lives drawn. " + a + " kept in the album.", gift: "Daily packs are waiting on the counter." },
-  "zh-CN": { kicker: "虚构人口", title: "万代人海", lede: "拆开一包，遇见一个编出来的人生。面孔、名字和故事都是假的。没有真人。", draws: "抽取", album: "图鉴", today: "今日", open: "开启一生", shop: "卡包店", daily: (n) => "今天还剩 " + n + " 包，记在这台设备上。", sealed: (h, m) => "今天的包已拆完。下一组将在 " + h + " 小时 " + m + " 分后到来。", share: "分享卡片", save: "保存图片", story: "阅读此生", close: "关闭", saved: "图片已保存。", copied: "图片已复制。", shared: "已分享。", opening: "卡包正在醒来。", tear: "箔纸撕开。", once: "万代仅此一次", basic: "图鉴包", basicBlurb: "从整个人海里抽出一生。", era: "时代包", eraBlurb: "同一个时代的三段人生。", legend: "传说包", legendBlurb: "三段人生，第一段是史诗或万代仅此一次。", all: "全部", empty: "图鉴还是空白。先拆开今天的包。", filtered: "没有符合这些筛选的卡片。", fictional: "虚构人物。并非真人。", trophy: "图鉴", trophyBody: (d, a) => "已抽 " + d + " 次，图鉴里有 " + a + " 张。", gift: "每日卡包在柜台上等你。" },
-  ja: { kicker: "架空の人口調査", title: "万代の人海", lede: "パックを開けると、架空の一生に会えます。顔も名前も話も作り物です。実在の人はいません。", draws: "回数", album: "図鑑", today: "今日", open: "一生を開く", shop: "パック店", daily: (n) => "今日の残りは " + n + " パック。この端末に保存されます。", sealed: (h, m) => "今日のパックは開き終わりました。次は " + h + " 時間 " + m + " 分後。", share: "カードを共有", save: "画像を保存", story: "一生を読む", close: "閉じる", saved: "画像を保存しました。", copied: "画像をコピーしました。", shared: "共有しました。", opening: "パックが目を覚まします。", tear: "箔が裂けます。", once: "すべての時に一度", basic: "図鑑パック", basicBlurb: "人海から一つの一生。", era: "時代パック", eraBlurb: "同じ時代の三つの一生。", legend: "伝説パック", legendBlurb: "三つの一生。最初はエピックか、すべての時に一度。", all: "すべて", empty: "図鑑はまだ白紙です。今日のパックを開けてください。", filtered: "この条件に合うカードはありません。", fictional: "架空の人物。実在しません。", trophy: "図鑑", trophyBody: (d, a) => d + " 回引き、" + a + " 枚を保管。", gift: "毎日のパックが待っています。" },
-  ko: { kicker: "가상의 인구조사", title: "만대의 인파", lede: "팩을 열면 가상의 한 생을 만납니다. 얼굴과 이름과 이야기는 모두 지어낸 것입니다. 실존 인물은 없습니다.", draws: "횟수", album: "도감", today: "오늘", open: "한 생 열기", shop: "팩 상점", daily: (n) => "오늘 남은 팩 " + n + "개. 이 기기에 저장됩니다.", sealed: (h, m) => "오늘의 팩을 모두 열었습니다. 다음은 " + h + "시간 " + m + "분 후.", share: "카드 공유", save: "이미지 저장", story: "생애 읽기", close: "닫기", saved: "이미지를 저장했습니다.", copied: "이미지를 복사했습니다.", shared: "공유했습니다.", opening: "팩이 깨어납니다.", tear: "포일이 찢어집니다.", once: "모든 시간 가운데 한 번", basic: "도감 팩", basicBlurb: "인파 속에서 한 생.", era: "시대 팩", eraBlurb: "같은 시대의 세 생.", legend: "전설 팩", legendBlurb: "세 생. 첫 장은 영웅이거나 모든 시간 가운데 한 번.", all: "전체", empty: "도감이 아직 비어 있습니다. 오늘의 팩을 여세요.", filtered: "이 조건에 맞는 카드가 없습니다.", fictional: "가상 인물. 실존하지 않습니다.", trophy: "도감", trophyBody: (d, a) => d + "번 뽑았고 " + a + "장을 간직했습니다.", gift: "오늘의 팩이 기다리고 있습니다." },
-  es: { kicker: "UN CENSO FICTICIO", title: "Marea de edades", lede: "Abre un sobre y conoce una vida inventada. Cara, nombre e historia son ficticios. Nadie es real.", draws: "TIRADAS", album: "ÁLBUM", today: "HOY", open: "Abrir una vida", shop: "Tienda", daily: (n) => "Quedan " + n + " sobres hoy en este aparato.", sealed: (h, m) => "Los sobres de hoy ya se abrieron. Los próximos llegan en " + h + " h " + m + " min.", share: "Compartir", save: "Guardar imagen", story: "Leer la vida", close: "Cerrar", saved: "Imagen guardada.", copied: "Imagen copiada.", shared: "Compartida.", opening: "El sobre despierta.", tear: "El papel se rasga.", once: "Una vez en todo el tiempo", basic: "Sobre atlas", basicBlurb: "Una vida, sacada de toda la multitud.", era: "Sobre de era", eraBlurb: "Tres vidas de una sola edad.", legend: "Sobre leyenda", legendBlurb: "Tres vidas, y la primera es épica o única en el tiempo.", all: "Todo", empty: "El álbum sigue en blanco. Abre el sobre de hoy.", filtered: "Ninguna carta coincide.", fictional: "Persona ficticia. No es real.", trophy: "Atlas", trophyBody: (d, a) => d + " vidas sacadas. " + a + " en el álbum.", gift: "Los sobres del día esperan en el mostrador." },
-  "pt-BR": { kicker: "UM CENSO FICTÍCIO", title: "Maré das eras", lede: "Abra um pacote e conheça uma vida inventada. Rosto, nome e história são fictícios. Ninguém é real.", draws: "SORTEIOS", album: "ÁLBUM", today: "HOJE", open: "Abrir uma vida", shop: "Loja", daily: (n) => "Restam " + n + " pacotes hoje neste aparelho.", sealed: (h, m) => "Os pacotes de hoje acabaram. Os próximos chegam em " + h + " h " + m + " min.", share: "Compartilhar", save: "Salvar imagem", story: "Ler a vida", close: "Fechar", saved: "Imagem salva.", copied: "Imagem copiada.", shared: "Compartilhada.", opening: "O pacote acorda.", tear: "A folha rasga.", once: "Uma vez em todo o tempo", basic: "Pacote atlas", basicBlurb: "Uma vida, tirada de toda a multidão.", era: "Pacote de era", eraBlurb: "Três vidas de uma só idade.", legend: "Pacote lenda", legendBlurb: "Três vidas, e a primeira é épica ou única no tempo.", all: "Tudo", empty: "O álbum ainda está em branco. Abra o pacote de hoje.", filtered: "Nenhuma carta combina.", fictional: "Pessoa fictícia. Não é real.", trophy: "Atlas", trophyBody: (d, a) => d + " vidas tiradas. " + a + " no álbum.", gift: "Os pacotes do dia esperam no balcão." }
+  en: { kicker: "A FICTIONAL CENSUS", title: "Crowd of Ages", lede: "Open a pack and meet one invented life. Every face, name, and story is made up. Nobody here is real.", draws: "DRAWS", album: "ALBUM", today: "TODAY", open: "Open a life", shop: "Pack shop", daily: (n) => n + " free " + (n === 1 ? "pack" : "packs") + " left today on this device.", sealed: (h, m) => "Today's packs are open. The next three arrive in " + h + "h " + m + "m.", share: "Share card", save: "Save image", story: "Read the life", close: "Close", saved: "Image saved.", copied: "Image copied.", shared: "Shared.", opening: "The pack is waking.", tear: "The foil tears.", once: "Once in all of time", basic: "Atlas pack", basicBlurb: "One life, drawn from the whole crowd.", era: "Era pack", eraBlurb: "Three lives from a single age.", legend: "Legend pack", legendBlurb: "Three lives. The rarest turns over last.", ten: "Ten lives", tenBlurb: "Ten lives from one pack. The rarest turns over last.", found: (n, t) => n + " / " + t + " portraits", locked: "Still unknown", all: "All", empty: "The album is still blank. Open today's pack.", filtered: "Nothing matches these filters.", fictional: "Fictional person. Not a real life.", trophy: "Atlas", trophyBody: (d, a) => d + " lives drawn. " + a + " kept in the album.", gift: "Daily packs are waiting on the counter." },
+  "zh-CN": { kicker: "虚构人口", title: "万代人海", lede: "拆开一包，遇见一个编出来的人生。面孔、名字和故事都是假的。没有真人。", draws: "抽取", album: "图鉴", today: "今日", open: "开启一生", shop: "卡包店", daily: (n) => "今天还剩 " + n + " 包，记在这台设备上。", sealed: (h, m) => "今天的包已拆完。下一组将在 " + h + " 小时 " + m + " 分后到来。", share: "分享卡片", save: "保存图片", story: "阅读此生", close: "关闭", saved: "图片已保存。", copied: "图片已复制。", shared: "已分享。", opening: "卡包正在醒来。", tear: "箔纸撕开。", once: "万代仅此一次", basic: "图鉴包", basicBlurb: "从整个人海里抽出一生。", era: "时代包", eraBlurb: "同一个时代的三段人生。", legend: "传说包", legendBlurb: "三段人生，最稀有的最后翻开。", ten: "十连", tenBlurb: "一次十段人生，最稀有的最后翻开。", found: (n, t) => "已遇见 " + n + " / " + t, locked: "尚未遇见", all: "全部", empty: "图鉴还是空白。先拆开今天的包。", filtered: "没有符合这些筛选的卡片。", fictional: "虚构人物。并非真人。", trophy: "图鉴", trophyBody: (d, a) => "已抽 " + d + " 次，图鉴里有 " + a + " 张。", gift: "每日卡包在柜台上等你。" },
+  ja: { kicker: "架空の人口調査", title: "万代の人海", lede: "パックを開けると、架空の一生に会えます。顔も名前も話も作り物です。実在の人はいません。", draws: "回数", album: "図鑑", today: "今日", open: "一生を開く", shop: "パック店", daily: (n) => "今日の残りは " + n + " パック。この端末に保存されます。", sealed: (h, m) => "今日のパックは開き終わりました。次は " + h + " 時間 " + m + " 分後。", share: "カードを共有", save: "画像を保存", story: "一生を読む", close: "閉じる", saved: "画像を保存しました。", copied: "画像をコピーしました。", shared: "共有しました。", opening: "パックが目を覚まします。", tear: "箔が裂けます。", once: "すべての時に一度", basic: "図鑑パック", basicBlurb: "人海から一つの一生。", era: "時代パック", eraBlurb: "同じ時代の三つの一生。", legend: "伝説パック", legendBlurb: "三つの一生。最も珍しいものが最後。", ten: "十連", tenBlurb: "十の一生。最も珍しいものが最後。", found: (n, t) => n + " / " + t + " 人", locked: "まだ見ぬ人", all: "すべて", empty: "図鑑はまだ白紙です。今日のパックを開けてください。", filtered: "この条件に合うカードはありません。", fictional: "架空の人物。実在しません。", trophy: "図鑑", trophyBody: (d, a) => d + " 回引き、" + a + " 枚を保管。", gift: "毎日のパックが待っています。" },
+  ko: { kicker: "가상의 인구조사", title: "만대의 인파", lede: "팩을 열면 가상의 한 생을 만납니다. 얼굴과 이름과 이야기는 모두 지어낸 것입니다. 실존 인물은 없습니다.", draws: "횟수", album: "도감", today: "오늘", open: "한 생 열기", shop: "팩 상점", daily: (n) => "오늘 남은 팩 " + n + "개. 이 기기에 저장됩니다.", sealed: (h, m) => "오늘의 팩을 모두 열었습니다. 다음은 " + h + "시간 " + m + "분 후.", share: "카드 공유", save: "이미지 저장", story: "생애 읽기", close: "닫기", saved: "이미지를 저장했습니다.", copied: "이미지를 복사했습니다.", shared: "공유했습니다.", opening: "팩이 깨어납니다.", tear: "포일이 찢어집니다.", once: "모든 시간 가운데 한 번", basic: "도감 팩", basicBlurb: "인파 속에서 한 생.", era: "시대 팩", eraBlurb: "같은 시대의 세 생.", legend: "전설 팩", legendBlurb: "세 생. 가장 희귀한 카드가 마지막.", ten: "열 장", tenBlurb: "한 팩에 열 생. 가장 희귀한 카드가 마지막.", found: (n, t) => n + " / " + t + "명", locked: "아직 모름", all: "전체", empty: "도감이 아직 비어 있습니다. 오늘의 팩을 여세요.", filtered: "이 조건에 맞는 카드가 없습니다.", fictional: "가상 인물. 실존하지 않습니다.", trophy: "도감", trophyBody: (d, a) => d + "번 뽑았고 " + a + "장을 간직했습니다.", gift: "오늘의 팩이 기다리고 있습니다." },
+  es: { kicker: "UN CENSO FICTICIO", title: "Marea de edades", lede: "Abre un sobre y conoce una vida inventada. Cara, nombre e historia son ficticios. Nadie es real.", draws: "TIRADAS", album: "ÁLBUM", today: "HOY", open: "Abrir una vida", shop: "Tienda", daily: (n) => "Quedan " + n + " sobres hoy en este aparato.", sealed: (h, m) => "Los sobres de hoy ya se abrieron. Los próximos llegan en " + h + " h " + m + " min.", share: "Compartir", save: "Guardar imagen", story: "Leer la vida", close: "Cerrar", saved: "Imagen guardada.", copied: "Imagen copiada.", shared: "Compartida.", opening: "El sobre despierta.", tear: "El papel se rasga.", once: "Una vez en todo el tiempo", basic: "Sobre atlas", basicBlurb: "Una vida, sacada de toda la multitud.", era: "Sobre de era", eraBlurb: "Tres vidas de una sola edad.", legend: "Sobre leyenda", legendBlurb: "Tres vidas. La más rara se voltea al final.", ten: "Diez vidas", tenBlurb: "Diez vidas. La más rara se voltea al final.", found: (n, t) => n + " / " + t + " retratos", locked: "Aún desconocido", all: "Todo", empty: "El álbum sigue en blanco. Abre el sobre de hoy.", filtered: "Ninguna carta coincide.", fictional: "Persona ficticia. No es real.", trophy: "Atlas", trophyBody: (d, a) => d + " vidas sacadas. " + a + " en el álbum.", gift: "Los sobres del día esperan en el mostrador." },
+  "pt-BR": { kicker: "UM CENSO FICTÍCIO", title: "Maré das eras", lede: "Abra um pacote e conheça uma vida inventada. Rosto, nome e história são fictícios. Ninguém é real.", draws: "SORTEIOS", album: "ÁLBUM", today: "HOJE", open: "Abrir uma vida", shop: "Loja", daily: (n) => "Restam " + n + " pacotes hoje neste aparelho.", sealed: (h, m) => "Os pacotes de hoje acabaram. Os próximos chegam em " + h + " h " + m + " min.", share: "Compartilhar", save: "Salvar imagem", story: "Ler a vida", close: "Fechar", saved: "Imagem salva.", copied: "Imagem copiada.", shared: "Compartilhada.", opening: "O pacote acorda.", tear: "A folha rasga.", once: "Uma vez em todo o tempo", basic: "Pacote atlas", basicBlurb: "Uma vida, tirada de toda a multidão.", era: "Pacote de era", eraBlurb: "Três vidas de uma só idade.", legend: "Pacote lenda", legendBlurb: "Três vidas. A mais rara vira por último.", ten: "Dez vidas", tenBlurb: "Dez vidas. A mais rara vira por último.", found: (n, t) => n + " / " + t + " retratos", locked: "Ainda desconhecido", all: "Tudo", empty: "O álbum ainda está em branco. Abra o pacote de hoje.", filtered: "Nenhuma carta combina.", fictional: "Pessoa fictícia. Não é real.", trophy: "Atlas", trophyBody: (d, a) => d + " vidas tiradas. " + a + " no álbum.", gift: "Os pacotes do dia esperam no balcão." }
 };
 const ERA_NAME = {
   en: { forage: "Forager Age", farms: "First Farms", cities: "Walled Cities", roads: "Road Empires", sail: "Sail and Script", mill: "Mill and Rail", memory: "Living Memory" },
@@ -304,6 +304,7 @@ function paintHome() {
   document.getElementById("labAlbum").textContent = u.album;
   document.getElementById("labToday").textContent = u.today;
   document.getElementById("openBasic").textContent = u.open;
+  document.getElementById("openTen").textContent = u.ten;
   document.getElementById("openShop").textContent = u.shop;
   document.getElementById("shareBtn").textContent = u.share;
   document.getElementById("saveBtn").textContent = u.save;
@@ -313,6 +314,7 @@ function paintHome() {
   document.getElementById("trophyBody").textContent = u.trophyBody(state.draws || 0, (state.cards || []).length);
   const open = state.left > 0;
   document.getElementById("openBasic").disabled = !open;
+  document.getElementById("openTen").disabled = !open;
   document.getElementById("heroPack").disabled = !open;
   const note = document.getElementById("dailyNote");
   if (open) note.textContent = u.daily(state.left);
@@ -336,8 +338,8 @@ function paintHome() {
   document.documentElement.lang = lang;
 }
 function mountPack(host, kind, hero) {
-  host.replaceChildren();
-  host.className = hero ? "pack-rig" : "pack-rig";
+  if (hero) host.replaceChildren();
+  host.className = "pack-rig";
   host.dataset.kind = kind;
   const booster = document.createElement("div");
   booster.className = "booster";
@@ -375,11 +377,11 @@ function renderShop() {
   const u = ui();
   const root = document.getElementById("offers");
   root.replaceChildren();
-  [["basic", u.basic, u.basicBlurb], ["era", u.era, u.eraBlurb], ["legend", u.legend, u.legendBlurb]].forEach(([kind, title, blurb]) => {
+  [["basic", u.basic, u.basicBlurb, ""], ["era", u.era, u.eraBlurb, ""], ["legend", u.legend, u.legendBlurb, " gold"], ["ten", u.ten, u.tenBlurb, " gold"]].forEach(([kind, title, blurb, tone]) => {
     const card = document.createElement("article");
     card.className = "offer";
     const img = document.createElement("img");
-    img.src = ART + "packs/pack_" + kind + ".webp";
+    img.src = ART + "packs/pack_" + (kind === "ten" ? "legend" : kind) + ".webp";
     img.alt = "";
     const h = document.createElement("h2");
     h.textContent = title;
@@ -387,8 +389,8 @@ function renderShop() {
     p.textContent = blurb;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "btn" + (kind === "legend" ? " gold" : "");
-    b.textContent = u.open;
+    b.className = "btn" + tone;
+    b.textContent = kind === "ten" ? u.ten : u.open;
     b.disabled = state.left <= 0;
     b.addEventListener("click", () => { audio(); openPack(kind); });
     card.append(img, h, p, b);
@@ -423,6 +425,8 @@ function openPack(kind) {
     cards = [0, 1, 2].map((i) => makeCard(mix(base, i), { era }));
   } else if (kind === "legend") {
     cards = [0, 1, 2].map((i) => makeCard(mix(base, i + 3), i === 0 ? { floor: "epic" } : {}));
+  } else if (kind === "ten") {
+    cards = Array.from({ length: 10 }, (_, i) => makeCard(mix(base, i + 11)));
   } else cards = [makeCard(base)];
   state.cards = state.cards || [];
   cards.forEach((c) => state.cards.unshift({ seed: c.seed, rarity: c.rarity, eraId: c.eraId, portraitId: c.portraitId }));
@@ -472,30 +476,48 @@ function paperBits(x, y) {
   for (let i = 0; i < 42; i++) bits.push({ x, y, vx: (Math.random() - 0.5) * 7, vy: -3 - Math.random() * 4, life: 1.1, s: 2 + Math.random() * 3, c: ["#f4ede2", "#e7d3a1", "#fff6df", "#d7c4a1", "#f0d48a"][i % 5], g: false });
   requestAnimationFrame(tickBits);
 }
+function byRarity(cards) {
+  return cards.slice().sort((a, b) => TIER[a.rarity].n - TIER[b.rarity].n);
+}
 function revealPack(kind, cards) {
-  packCards = cards;
-  current = cards[0];
+  const ordered = byRarity(cards);
+  packCards = ordered;
+  current = ordered[ordered.length - 1];
+  reveal.classList.remove("ready", "flash", "shock");
+  reveal.dataset.show = "common";
   fan.replaceChildren();
-  document.getElementById("tearStage").replaceChildren();
+  fan.className = "fan";
+  const stage = document.getElementById("tearStage");
+  stage.replaceChildren();
   const rig = document.createElement("div");
   rig.className = "pack-rig";
-  document.getElementById("tearStage").append(rig);
+  const emerge = document.createElement("div");
+  emerge.className = "emerge";
+  const back = document.createElement("img");
+  back.alt = "";
+  back.src = ART + manifest.ui.card_back.file;
+  emerge.append(back);
+  rig.append(emerge);
+  stage.append(rig);
   const booster = mountPack(rig, kind, false);
   statusEl.textContent = ui().opening;
-  reveal.dataset.show = "common";
   if (!reveal.open) reveal.showModal();
-  playTear(booster, cards);
+  playTear(booster, rig, ordered);
 }
-function playTear(booster, cards) {
+function playTear(booster, rig, cards) {
   booster.classList.add("shake");
   setTimeout(() => {
     booster.classList.add("tear");
+    rig.classList.add("opening");
     statusEl.textContent = ui().tear;
     paper();
     const rect = booster.getBoundingClientRect();
-    paperBits(rect.left + rect.width / 2, rect.top + 24);
-    setTimeout(() => showCards(cards), reduceMotion ? 0 : 520);
-  }, reduceMotion ? 0 : 320);
+    paperBits(rect.left + rect.width / 2, rect.top + 18);
+    setTimeout(() => {
+      rig.classList.add("spent");
+      showCards(cards);
+    }, reduceMotion ? 0 : 820);
+  }, reduceMotion ? 0 : 280);
 }
 function cardView(card, face) {
   const frame = manifest.frames[card.rarity];
@@ -533,6 +555,12 @@ function cardView(card, face) {
   fr.className = "frame";
   fr.alt = "";
   fr.src = ART + frame.file;
+  const sheen = document.createElement("div");
+  sheen.className = "frame-sheen";
+  sheen.style.maskImage = "url(\"" + ART + frame.file + "\")";
+  sheen.style.webkitMaskImage = sheen.style.maskImage;
+  sheen.style.maskSize = "100% 100%";
+  sheen.style.webkitMaskSize = "100% 100%";
   const plate = document.createElement("div");
   plate.className = "plate";
   plate.style.top = ((y1 / 800) * 100 + 1.1) + "%";
@@ -550,7 +578,7 @@ function cardView(card, face) {
   badge.src = ART + manifest.badges[card.rarity].file;
   badge.style.top = ((y0 / 800) * 100 + 1) + "%";
   badge.style.width = "15%";
-  root.append(win, fr, plate, badge);
+  root.append(win, fr, sheen, plate, badge);
   root.addEventListener("pointermove", (e) => {
     const r = root.getBoundingClientRect();
     const mx = ((e.clientX - r.left) / r.width - 0.5) * 2;
@@ -565,7 +593,7 @@ function cardView(card, face) {
   return root;
 }
 function settleFlip(flip) {
-  if (!flip || flip.dataset.settled === "1") return;
+  if (!flip || flip.dataset.settled === "1") return false;
   flip.dataset.settled = "1";
   flip.classList.remove("go", "turn");
   flip.style.animation = "none";
@@ -577,14 +605,21 @@ function settleFlip(flip) {
     front.style.transform = "none";
     front.style.backfaceVisibility = "visible";
   }
+  return true;
 }
 function showCards(cards) {
   document.getElementById("tearStage").replaceChildren();
   fan.replaceChildren();
-  const top = cards.reduce((a, c) => (TIER[c.rarity].n >= TIER[a.rarity].n ? c : a), cards[0]);
-  reveal.dataset.show = top.rarity;
-  document.getElementById("pillar").style.setProperty("--pillar", TIER[top.rarity].color);
-  cards.forEach((card, i) => {
+  reveal.classList.remove("ready");
+  const ordered = byRarity(cards);
+  const top = ordered[ordered.length - 1];
+  fan.className = "fan" + (ordered.length > 4 ? " crowd" : ordered.length > 1 ? " trio" : "");
+  let pending = ordered.length;
+  const markDone = () => {
+    pending -= 1;
+    if (pending <= 0) reveal.classList.add("ready");
+  };
+  ordered.forEach((card, i) => {
     const flip = document.createElement("div");
     flip.className = "flip";
     const down = document.createElement("div");
@@ -597,9 +632,19 @@ function showCards(cards) {
     front.className = "face front";
     front.append(cardView(card, "full"));
     flip.append(down, front);
+    flip.addEventListener("click", () => { current = card; });
     fan.append(flip);
-    const delay = reduceMotion ? 0 : i * 120;
+    const last = i === ordered.length - 1;
+    const extra = !reduceMotion && last && ordered.length > 1 ? 460 : 0;
+    const delay = reduceMotion ? 0 : i * 120 + extra;
+    const armRays = () => {
+      if (card.rarity === "epic" || card.rarity === "mythic") {
+        reveal.dataset.show = card.rarity;
+        document.getElementById("pillar").style.setProperty("--pillar", TIER[card.rarity].color);
+      }
+    };
     const revealFace = () => {
+      armRays();
       chime(card.rarity);
       const rect = flip.getBoundingClientRect();
       burst(card.rarity, rect.left + rect.width / 2, rect.top + rect.height * 0.35);
@@ -608,28 +653,31 @@ function showCards(cards) {
         setTimeout(() => reveal.classList.remove("flash", "shock"), 360);
       }
     };
+    const finish = () => { if (settleFlip(flip)) markDone(); };
     if (reduceMotion) {
-      settleFlip(flip);
+      finish();
       revealFace();
       return;
     }
+    if (last && ordered.length > 1) setTimeout(armRays, Math.max(0, delay - 220));
     setTimeout(() => flip.classList.add("go"), delay);
     setTimeout(() => {
       flip.classList.add("turn");
       flip.addEventListener("animationend", (ev) => {
         if (ev.target !== flip || ev.animationName !== "turn") return;
-        settleFlip(flip);
+        finish();
       });
       revealFace();
     }, delay + 420);
-    setTimeout(() => settleFlip(flip), delay + 1200);
+    setTimeout(finish, delay + 1200);
   });
-  const line = cards.map((c) => c.person.name + " · " + (RARITY_NAME[lang][c.rarity]) + (c.rarity === "mythic" ? " · " + ui().once : "")).join("  ");
+  const line = ordered.map((c) => c.person.name + " · " + (RARITY_NAME[lang][c.rarity]) + (c.rarity === "mythic" ? " · " + ui().once : "")).join("  ");
   statusEl.textContent = line;
   document.getElementById("summary").textContent = line + ". " + ui().fictional;
-  current = cards[0];
+  current = top;
 }
 document.getElementById("openBasic").addEventListener("click", () => { audio(); openPack("basic"); });
+document.getElementById("openTen").addEventListener("click", () => { audio(); openPack("ten"); });
 document.getElementById("openShop").addEventListener("click", () => showScreen("shop"));
 document.getElementById("closeBtn").addEventListener("click", () => { bits = []; reveal.close(); reveal.classList.remove("flash", "shock"); });
 document.getElementById("storyBtn").addEventListener("click", () => {
@@ -752,47 +800,108 @@ function hydrate(rec) {
   const portrait = portraits.find((p) => p.id === rec.portraitId) || pickPortrait(person, rec.seed);
   return { seed: rec.seed, rarity: rec.rarity || person.rarity, eraId: person.era.id, portraitId: portrait.id, person, portrait };
 }
+function bestOwned() {
+  const map = new Map();
+  (state.cards || []).forEach((rec) => {
+    const prev = map.get(rec.portraitId);
+    if (!prev || TIER[rec.rarity].n > TIER[prev.rarity].n) map.set(rec.portraitId, rec);
+  });
+  return map;
+}
 function renderAlbum() {
   const u = ui();
+  const edge = { common: "#c4b49a", uncommon: "#2a9d8f", rare: "#3d7eff", epic: "#9b5cff", mythic: "#e6b325" };
+  const owned = bestOwned();
   chipRow(document.getElementById("eraRow"), [{ id: "all", name: u.all }, ...ERA_ORDER.map((id) => ({ id, name: ERA_NAME[lang][id] }))], "era");
   chipRow(document.getElementById("regionRow"), [{ id: "all", name: u.all }, ...Object.keys(REGION_NAME.en).map((id) => ({ id, name: REGION_NAME[lang][id] }))], "region");
   chipRow(document.getElementById("rarityRow"), [{ id: "all", name: u.all }, ...Object.keys(TIER).map((id) => ({ id, name: RARITY_NAME[lang][id] }))], "rarity");
-  const people = (state.cards || []).map(hydrate).filter((c) =>
-    (filters.era === "all" || c.person.era.id === filters.era) &&
-    (filters.region === "all" || c.person.region.id === filters.region) &&
-    (filters.rarity === "all" || c.rarity === filters.rarity)
+  document.getElementById("foundLine").textContent = u.found(owned.size, portraits.length);
+  const bars = document.getElementById("eraBars");
+  bars.replaceChildren();
+  ERA_ORDER.forEach((era) => {
+    const all = portraits.filter((p) => p.era === era);
+    const got = all.filter((p) => owned.has(p.id)).length;
+    const row = document.createElement("div");
+    row.className = "era-bar";
+    const name = document.createElement("span");
+    name.textContent = ERA_NAME[lang][era];
+    const count = document.createElement("span");
+    count.textContent = got + "/" + all.length;
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    fill.style.width = (all.length ? (got / all.length) * 100 : 0) + "%";
+    track.append(fill);
+    row.append(name, count, track);
+    bars.append(row);
+  });
+  let slots = portraits.filter((p) =>
+    (filters.era === "all" || p.era === filters.era) &&
+    (filters.region === "all" || p.region === filters.region)
   );
-  document.getElementById("empty").hidden = people.length > 0;
-  document.getElementById("empty").textContent = (state.cards || []).length ? u.filtered : u.empty;
+  if (filters.rarity !== "all") slots = slots.filter((p) => owned.get(p.id) && owned.get(p.id).rarity === filters.rarity);
+  slots.sort((a, b) => (owned.has(a.id) ? 0 : 1) - (owned.has(b.id) ? 0 : 1));
+  document.getElementById("empty").hidden = slots.length > 0;
+  document.getElementById("empty").textContent = u.filtered;
   const grid = document.getElementById("grid");
   grid.replaceChildren();
-  const edge = { common: "#c4b49a", uncommon: "#2a9d8f", rare: "#3d7eff", epic: "#9b5cff", mythic: "#e6b325" };
-  people.forEach((c) => {
+  slots.forEach((portrait) => {
+    const rec = owned.get(portrait.id);
     const li = document.createElement("li");
+    if (!rec) {
+      const box = document.createElement("div");
+      box.className = "mini locked";
+      const frame = document.createElement("span");
+      frame.className = "mini-frame";
+      const sil = document.createElement("span");
+      sil.className = "sil";
+      frame.append(sil);
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = u.locked;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = ERA_NAME[lang][portrait.era];
+      box.append(frame, who, meta);
+      li.append(box);
+      grid.append(li);
+      return;
+    }
+    const card = hydrate(rec);
     const button = document.createElement("button");
     button.type = "button";
+    button.className = "mini";
+    const frame = document.createElement("span");
+    frame.className = "mini-frame";
+    frame.style.setProperty("--edge", edge[card.rarity]);
     const thumb = document.createElement("img");
+    thumb.className = "shot";
     thumb.alt = "";
     thumb.loading = "lazy";
     thumb.decoding = "async";
-    thumb.src = ART + c.portrait.thumb;
-    thumb.style.setProperty("--edge", edge[c.rarity]);
-    thumb.style.borderColor = edge[c.rarity];
+    thumb.src = ART + card.portrait.thumb;
+    const badge = document.createElement("img");
+    badge.className = "mini-badge";
+    badge.alt = "";
+    badge.src = ART + manifest.badges[card.rarity].file;
+    frame.append(thumb, badge);
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = c.person.name;
+    who.textContent = card.person.name;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent = ERA_NAME[lang][c.person.era.id] + " · " + RARITY_NAME[lang][c.rarity];
-    button.append(thumb, who, meta);
+    meta.textContent = ERA_NAME[lang][card.person.era.id] + " · " + RARITY_NAME[lang][card.rarity];
+    button.append(frame, who, meta);
     button.addEventListener("click", () => {
-      current = c;
-      packCards = [c];
+      current = card;
+      packCards = [card];
+      reveal.classList.remove("ready", "flash", "shock");
+      reveal.dataset.show = "common";
       fan.replaceChildren();
       document.getElementById("tearStage").replaceChildren();
-      reveal.dataset.show = c.rarity;
       if (!reveal.open) reveal.showModal();
-      showCards([c]);
+      showCards([card]);
     });
     li.append(button);
     grid.append(li);
@@ -810,22 +919,24 @@ paintHome();
 renderShop();
 showScreen("home");
 const params = new URLSearchParams(location.search);
-if (params.get("open") === "legend" || params.get("open") === "mythic" || params.get("open") === "epic") {
+function openFeatured(want) {
   state.left = Math.max(state.left, 1);
-  const want = params.get("open") === "epic" ? "epic" : params.get("open") === "mythic" ? "mythic" : null;
-  if (!want) openPack("legend");
-  else {
-    let seed = 1;
-    for (let s = 1; s < 8000; s++) {
-      if (personFromSeed(s, { floor: "epic" }).rarity === want) { seed = s; break; }
-    }
-    const card = makeCard(seed, { floor: "epic" });
-    state.cards.unshift({ seed: card.seed, rarity: card.rarity, eraId: card.eraId, portraitId: card.portraitId });
-    state.draws += 1;
-    state.left -= 1;
-    save();
-    paintHome();
-    revealPack("legend", [card]);
+  let seed = 1;
+  for (let s = 1; s < 8000; s++) {
+    if (personFromSeed(s, { floor: "epic" }).rarity === want) { seed = s; break; }
   }
+  const card = makeCard(seed, { floor: "epic" });
+  state.cards.unshift({ seed: card.seed, rarity: card.rarity, eraId: card.eraId, portraitId: card.portraitId });
+  state.draws += 1;
+  state.left -= 1;
+  save();
+  paintHome();
+  revealPack("legend", [card]);
 }
-globalThis.__ages = { personFromSeed, pickPortrait, ageBandOf, manifest };
+const openParam = params.get("open");
+if (openParam === "legend" || openParam === "ten" || openParam === "mythic" || openParam === "epic") {
+  state.left = Math.max(state.left, 1);
+  if (openParam === "mythic" || openParam === "epic") openFeatured(openParam);
+  else openPack(openParam);
+}
+globalThis.__ages = { personFromSeed, pickPortrait, ageBandOf, manifest, openPack, openFeatured };
