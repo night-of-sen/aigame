@@ -645,6 +645,29 @@ const DEFAULT_STORE: SynthPlayStore = {
       publishedAt: "2026-12-03T09:16:00Z"
     },
     {
+      id: "gm-080",
+      slug: "crowd-of-ages",
+      title: "CROWD OF AGES",
+      titleZh: "万代人海",
+      tagline: "Open a daily pack and meet one fictional life, as if drawn from everyone who ever lived. Collect eras, regions, and rarities. Nobody on a card is a real person.",
+      taglineZh: "每天拆一包，遇见一个虚构的人生，好像从所有活过的人里抽到的。按时代、地区和稀有度收集。卡上没有真人。",
+      translations: {
+        en: { title: "CROWD OF AGES", tagline: "Open a daily pack and meet one fictional life, as if drawn from everyone who ever lived. Collect eras, regions, and rarities. Nobody on a card is a real person." },
+        "zh-CN": { title: "万代人海", tagline: "每天拆一包，遇见一个虚构的人生，好像从所有活过的人里抽到的。按时代、地区和稀有度收集。卡上没有真人。" },
+        ja: { title: "万代の人海", tagline: "毎日パックを開けて、これまで生きたすべての人から引いたような架空の一生に会う。時代、地域、レア度で集める。実在の人物はいない。" },
+        ko: { title: "만대의 인파", tagline: "매일 팩을 열어, 살아 본 모든 사람 가운데 뽑힌 듯한 가상의 한 생을 만나세요. 시대, 지역, 희귀도로 모읍니다. 실존 인물은 없습니다." },
+        es: { title: "MAREA DE EDADES", tagline: "Abre un sobre al día y conoce una vida ficticia, como si saliera de toda persona que vivió. Colecciona épocas, regiones y rarezas. Nadie en las cartas es real." },
+        "pt-BR": { title: "MARÉ DAS ERAS", tagline: "Abra um pacote por dia e conheça uma vida fictícia, como se viesse de toda pessoa que já viveu. Colecione eras, regiões e raridades. Ninguém nas cartas é real." }
+      },
+      creatorId: "usr-002", creatorName: "NightOfSen", creatorCountryCode: "CN",
+      playType: "single_html", category: "CASUAL", isAiCreated: true,
+      aiTools: ["Canvas 2D", "WebAudio"], aiPromptNote: "Original fictional-life card draw. Procedural people only. No real names, and no layout, text, or art taken from any hundred-billion card project.",
+      coverImage: "/games/crowd-of-ages.jpg", accentColor: "#FF7A45", status: "published",
+      totalValidPlays: 0, plays24h: 0, rating: 5, countryPlays: {},
+      sandboxUrl: "/arcade/crowd-of-ages/index.html", securityScore: 100, securityVerdict: "SAFE",
+      publishedAt: "2026-12-05T12:00:00Z"
+    },
+    {
       id: "gm-058",
       slug: "name-toss",
       title: "NAME TOSS",

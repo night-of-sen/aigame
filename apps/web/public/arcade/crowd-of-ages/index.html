@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Crowd of Ages</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --cream: #fff6e4;
+    --night: #101524;
+    --glow: rgba(255, 196, 87, .45);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    color: var(--cream);
+    font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 520px at 88% -8%, #ffd27a 0%, transparent 55%),
+      radial-gradient(640px 480px at -12% 100%, #ff8b6a 0%, transparent 52%),
+      linear-gradient(#24386b, #14182c 72%);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .shell {
+    width: min(1080px, calc(100% - 32px));
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: 1.15fr .85fr;
+    gap: 28px;
+    align-items: center;
+    padding: 28px 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(46px, 6vw, 78px);
+    line-height: .88;
+    letter-spacing: -.04em;
+    text-shadow: 0 4px 0 var(--night);
+  }
+  .kicker {
+    margin: 0 0 8px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    font-size: 12px;
+    color: #ffd7a8;
+  }
+  .lede { margin: 14px 0 0; max-width: 46ch; color: #f3e6cf; font-size: 18px; line-height: 1.45; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; padding: 0; list-style: none; }
+  .stats li {
+    background: var(--cream);
+    color: var(--ink);
+    border: 4px solid var(--ink);
+    border-radius: 18px;
+    min-width: 92px;
+    padding: 8px 12px 10px;
+    box-shadow: 0 4px 0 var(--night);
+  }
+  .stats b { display: block; font-size: 26px; line-height: 1; }
+  .stats span { font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    border: 4px solid var(--ink);
+    border-radius: 999px;
+    padding: 14px 22px;
+    background: linear-gradient(#fff, #ffe3a3);
+    color: var(--ink);
+    font-weight: 900;
+    box-shadow: 0 5px 0 var(--ink);
+  }
+  .btn.primary { background: linear-gradient(#ffe08a, #ff7a45); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { filter: grayscale(.45); cursor: not-allowed; transform: none; }
+  .note { color: #ffd7a8; font-weight: 700; min-height: 1.4em; }
+  .pack-wrap { display: grid; place-items: center; }
+  .pack {
+    width: min(300px, 78vw);
+    height: 390px;
+    border-radius: 36px;
+    border: 6px solid var(--ink);
+    background: repeating-linear-gradient(135deg, #ff8a5b 0 16px, #ffb15a 16px 32px);
+    box-shadow: 0 12px 0 var(--night);
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .pack:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 6px 0 var(--night); }
+  .pack small { position: absolute; bottom: 28px; font-weight: 900; letter-spacing: .18em; color: var(--ink); }
+  .seal {
+    width: 112px; height: 112px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #ffb4b4, #d7263d 62%);
+    border: 5px solid var(--ink);
+    color: #fff8ea;
+    font-weight: 900;
+    letter-spacing: .08em;
+    box-shadow: 0 6px 0 var(--night);
+  }
+  #book {
+    width: min(1100px, calc(100% - 24px));
+    margin: 16px auto 28px;
+    background: var(--cream);
+    color: var(--ink);
+    border: 5px solid var(--ink);
+    border-radius: 28px;
+    padding: 16px 16px 22px;
+    box-shadow: 0 10px 0 var(--night);
+  }
+  .book-bar { display: flex; align-items: center; gap: 12px; }
+  .book-bar h1 { font-size: 36px; text-shadow: none; color: var(--ink); }
+  .book-bar p { margin: 0; font-weight: 800; }
+  search { display: grid; gap: 8px; margin: 12px 0 14px; }
+  .row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .chip {
+    border: 3px solid var(--ink);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-weight: 800;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 12px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  #grid li { content-visibility: auto; contain-intrinsic-size: 230px; }
+  #grid button {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 4px solid var(--ink);
+    border-radius: 18px;
+    padding: 8px;
+    color: var(--ink);
+    box-shadow: 0 4px 0 var(--night);
+  }
+  #grid canvas { width: 100%; height: auto; border-radius: 12px; display: block; background: #f3d7b0; }
+  #grid .who { display: block; font-weight: 900; margin-top: 6px; }
+  #grid .meta { display: block; font-size: 12px; font-weight: 700; }
+  #empty { font-weight: 800; }
+  dialog {
+    border: 0;
+    padding: 12px;
+    background: transparent;
+    color: var(--cream);
+    width: min(460px, calc(100vw - 20px));
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    margin: auto;
+  }
+  dialog::backdrop { background: rgba(10, 14, 28, .72); }
+  .stage { display: grid; justify-items: center; gap: 12px; width: 100%; }
+  .folio {
+    width: min(260px, 70vw);
+    height: 340px;
+    position: relative;
+    perspective: 900px;
+  }
+  .flap {
+    position: absolute;
+    top: 0; bottom: 0; width: 50%;
+    border: 6px solid var(--ink);
+    background: repeating-linear-gradient(135deg, #ff8a5b 0 16px, #ffb15a 16px 32px);
+    transition: transform .55s cubic-bezier(.2, .8, .2, 1);
+    transform-style: preserve-3d;
+  }
+  .flap.left { left: 0; border-radius: 28px 0 0 28px; transform-origin: left center; }
+  .flap.right { right: 0; border-radius: 0 28px 28px 0; transform-origin: right center; }
+  #reveal[data-phase="split"] .flap.left,
+  #reveal[data-phase="card"] .flap.left { transform: translateX(-40px) rotate(-14deg); }
+  #reveal[data-phase="split"] .flap.right,
+  #reveal[data-phase="card"] .flap.right { transform: translateX(40px) rotate(14deg); }
+  .folio .seal { position: absolute; inset: 0; margin: auto; z-index: 2; transition: transform .35s, opacity .35s; }
+  #reveal[data-phase="split"] .folio .seal,
+  #reveal[data-phase="card"] .folio .seal { transform: scale(.2); opacity: 0; }
+  #reveal[data-phase="sealed"] figure,
+  #reveal[data-phase="sealed"] .reveal-actions,
+  #reveal[data-phase="split"] figure,
+  #reveal[data-phase="split"] .reveal-actions { visibility: hidden; position: absolute; }
+  #reveal[data-phase="card"] .folio { display: none; }
+  #card {
+    width: min(100%, calc((100dvh - 196px) * 900 / 1280));
+    height: auto;
+    border-radius: 24px;
+    background: var(--cream);
+    box-shadow: 0 0 0 8px var(--ink), 0 0 36px var(--glow);
+  }
+  #reveal[data-phase="card"] #card { animation: rise .45s cubic-bezier(.2, 1.15, .3, 1); }
+  @keyframes rise { from { transform: translateY(36px) scale(.9); } to { transform: none; } }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .reveal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  #status { margin: 0; min-height: 1.3em; font-weight: 800; text-align: center; }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  @media (max-width: 800px) {
+    .shell { grid-template-columns: 1fr; padding-top: 18px; gap: 8px; }
+    .pack { height: 280px; }
+    h1 { font-size: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #card, .flap, .folio .seal, .btn, .pack { animation: none; transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="shell" id="hearth">
+    <div>
+      <p class="kicker">A FICTIONAL CENSUS</p>
+      <h1>Crowd of Ages</h1>
+      <p class="lede">Open a pack and meet one invented life, weighted the way crowds of people once filled the world. Every face, name, and story is made up. Nobody here is real.</p>
+      <ul class="stats">
+        <li><b id="drawCount">0</b><span>DRAWS</span></li>
+        <li><b id="albumCount">0</b><span>ALBUM</span></li>
+        <li><b id="leftCount">3</b><span>TODAY</span></li>
+      </ul>
+      <div class="actions">
+        <button class="btn primary" id="openBtn" type="button">Open a life</button>
+        <button class="btn" id="albumBtn" type="button">Open the album</button>
+      </div>
+      <p class="note" id="dailyNote">Three free packs a day, remembered on this device.</p>
+    </div>
+    <div class="pack-wrap">
+      <button class="pack" id="packBtn" type="button" aria-label="Open today's pack">
+        <span class="seal">LIFE</span>
+        <small>TODAY'S PACK</small>
+      </button>
+    </div>
+  </section>
+  <section id="book" hidden>
+    <div class="book-bar">
+      <button class="btn" id="backBtn" type="button">Back</button>
+      <h1>Album</h1>
+      <p id="bookCount"></p>
+    </div>
+    <search>
+      <div class="row" id="eraRow" role="group" aria-label="Filter by era"></div>
+      <div class="row" id="regionRow" role="group" aria-label="Filter by region"></div>
+      <div class="row" id="rarityRow" role="group" aria-label="Filter by rarity"></div>
+    </search>
+    <p id="empty" hidden>The album is still a blank book. Open today's pack.</p>
+    <ul id="grid"></ul>
+  </section>
+</main>
+<dialog id="reveal" aria-labelledby="status">
+  <div class="stage">
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div class="folio" id="folio">
+      <div class="flap left"></div>
+      <div class="flap right"></div>
+      <div class="seal">LIFE</div>
+    </div>
+    <figure>
+      <canvas id="card" width="900" height="1280"></canvas>
+      <figcaption class="sr-only" id="summary"></figcaption>
+    </figure>
+    <p id="status" aria-live="polite"></p>
+    <div class="reveal-actions">
+      <button class="btn primary" id="shareBtn" type="button">Share card</button>
+      <button class="btn" id="saveBtn" type="button">Save image</button>
+      <button class="btn" id="closeBtn" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+<script>
+"use strict";
+const NOW = 2026;
+const DAILY = 3;
+const KEY = "crowd-of-ages-v1";
+const RARITY = {
+  common: { name: "Common", color: "#c4b49a", glow: "rgba(196,180,154,.35)" },
+  uncommon: { name: "Uncommon", color: "#2a9d8f", glow: "rgba(42,157,143,.55)" },
+  rare: { name: "Rare", color: "#3d7eff", glow: "rgba(61,126,255,.6)" },
+  epic: { name: "Epic", color: "#9b5cff", glow: "rgba(155,92,255,.65)" },
+  mythic: { name: "Mythic", color: "#e6b325", glow: "rgba(230,179,37,.75)", line: "1 in 100 billion" }
+};
+
+const SKINS = [
+  { base: "#f6d7b8", shade: "#e2b48e", blush: "#efb0a0" },
+  { base: "#f0c4a0", shade: "#d49a72", blush: "#e09888" },
+  { base: "#e0aa7c", shade: "#c48458", blush: "#d48878" },
+  { base: "#c98858", shade: "#a86a40", blush: "#c47a68" },
+  { base: "#a86b42", shade: "#8a5232", blush: "#b46a58" },
+  { base: "#8a5436", shade: "#6c3e28", blush: "#a05a48" },
+  { base: "#6b4030", shade: "#4e2c20", blush: "#8a483c" },
+  { base: "#f7e3cc", shade: "#e4c4a4", blush: "#f0b8aa" }
+];
+
+const REGIONS = [
+  { id: "east-asia", name: "East Asia", familyFirst: true, given: ["Quen","Zulia","Nemi","Hoshu","Pelun","Torvai","Isken","Belso","Oquira","Lirun"], family: ["Senqi","Luome","Kestal","Pevar","Namil","Sulen","Arqo","Mevit","Tolar","Brequ"] },
+  { id: "south-asia", name: "South Asia", given: ["Orunel","Vashil","Mevani","Kiralo","Suthel","Pindra","Yavren","Nishal","Belthis","Qamra"], family: ["Eluvin","Raskel","Tovind","Meluq","Hodril","Panvek","Jural","Ostel","Vemari","Suthra"] },
+  { id: "southeast-asia", name: "Southeast Asia", given: ["Malun","Sireh","Kova","Tindra","Elari","Punan","Wiset","Charu","Nolim","Baysa"], family: ["Rentai","Sokel","Vibun","Lamor","Henth","Prawi","Dusel","Kiranel","Omvek","Talun"] },
+  { id: "west-asia", name: "West Asia", given: ["Amrel","Suvan","Kedra","Harset","Yelun","Baroq","Temsil","Qalven","Luset","Mirath"], family: ["Ordun","Saphil","Nerav","Kelmut","Daros","Havren","Pulam","Setrik","Yoram","Belqan"] },
+  { id: "north-africa", name: "North Africa", given: ["Idril","Sefnu","Tamira","Nerim","Oulad","Kesra","Beluth","Harif","Yalun","Soreq"], family: ["Menel","Qasur","Tifrit","Serak","Orlun","Pethra","Nourel","Vadrek","Lumis","Sahrel"] },
+  { id: "west-africa", name: "West Africa", given: ["Sefaru","Yelun","Adwos","Kweli","Esira","Kwekuo","Amarel","Bolun","Tindes","Nyalu"], family: ["Boatrel","Mensu","Dialo","Trawen","Owurel","Keitun","Bandrel","Sanku","Jallin","Contu"] },
+  { id: "east-africa", name: "East Africa", given: ["Zuriel","Imanu","Barako","Jeluni","Sanael","Omaru","Furah","Dalune","Jabun","Nelema"], family: ["Okelun","Mwangu","Tesfal","Abebrel","Njoru","Kamarel","Bekelu","Otienu","Wanjin","Kibaru"] },
+  { id: "europe", name: "Europe", given: ["Brennik","Marven","Solla","Peryn","Halden","Ivet","Tamsel","Roska","Edrin","Claer"], family: ["Corwen","Arund","Mirel","Sothen","Pellam","Dovric","Quaren","Losten","Vennik","Belk"] },
+  { id: "north-america", name: "North America", given: ["Lenno","Siala","Towin","Merak","Ojala","Pemin","Sorah","Kellun","Wiset","Brionel"], family: ["Calderu","Pineh","Holtren","Vespel","Quillun","Ardenu","Soreln","Westel","Marshun","Redlin"] },
+  { id: "mesoamerica", name: "Mesoamerica", given: ["Itzelu","Xochil","Malinu","Tenel","Citlan","Ollinu","Nayel","Zumari","Palli","Coatlun"], family: ["Xolotu","Tepinu","Ahuarel","Mazalu","Colhun","Nahurel","Quetlun","Toloci","Yaretu","Mixun"] },
+  { id: "south-america", name: "South America", given: ["Amarun","Killan","Sumaqi","Intun","Wayrel","Ninau","Pachun","Urpin","Tikalu","Yanal"], family: ["Condrel","Quillan","Rumil","Mayul","Sisal","Apunu","Chasku","Llakun","Waril","Pampun"] },
+  { id: "oceania", name: "Oceania", given: ["Kelaru","Motaru","Sialo","Penaru","Turelu","Wahilo","Ngaru","Moetu","Hineko","Rangil"], family: ["Arohin","Tanehu","Maramu","Kerehi","Whetul","Awhin","Rongu","Maungu","Taihu","Pouna"] }
+];
+
+const ERAS = [
+  { id: "forage", name: "Forager Age", from: -24000, to: -8000, weight: 8, sky: ["#8ec6ef", "#d8f3c2"], hill: "#7dae6a",
+    regions: { "east-africa": 3, "west-africa": 2, "europe": 2, "east-asia": 2, oceania: 2, "south-america": 2, "north-america": 2, "southeast-asia": 2, mesoamerica: 1 },
+    jobs: [["pathfinder", "finding paths"], ["fire tender", "tending the fire"], ["shell gatherer", "gathering shells"], ["hide sewer", "sewing hides"], ["story keeper", "telling old stories"], ["river fisher", "fishing the river"]],
+    tools: ["bone needle", "fishing weir", "hide pouch", "digging stick"], places: ["river bend", "cave mouth", "berry slope", "shell beach"],
+    hats: ["none", "band", "feather", "hood"], cloth: ["#8c5a3c", "#6e4a32", "#a36b45", "#5c5346"] },
+  { id: "farms", name: "First Farms", from: -8000, to: -1000, weight: 12, sky: ["#f2c98a", "#b7d98a"], hill: "#8fb56a",
+    regions: { "east-asia": 4, "south-asia": 3, "west-asia": 3, "north-africa": 2, "europe": 2, mesoamerica: 2, "east-africa": 2, "southeast-asia": 2 },
+    jobs: [["millet grower", "tending millet"], ["goat herder", "walking the goats"], ["potter", "shaping pots"], ["well digger", "digging the well"], ["basket weaver", "weaving baskets"], ["seed saver", "saving seed"]],
+    tools: ["seed jar", "clay bowl", "woven basket", "wooden hoe"], places: ["terrace", "goat path", "village well", "threshing floor"],
+    hats: ["straw", "wrap", "none", "band"], cloth: ["#c47a45", "#d8c09a", "#8d5a3c", "#6f8f62"] },
+  { id: "cities", name: "Walled Cities", from: -1000, to: 500, weight: 14, sky: ["#f0b56a", "#87b7d8"], hill: "#c4a06a",
+    regions: { "east-asia": 4, "south-asia": 3, "west-asia": 3, "europe": 3, "north-africa": 3, mesoamerica: 2, "southeast-asia": 2 },
+    jobs: [["brick carrier", "carrying bricks"], ["lamp maker", "making lamps"], ["dye mixer", "mixing dye"], ["market crier", "calling the market"], ["canal watcher", "watching the canal"], ["bead stringer", "stringing beads"]],
+    tools: ["oil lamp", "dye pot", "bead tray", "water scoop"], places: ["market lane", "city gate", "canal step", "kiln yard"],
+    hats: ["wrap", "cap", "none", "band"], cloth: ["#c4554a", "#3d6ea8", "#e6d3a1", "#6e4b8a"] },
+  { id: "roads", name: "Road Empires", from: 500, to: 1400, weight: 22, sky: ["#9fd0ea", "#f6e2b8"], hill: "#8fb56a",
+    regions: { "east-asia": 5, "south-asia": 4, "europe": 3, "west-asia": 3, "west-africa": 3, "east-africa": 2, "southeast-asia": 3, mesoamerica: 2, "south-america": 2 },
+    jobs: [["road mender", "mending the road"], ["orchard keeper", "keeping the orchard"], ["ferry pilot", "poling the ferry"], ["copy helper", "copying pages"], ["miller", "milling grain"], ["cloth dyer", "dyeing cloth"]],
+    tools: ["ink stone", "ferry pole", "mill sack", "dye stick"], places: ["orchard wall", "ferry landing", "mill race", "copy room"],
+    hats: ["hood", "coif", "wrap", "straw"], cloth: ["#6d2430", "#245c4a", "#d7c39a", "#3e4c73"] },
+  { id: "sail", name: "Sail and Script", from: 1400, to: 1800, weight: 16, sky: ["#7eb6e0", "#f7e7c4"], hill: "#6aa0c8",
+    regions: { "east-asia": 4, "south-asia": 3, "europe": 4, "west-africa": 3, "east-africa": 2, "southeast-asia": 3, "south-america": 3, mesoamerica: 2, "north-america": 2, oceania: 1 },
+    jobs: [["chart copier", "copying charts"], ["rope maker", "making rope"], ["orchard grafter", "grafting trees"], ["print sweeper", "sweeping the print shop"], ["tea drier", "drying tea"], ["lamp helper", "tending the lamp"]],
+    tools: ["rope coil", "tea tray", "grafting knife", "ink roller"], places: ["harbor step", "print shop", "tea loft", "orchard row"],
+    hats: ["cap", "scarf", "none", "brim"], cloth: ["#1f4e79", "#b5523a", "#efe6d4", "#2f6b4f"] },
+  { id: "mill", name: "Mill and Rail", from: 1800, to: 1950, weight: 15, sky: ["#d7e6f2", "#f2d7b5"], hill: "#9aa7a0",
+    regions: { "east-asia": 4, "south-asia": 4, "europe": 4, "north-america": 3, "south-america": 2, "west-africa": 2, "east-africa": 2, "southeast-asia": 3, oceania: 1 },
+    jobs: [["loom tender", "tending the loom"], ["rail clerk", "stamping tickets"], ["bakery hand", "shaping loaves"], ["type setter", "setting type"], ["lamplighter", "lighting lamps"], ["school helper", "helping at school"]],
+    tools: ["ticket punch", "bread peel", "oil can", "type stick"], places: ["rail platform", "bakery door", "loom hall", "school step"],
+    hats: ["flatcap", "bonnet", "scarf", "none"], cloth: ["#2c3e50", "#8c3a3a", "#d9c7a3", "#3f6f8f"] },
+  { id: "memory", name: "Living Memory", from: 1950, to: 2005, weight: 18, sky: ["#8ecbff", "#ffe1b0"], hill: "#7dbe74",
+    regions: { "east-asia": 5, "south-asia": 4, "southeast-asia": 3, "europe": 3, "africa-blend": 0, "west-africa": 2, "east-africa": 2, "north-africa": 2, "north-america": 3, "south-america": 3, mesoamerica: 2, oceania: 1, "west-asia": 2 },
+    jobs: [["radio mender", "mending radios"], ["bus conductor", "calling stops"], ["library page", "shelving books"], ["clinic aide", "helping at the clinic"], ["bridge painter", "painting the bridge"], ["postcard printer", "printing postcards"]],
+    tools: ["radio coil", "library stamp", "paint roller", "postcard stack"], places: ["bus stop", "library desk", "clinic hall", "bridge walk"],
+    hats: ["none", "beanie", "sunhat", "scarf"], cloth: ["#e85d4c", "#3d7eff", "#f2d15a", "#2f9e8f"] }
+];
+
+const TRAITS = ["careful hands", "night walker", "joke teller", "slow to anger", "remembers paths", "shares food", "hums at work", "keeps promises", "notices weather", "mends twice", "saves the last bite", "wakes early", "soft voice", "bold laugh", "patient teacher", "collects pebbles", "loves markets", "writes things down"];
+
+const SKIN_BIAS = {
+  europe: [0, 1, 2, 7], "east-asia": [1, 2, 3, 7], "south-asia": [2, 3, 4, 5], "southeast-asia": [2, 3, 4, 5],
+  "west-asia": [1, 2, 3, 4], "north-africa": [2, 3, 4, 5], "west-africa": [4, 5, 6], "east-africa": [3, 4, 5, 6],
+  "north-america": [0, 1, 2, 3, 4, 5], mesoamerica: [2, 3, 4, 5], "south-america": [2, 3, 4, 5, 6], oceania: [2, 3, 4, 5, 6]
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function pick(rng, list) { return list[Math.floor(rng() * list.length)]; }
+function yearText(y) { return (y < 0 ? Math.abs(y) + " BCE" : y + " CE"); }
+
+function personFromSeed(seed) {
+  const rng = mulberry32(seed || 1);
+  const roll = rng();
+  let rarity = "common";
+  if (roll > 0.99) rarity = "mythic";
+  else if (roll > 0.95) rarity = "epic";
+  else if (roll > 0.86) rarity = "rare";
+  else if (roll > 0.62) rarity = "uncommon";
+  const era = weightedEra(rng);
+  const region = weightedRegion(era, rng);
+  const given = pick(rng, region.given);
+  const family = pick(rng, region.family);
+  const name = region.familyFirst ? family + " " + given : given + " " + family;
+  let birth = era.from + Math.floor(rng() * (era.to - era.from));
+  if (birth === 0) birth = 1;
+  let age = 42 + Math.floor(rng() * 36);
+  if (era.id === "forage") age -= 6;
+  if (rarity === "epic" || rarity === "mythic") age += 8 + Math.floor(rng() * 10);
+  age = Math.max(29, Math.min(96, age));
+  let death = birth + age;
+  let living = false;
+  if (death > NOW) {
+    if (birth >= 1945) { living = true; death = null; age = NOW - birth; }
+    else { death = 2018; age = death - birth; }
+  }
+  if (death === 0) death = 1;
+  const jobPair = pick(rng, era.jobs);
+  const tool = pick(rng, era.tools);
+  const place = pick(rng, era.places);
+  const traitCount = rarity === "mythic" || rarity === "epic" ? 3 : 2;
+  const traits = [];
+  while (traits.length < traitCount) {
+    const t = pick(rng, TRAITS);
+    if (!traits.includes(t)) traits.push(t);
+  }
+  const story = storyFor({ name, region: region.name, job: jobPair[0], jobVerb: jobPair[1], tool, place }, rng, rarity);
+  const skin = SKINS[pick(rng, SKIN_BIAS[region.id] || [1, 2, 3, 4])];
+  const lightHair = rng() < (region.id === "europe" ? 0.42 : region.id === "north-america" ? 0.22 : 0.08);
+  const hair = pick(rng, lightHair ? ["#c47a3a", "#e6c36a", "#8a5a32", "#d8d2c8"] : ["#1c140f", "#3a2418", "#5c3318", "#2a1c16", "#4a2a28"]);
+  return {
+    seed, rarity, era, region, name, birth, death, age, living,
+    job: jobPair[0], story, traits,
+    skin, hair, hairStyle: Math.floor(rng() * 8),
+    iris: pick(rng, ["#3a2418", "#6b4423", "#2f4a34", "#4a3728", "#1d2433"]),
+    hat: pick(rng, era.hats),
+    cloth: pick(rng, era.cloth),
+    pattern: pick(rng, ["plain", "stripes", "dots", "collar"]),
+    beard: rng() < 0.28 ? 1 + Math.floor(rng() * 3) : 0,
+    glasses: (era.id === "mill" || era.id === "memory") && rng() < 0.26,
+    smile: 0.35 + rng() * 0.7,
+    face: 0.86 + rng() * 0.28,
+    sky: era.sky, hill: era.hill
+  };
+}
+
+function weightedEra(rng) {
+  const total = ERAS.reduce((s, e) => s + e.weight, 0);
+  let n = rng() * total;
+  for (const era of ERAS) { n -= era.weight; if (n <= 0) return era; }
+  return ERAS[ERAS.length - 1];
+}
+function weightedRegion(era, rng) {
+  const entries = Object.entries(era.regions).filter(([, w]) => w > 0);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let n = rng() * total;
+  for (const [id, w] of entries) {
+    n -= w;
+    if (n <= 0) return REGIONS.find((r) => r.id === id);
+  }
+  return REGIONS[0];
+}
+function storyFor(p, rng, rarity) {
+  const lines = [
+    `${p.name} knew the smell of rain on the ${p.place} before anyone else, and people waited for a small nod.`,
+    `${p.name} mended the same ${p.tool} for years, until the lane gave it a nickname.`,
+    `When the ${p.place} flooded, ${p.name} carried a ${p.tool} above the water and set it down on higher ground.`,
+    `${p.name} walked to the ${p.place} on market days and always saved the last share for a neighbor.`,
+    `A thin year took the harvest. ${p.name} still split what a ${p.job} could spare.`,
+    `${p.name} drew pictures beside the new signs until the children could follow them.`,
+    `Neighbors brought small quarrels to ${p.name}. The answer was usually to share the ${p.tool}.`,
+    `${p.name} kept a ${p.tool} by the door and added one mark for every year the roof held.`,
+    `The ${p.place} changed hands. ${p.name} stayed, still working as a ${p.job}.`,
+    `${p.name} hummed while ${p.jobVerb}, and the street learned the tune without asking who started it.`,
+    `On the longest night, ${p.name} set one extra lamp out for travelers with no cousin nearby.`,
+    `${p.name} taught a younger neighbor how to work as a ${p.job}, then forgot a step on purpose.`,
+    `${p.name} once left ${p.region} with only a ${p.tool}, and came home able to describe a second coast.`,
+    `Children near the ${p.place} knew ${p.name} would listen all the way through before offering advice.`
+  ];
+  const start = rarity === "mythic" || rarity === "rare" || rarity === "epic" ? 10 : 0;
+  const slice = lines.slice(start);
+  return slice[Math.floor(rng() * slice.length)];
+}
+
+function spanText(p) {
+  if (p.living) return "Born " + yearText(p.birth) + " · " + p.age + " years so far";
+  return yearText(p.birth) + " – " + yearText(p.death) + " · " + p.age + " years";
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function paintBust(ctx, p, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  const radius = w / 2;
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + radius);
+  ctx.arc(x + radius, y + radius, radius, Math.PI, 0);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.clip();
+  const sky = ctx.createLinearGradient(0, y, 0, y + h);
+  sky.addColorStop(0, p.sky[0]);
+  sky.addColorStop(1, p.sky[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = p.hill;
+  ctx.beginPath();
+  ctx.ellipse(x + w * 0.5, y + h * 0.78, w * 0.7, h * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const cx = x + w / 2;
+  const headY = y + h * 0.42;
+  const rx = w * 0.22 * p.face;
+  const ry = h * 0.24;
+  ctx.fillStyle = p.cloth;
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.42, y + h);
+  ctx.quadraticCurveTo(cx - w * 0.46, y + h * 0.72, cx - w * 0.16, y + h * 0.62);
+  ctx.lineTo(cx + w * 0.16, y + h * 0.62);
+  ctx.quadraticCurveTo(cx + w * 0.46, y + h * 0.72, cx + w * 0.42, y + h);
+  ctx.closePath();
+  ctx.fill();
+  if (p.pattern === "stripes" || p.pattern === "dots") {
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = "#fff";
+    if (p.pattern === "stripes") {
+      for (let i = -6; i < 8; i++) ctx.fillRect(cx - w * 0.5 + i * (w * 0.08), y + h * 0.6, w * 0.03, h * 0.45);
+    } else {
+      for (let row = 0; row < 5; row++) for (let col = 0; col < 6; col++) {
+        ctx.beginPath();
+        ctx.arc(cx - w * 0.28 + col * w * 0.1, y + h * 0.68 + row * h * 0.06, Math.max(3, w * 0.012), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = "#1d2433";
+  ctx.globalAlpha = 0.18;
+  ctx.beginPath();
+  ctx.moveTo(cx - rx * 0.45, y + h * 0.64);
+  ctx.quadraticCurveTo(cx, y + h * 0.74, cx + rx * 0.45, y + h * 0.64);
+  ctx.lineTo(cx + rx * 0.2, y + h * 0.64);
+  ctx.quadraticCurveTo(cx, y + h * 0.7, cx - rx * 0.2, y + h * 0.64);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = p.skin.shade;
+  roundRect(ctx, cx - rx * 0.34, headY + ry * 0.78, rx * 0.68, ry * 0.55, 18);
+  ctx.fill();
+  hairBack(ctx, p, cx, headY, rx, ry);
+  const face = ctx.createRadialGradient(cx - rx * 0.3, headY - ry * 0.35, 8, cx, headY, rx * 1.2);
+  face.addColorStop(0, p.skin.base);
+  face.addColorStop(1, p.skin.shade);
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.ellipse(cx, headY, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.skin.shade;
+  ctx.beginPath();
+  ctx.ellipse(cx - rx * 1.05, headY + ry * 0.08, rx * 0.16, ry * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + rx * 1.05, headY + ry * 0.08, rx * 0.16, ry * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.skin.base;
+  ctx.beginPath();
+  ctx.ellipse(cx - rx * 1.05, headY + ry * 0.05, rx * 0.08, ry * 0.07, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + rx * 1.05, headY + ry * 0.05, rx * 0.08, ry * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.skin.blush;
+  ctx.globalAlpha = 0.35;
+  ctx.beginPath();
+  ctx.ellipse(cx - rx * 0.48, headY + ry * 0.22, rx * 0.22, ry * 0.1, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + rx * 0.48, headY + ry * 0.22, rx * 0.22, ry * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  eye(ctx, cx - rx * 0.38, headY - ry * 0.02, rx, p);
+  eye(ctx, cx + rx * 0.38, headY - ry * 0.02, rx, p);
+  ctx.strokeStyle = p.hair;
+  ctx.lineWidth = Math.max(4, rx * 0.08);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx - rx * 0.62, headY - ry * 0.28);
+  ctx.quadraticCurveTo(cx - rx * 0.38, headY - ry * 0.4, cx - rx * 0.16, headY - ry * 0.26);
+  ctx.moveTo(cx + rx * 0.16, headY - ry * 0.26);
+  ctx.quadraticCurveTo(cx + rx * 0.38, headY - ry * 0.4, cx + rx * 0.62, headY - ry * 0.28);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(60,32,24,.45)";
+  ctx.lineWidth = Math.max(3, rx * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(cx, headY - ry * 0.02);
+  ctx.quadraticCurveTo(cx + rx * 0.1, headY + ry * 0.16, cx + rx * 0.02, headY + ry * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = "#c4686a";
+  ctx.beginPath();
+  ctx.ellipse(cx, headY + ry * 0.38, rx * 0.28 * p.smile, ry * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#8a3a42";
+  ctx.beginPath();
+  ctx.arc(cx, headY + ry * 0.32, rx * 0.22 * p.smile, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+  if (p.beard) beard(ctx, cx, headY, rx, ry, p.beard, p.hair);
+  hairFront(ctx, p, cx, headY, rx, ry);
+  hat(ctx, p, cx, headY, rx, ry);
+  if (p.glasses) {
+    ctx.strokeStyle = "#1d2433";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(cx - rx * 0.38, headY - ry * 0.02, rx * 0.24, ry * 0.12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + rx * 0.38, headY - ry * 0.02, rx * 0.24, ry * 0.12, 0, 0, Math.PI * 2);
+    ctx.moveTo(cx - rx * 0.14, headY - ry * 0.02);
+    ctx.lineTo(cx + rx * 0.14, headY - ry * 0.02);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function eye(ctx, x, y, rx, p) {
+  ctx.fillStyle = "#fffdf8";
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx * 0.18, rx * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.iris;
+  ctx.beginPath();
+  ctx.arc(x, y, rx * 0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1a120e";
+  ctx.beginPath();
+  ctx.arc(x, y, rx * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(x - rx * 0.03, y - rx * 0.03, rx * 0.02, 0, Math.PI * 2);
+  ctx.fill();
+}
+function beard(ctx, cx, headY, rx, ry, kind, color) {
+  ctx.fillStyle = color;
+  if (kind === 1) {
+    ctx.beginPath();
+    ctx.ellipse(cx - rx * 0.18, headY + ry * 0.28, rx * 0.16, ry * 0.045, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(cx + rx * 0.18, headY + ry * 0.28, rx * 0.16, ry * 0.045, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 2) {
+    ctx.beginPath();
+    ctx.ellipse(cx, headY + ry * 0.62, rx * 0.55, ry * 0.28, 0, 0, Math.PI);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(cx, headY + ry * 0.78, rx * 0.72, ry * 0.42, 0, 0, Math.PI);
+    ctx.fill();
+  }
+}
+function hairBack(ctx, p, cx, cy, rx, ry) {
+  ctx.fillStyle = p.hair;
+  const s = p.hairStyle;
+  if (s === 0) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.15, rx * 1.08, ry * 0.95, 0, Math.PI, 0);
+    ctx.fill();
+  } else if (s === 1 || s === 5) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ry * 0.15, rx * 1.18, ry * 1.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (s === 2 || s === 4) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ry * 0.55, rx * 1.25, ry * 1.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (s === 3) {
+    ctx.beginPath();
+    ctx.arc(cx, cy - ry * 1.05, rx * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.2, rx * 1.05, ry * 0.9, 0, Math.PI, 0);
+    ctx.fill();
+  } else if (s === 6) {
+    ctx.beginPath();
+    ctx.ellipse(cx + rx * 0.15, cy, rx * 1.2, ry * 1.05, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rx * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function hairFront(ctx, p, cx, cy, rx, ry) {
+  ctx.fillStyle = p.hair;
+  if (p.hairStyle === 1 || p.hairStyle === 6 || p.hairStyle === 0) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.55, rx * 0.95, ry * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (p.hairStyle === 4) {
+    for (const dx of [-0.7, 0, 0.7]) {
+      ctx.beginPath();
+      ctx.arc(cx + rx * dx, cy - ry * 0.75, rx * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = "rgba(255,255,255,.25)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(cx - rx * 0.2, cy - ry * 0.55, rx * 0.45, Math.PI * 1.1, Math.PI * 1.7);
+  ctx.stroke();
+}
+function hat(ctx, p, cx, cy, rx, ry) {
+  ctx.fillStyle = p.cloth;
+  if (p.hat === "band" || p.hat === "feather") {
+    ctx.fillRect(cx - rx, cy - ry * 0.35, rx * 2, ry * 0.16);
+    if (p.hat === "feather") {
+      ctx.fillStyle = "#f2d15a";
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.8, cy - ry * 0.7, rx * 0.12, ry * 0.28, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (p.hat === "hood") {
+    ctx.fillStyle = "#243044";
+    ctx.beginPath();
+    ctx.arc(cx, cy - ry * 0.1, rx * 1.25, Math.PI, 0);
+    ctx.fill();
+  } else if (p.hat === "straw" || p.hat === "brim" || p.hat === "sunhat") {
+    ctx.fillStyle = p.hat === "sunhat" ? "#ff8a5b" : "#e6c36a";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.15, rx * 1.45, ry * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.45, rx * 0.7, ry * 0.38, 0, Math.PI, 0);
+    ctx.fill();
+  } else if (p.hat === "wrap" || p.hat === "scarf" || p.hat === "coif") {
+    ctx.fillStyle = p.hat === "scarf" ? "#c4554a" : p.cloth;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - ry * 0.25, rx * 1.12, ry * 0.55, 0, Math.PI, 0);
+    ctx.fill();
+  } else if (p.hat === "cap" || p.hat === "flatcap" || p.hat === "beanie") {
+    ctx.fillStyle = p.hat === "beanie" ? "#3d7eff" : "#1d2433";
+    ctx.beginPath();
+    ctx.arc(cx, cy - ry * 0.15, rx * 0.95, Math.PI, 0);
+    ctx.fill();
+    if (p.hat !== "beanie") {
+      ctx.fillRect(cx - rx * 0.2, cy - ry * 0.18, rx * 1.3, ry * 0.12);
+    }
+  } else if (p.hat === "bonnet") {
+    ctx.fillStyle = "#fff6e4";
+    ctx.beginPath();
+    ctx.arc(cx, cy - ry * 0.05, rx * 1.05, Math.PI * 0.9, Math.PI * 0.1, true);
+    ctx.fill();
+  }
+}
+
+function wrapText(ctx, text, max) {
+  const words = text.split(" ");
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? line + " " + word : word;
+    if (ctx.measureText(next).width > max && line) { lines.push(line); line = word; }
+    else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function paintCard(ctx, p) {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const rare = RARITY[p.rarity];
+  ctx.clearRect(0, 0, w, h);
+  roundRect(ctx, 0, 0, w, h, 48);
+  ctx.fillStyle = "#fff6e4";
+  ctx.fill();
+  ctx.save();
+  roundRect(ctx, 28, 28, w - 56, h - 56, 36);
+  ctx.strokeStyle = rare.color;
+  ctx.lineWidth = 18;
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = rare.color;
+  roundRect(ctx, 70, 58, w - 140, 78, 24);
+  ctx.fill();
+  ctx.fillStyle = "#1d2433";
+  ctx.font = "800 34px Trebuchet MS, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(p.era.name.toUpperCase(), w / 2, 98);
+  paintBust(ctx, p, 150, 170, 600, 520);
+  ctx.fillStyle = "#1d2433";
+  ctx.textAlign = "center";
+  let size = 58;
+  ctx.font = "800 " + size + "px Trebuchet MS, sans-serif";
+  while (ctx.measureText(p.name).width > 760 && size > 32) {
+    size -= 2;
+    ctx.font = "800 " + size + "px Trebuchet MS, sans-serif";
+  }
+  ctx.fillText(p.name, w / 2, 760);
+  ctx.font = "700 28px Trebuchet MS, sans-serif";
+  ctx.fillStyle = "#5c4a38";
+  ctx.fillText(p.region.name + "  ·  " + p.job, w / 2, 820);
+  ctx.fillStyle = "#1d2433";
+  ctx.font = "800 26px Trebuchet MS, sans-serif";
+  ctx.fillText(spanText(p), w / 2, 868);
+  ctx.fillStyle = "#fff";
+  roundRect(ctx, 80, 900, w - 160, 210, 24);
+  ctx.fill();
+  ctx.strokeStyle = "#1d2433";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = "#1d2433";
+  ctx.font = "italic 28px Georgia, Palatino, serif";
+  ctx.textAlign = "left";
+  const lines = wrapText(ctx, p.story, w - 220).slice(0, 5);
+  lines.forEach((line, i) => ctx.fillText(line, 108, 948 + i * 36));
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = "800 22px Trebuchet MS, sans-serif";
+  let chipX = 80;
+  let chipY = 1148;
+  p.traits.forEach((trait) => {
+    const label = trait.toUpperCase();
+    const tw = ctx.measureText(label).width + 28;
+    if (chipX + tw > w - 80) { chipX = 80; chipY += 46; }
+    ctx.fillStyle = "#fff3d2";
+    roundRect(ctx, chipX, chipY, tw, 36, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#1d2433";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#1d2433";
+    ctx.fillText(label, chipX + 14, chipY + 18);
+    chipX += tw + 12;
+  });
+  ctx.beginPath();
+  ctx.fillStyle = rare.color;
+  ctx.arc(690, 620, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#1d2433";
+  ctx.stroke();
+  ctx.fillStyle = "#1d2433";
+  ctx.textAlign = "center";
+  ctx.font = "800 18px Trebuchet MS, sans-serif";
+  ctx.fillText(rare.name.toUpperCase(), 690, rare.line ? 608 : 620);
+  if (rare.line) {
+    ctx.font = "700 12px Trebuchet MS, sans-serif";
+    ctx.fillText("1 IN 100", 690, 630);
+    ctx.fillText("BILLION", 690, 646);
+  }
+  ctx.font = "700 18px Trebuchet MS, sans-serif";
+  ctx.fillStyle = "#8a7058";
+  ctx.fillText("FICTIONAL PERSON  ·  NOT A REAL LIFE", w / 2, 1236);
+}
+
+let state = loadState();
+let current = null;
+let timers = [];
+let bits = [];
+const card = document.getElementById("card");
+const ctx = card.getContext("2d");
+const reveal = document.getElementById("reveal");
+const statusEl = document.getElementById("status");
+const summary = document.getElementById("summary");
+const confetti = document.getElementById("confetti");
+const cctx = confetti.getContext("2d");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (err) { /* private mode */ }
+  return { seeds: [], draws: 0, day: "", left: DAILY };
+}
+function saveState() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* ignore quota */ }
+}
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function refreshDaily() {
+  const day = todayKey();
+  if (state.day !== day) { state.day = day; state.left = DAILY; saveState(); }
+}
+function paintHome() {
+  refreshDaily();
+  document.getElementById("drawCount").textContent = String(state.draws || 0);
+  document.getElementById("albumCount").textContent = String((state.seeds || []).length);
+  document.getElementById("leftCount").textContent = String(state.left);
+  const open = state.left > 0;
+  document.getElementById("openBtn").disabled = !open;
+  document.getElementById("packBtn").disabled = !open;
+  const note = document.getElementById("dailyNote");
+  if (open) note.textContent = state.left + " free " + (state.left === 1 ? "pack" : "packs") + " left today, kept on this device.";
+  else {
+    const now = new Date();
+    const mid = new Date(now);
+    mid.setHours(24, 0, 0, 0);
+    const ms = mid - now;
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    note.textContent = "Today's packs are open. The next three arrive in " + h + "h " + m + "m.";
+  }
+}
+
+let audioCtx;
+function audio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, delay, dur, type, vol) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function paperSound() {
+  const a = audio();
+  if (!a) return;
+  const buffer = a.createBuffer(1, a.sampleRate * 0.25, a.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  const src = a.createBufferSource();
+  src.buffer = buffer;
+  const filter = a.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 1400;
+  const g = a.createGain();
+  g.gain.value = 0.05;
+  src.connect(filter); filter.connect(g); g.connect(a.destination);
+  src.start();
+}
+function chime(rarity) {
+  const sets = {
+    common: [523, 659],
+    uncommon: [523, 659, 784],
+    rare: [659, 784, 988],
+    epic: [784, 988, 1175, 1318],
+    mythic: [880, 1175, 1318, 1568]
+  };
+  sets[rarity].forEach((freq, i) => tone(freq, i * 0.08, 0.28, "triangle", 0.05));
+}
+
+function showPerson(p, phase) {
+  current = p;
+  paintCard(ctx, p);
+  const rare = RARITY[p.rarity];
+  card.style.setProperty("--glow", rare.glow);
+  summary.textContent = p.name + ". " + rare.name + (rare.line ? ", " + rare.line : "") + ". " + p.era.name + ", " + p.region.name + ". " + spanText(p) + ". " + p.job + ". " + p.story + " Fictional person, not a real life.";
+  summary.dataset.rarity = p.rarity;
+  reveal.dataset.phase = phase;
+  statusEl.textContent = phase === "card"
+    ? p.name + " · " + rare.name + (rare.line ? " · " + rare.line : "")
+    : "The seal is lifting.";
+  if (!reveal.open) reveal.showModal();
+}
+
+function openPack() {
+  refreshDaily();
+  if (state.left <= 0) { paintHome(); return; }
+  audio();
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  const person = personFromSeed(buf[0] || 1);
+  state.seeds = state.seeds || [];
+  if (!state.seeds.includes(person.seed)) state.seeds.unshift(person.seed);
+  state.seeds = state.seeds.slice(0, 240);
+  state.draws = (state.draws || 0) + 1;
+  state.left -= 1;
+  saveState();
+  paintHome();
+  timers.forEach(clearTimeout);
+  if (reduce) {
+    showPerson(person, "card");
+    chime(person.rarity);
+    burst(person.rarity);
+  } else {
+    showPerson(person, "sealed");
+    statusEl.textContent = "Opening a pack.";
+    timers = [
+      setTimeout(() => { reveal.dataset.phase = "split"; paperSound(); statusEl.textContent = "The seal splits."; }, 420),
+      setTimeout(() => { showPerson(person, "card"); chime(person.rarity); burst(person.rarity); }, 1100)
+    ];
+  }
+  const score = { common: 1, uncommon: 5, rare: 15, epic: 40, mythic: 100 }[person.rarity] * 10 + state.draws;
+  try { parent.postMessage({ source: "synthplay-sdk", type: "SCORE", score }, "*"); } catch (err) { /* not embedded */ }
+}
+
+function burst(rarity) {
+  if (reduce || rarity === "common") { bits = []; return; }
+  const colors = rarity === "mythic" ? ["#e6b325", "#fff6e4", "#ff7a45"] : rarity === "epic" ? ["#9b5cff", "#fff", "#3d7eff"] : ["#3d7eff", "#2a9d8f", "#ffd27a", "#ff7a45"];
+  const count = rarity === "mythic" ? 90 : rarity === "epic" ? 60 : 36;
+  bits = Array.from({ length: count }, () => ({
+    x: innerWidth / 2, y: innerHeight * 0.42,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -6 - Math.random() * 8,
+    c: colors[Math.floor(Math.random() * colors.length)],
+    s: 4 + Math.random() * 6,
+    life: 1
+  }));
+  requestAnimationFrame(tickBits);
+}
+function tickBits() {
+  confetti.width = innerWidth;
+  confetti.height = innerHeight;
+  cctx.clearRect(0, 0, confetti.width, confetti.height);
+  bits.forEach((b) => {
+    b.x += b.vx; b.y += b.vy; b.vy += 0.18; b.life -= 0.012;
+    cctx.globalAlpha = Math.max(0, b.life);
+    cctx.fillStyle = b.c;
+    cctx.fillRect(b.x, b.y, b.s, b.s * 0.6);
+  });
+  cctx.globalAlpha = 1;
+  if (bits.some((b) => b.life > 0)) requestAnimationFrame(tickBits);
+}
+
+async function shareCard() {
+  if (!current) return;
+  const blob = await new Promise((resolve) => card.toBlob(resolve, "image/png"));
+  const file = new File([blob], "crowd-of-ages-" + current.seed + ".png", { type: "image/png" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "Crowd of Ages", text: current.name + " — a fictional life" });
+      statusEl.textContent = "Shared.";
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+  }
+  if (navigator.clipboard && window.ClipboardItem) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      statusEl.textContent = "Image copied.";
+      return;
+    } catch (err) { /* fall through */ }
+  }
+  downloadBlob(blob);
+  statusEl.textContent = "Image saved.";
+}
+function downloadBlob(blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "crowd-of-ages-" + (current ? current.seed : "card") + ".png";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+const filters = { era: "all", region: "all", rarity: "all" };
+function chipRow(row, items, key) {
+  row.replaceChildren();
+  [{ id: "all", name: "All" }, ...items].forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip";
+    button.textContent = item.name;
+    button.setAttribute("aria-pressed", String(filters[key] === item.id));
+    button.addEventListener("click", () => { filters[key] = item.id; renderAlbum(); });
+    row.append(button);
+  });
+}
+function renderAlbum() {
+  chipRow(document.getElementById("eraRow"), ERAS.map((e) => ({ id: e.id, name: e.name })), "era");
+  chipRow(document.getElementById("regionRow"), REGIONS.map((r) => ({ id: r.id, name: r.name })), "region");
+  chipRow(document.getElementById("rarityRow"), Object.entries(RARITY).map(([id, r]) => ({ id, name: r.name })), "rarity");
+  const people = (state.seeds || []).map(personFromSeed).filter((p) =>
+    (filters.era === "all" || p.era.id === filters.era) &&
+    (filters.region === "all" || p.region.id === filters.region) &&
+    (filters.rarity === "all" || p.rarity === filters.rarity)
+  );
+  document.getElementById("bookCount").textContent = people.length + " shown";
+  const empty = document.getElementById("empty");
+  empty.hidden = people.length > 0;
+  empty.textContent = (state.seeds || []).length
+    ? "Nothing in the album matches these filters."
+    : "The album is still a blank book. Open today's pack.";
+  const grid = document.getElementById("grid");
+  grid.replaceChildren();
+  people.forEach((p) => {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const thumb = document.createElement("canvas");
+    thumb.width = 240; thumb.height = 280;
+    thumb.setAttribute("aria-hidden", "true");
+    paintBust(thumb.getContext("2d"), p, 10, 8, 220, 250);
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = p.name;
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    meta.textContent = p.era.name + " · " + RARITY[p.rarity].name;
+    button.append(thumb, who, meta);
+    button.addEventListener("click", () => { audio(); showPerson(p, "card"); });
+    li.append(button);
+    grid.append(li);
+  });
+}
+
+function showBook() {
+  document.getElementById("hearth").hidden = true;
+  document.getElementById("book").hidden = false;
+  renderAlbum();
+}
+function showHome() {
+  document.getElementById("book").hidden = true;
+  document.getElementById("hearth").hidden = false;
+  paintHome();
+}
+
+document.getElementById("openBtn").addEventListener("click", openPack);
+document.getElementById("packBtn").addEventListener("click", openPack);
+document.getElementById("albumBtn").addEventListener("click", showBook);
+document.getElementById("backBtn").addEventListener("click", showHome);
+document.getElementById("closeBtn").addEventListener("click", () => reveal.close());
+document.getElementById("shareBtn").addEventListener("click", shareCard);
+document.getElementById("saveBtn").addEventListener("click", () => {
+  card.toBlob((blob) => { downloadBlob(blob); statusEl.textContent = "Image saved."; }, "image/png");
+});
+reveal.addEventListener("close", () => { bits = []; timers.forEach(clearTimeout); });
+
+function paintPoster() {
+  const canvas = document.createElement("canvas");
+  canvas.id = "poster";
+  canvas.width = 1280;
+  canvas.height = 720;
+  canvas.style.cssText = "width:1280px;height:720px;display:block";
+  document.body.replaceChildren(canvas);
+  document.body.style.margin = "0";
+  const g = canvas.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, 0, 720);
+  bg.addColorStop(0, "#24386b");
+  bg.addColorStop(1, "#14182c");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1280, 720);
+  g.fillStyle = "#ffd27a";
+  g.beginPath();
+  g.arc(1080, 80, 140, 0, Math.PI * 2);
+  g.fill();
+  const seeds = [11, 77, 903];
+  seeds.forEach((seed, i) => {
+    const off = document.createElement("canvas");
+    off.width = 900; off.height = 1280;
+    paintCard(off.getContext("2d"), personFromSeed(seed));
+    g.save();
+    g.translate(590 + i * 175, 168);
+    g.rotate(-0.1 + i * 0.1);
+    g.drawImage(off, 0, 0, 236, 336);
+    g.restore();
+  });
+  g.fillStyle = "#fff6e4";
+  g.font = "800 84px Trebuchet MS, sans-serif";
+  g.textAlign = "left";
+  g.fillText("CROWD", 64, 300);
+  g.fillText("OF AGES", 64, 390);
+  g.font = "700 28px Trebuchet MS, sans-serif";
+  g.fillStyle = "#f3e6cf";
+  g.fillText("One fictional life, drawn from the crowd.", 68, 460);
+}
+
+globalThis.__ages = { personFromSeed, paintCard, paintBust, RARITY };
+const params = new URLSearchParams(location.search);
+if (params.has("cover")) paintPoster();
+else {
+  paintHome();
+  if (params.has("seed")) showPerson(personFromSeed(Number(params.get("seed")) || 1), "card");
+}
+</script>
+</body>
+</html>
