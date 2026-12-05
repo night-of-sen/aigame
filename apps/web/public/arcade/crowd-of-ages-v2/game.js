@@ -191,29 +191,37 @@ function neighborsEra(id) {
   const i = ERA_ORDER.indexOf(id);
   return [ERA_ORDER[i - 1], ERA_ORDER[i + 1]].filter(Boolean);
 }
+function narrowAge(pool, band) {
+  const bi = BANDS.indexOf(band);
+  for (let d = 0; d < BANDS.length; d++) {
+    const near = pool.filter((p) => Math.abs(BANDS.indexOf(p.ageBand) - bi) === d);
+    if (near.length) return near;
+  }
+  return pool;
+}
 function pickPortrait(person, serial) {
   const era = person.era.id;
   const region = person.region.id;
-  let pool = portraits.filter((p) => p.era === era && p.region === region);
-  if (!pool.length) {
-    const near = new Set(NEI[region] || []);
-    pool = portraits.filter((p) => p.era === era && near.has(p.region));
+  const nearR = new Set(NEI[region] || []);
+  const nearE = new Set(neighborsEra(era));
+  const stages = [
+    (p) => p.era === era && p.region === region,
+    (p) => p.era === era && nearR.has(p.region),
+    (p) => p.region === region && nearE.has(p.era),
+    (p) => p.era === era,
+    () => true
+  ];
+  let fallback = [];
+  let pool = [];
+  for (const stage of stages) {
+    const rows = portraits.filter(stage);
+    if (!rows.length) continue;
+    if (!fallback.length) fallback = rows;
+    const gendered = rows.filter((p) => p.gender === person.gender);
+    if (gendered.length) { pool = gendered; break; }
   }
-  if (!pool.length) {
-    const nearE = new Set(neighborsEra(era));
-    pool = portraits.filter((p) => p.region === region && nearE.has(p.era));
-  }
-  if (!pool.length) pool = portraits.filter((p) => p.era === era);
-  if (!pool.length) pool = portraits.slice();
-  const gendered = pool.filter((p) => p.gender === person.gender);
-  if (gendered.length) pool = gendered;
-  const band = ageBandOf(person.age);
-  const bi = BANDS.indexOf(band);
-  let best = pool;
-  for (let d = 0; d < BANDS.length; d++) {
-    const near = pool.filter((p) => Math.abs(BANDS.indexOf(p.ageBand) - bi) === d);
-    if (near.length) { best = near; break; }
-  }
+  if (!pool.length) pool = fallback.length ? fallback : portraits.slice();
+  const best = narrowAge(pool, ageBandOf(person.age));
   return best[hash32(serial) % best.length];
 }
 
@@ -527,19 +535,15 @@ function cardView(card, face) {
   fr.src = ART + frame.file;
   const plate = document.createElement("div");
   plate.className = "plate";
-  const plateTop = (y1 / 800) * 100 + 0.4;
-  plate.style.top = plateTop + "%";
-  plate.style.height = Math.max(8, 97 - plateTop) + "%";
+  plate.style.top = ((y1 / 800) * 100 + 1.1) + "%";
+  plate.style.height = "7.4%";
   const name = document.createElement("span");
   name.className = "name";
   name.textContent = card.person.name;
   const sub = document.createElement("span");
   sub.className = "sub";
-  sub.textContent = spanText(card.person);
-  const where = document.createElement("span");
-  where.className = "sub";
-  where.textContent = (REGION_NAME[lang][card.person.region.id] || card.person.region.id);
-  plate.append(name, sub, where);
+  sub.textContent = spanText(card.person) + " · " + (REGION_NAME[lang][card.person.region.id] || card.person.region.id);
+  plate.append(name, sub);
   const badge = document.createElement("img");
   badge.className = "badge";
   badge.alt = "";

@@ -51,7 +51,10 @@
   }
   #langs button[aria-pressed="true"], .chip[aria-pressed="true"] { background: #f0d48a; color: #2b2233; }
   .screen { display: none; max-width: 1100px; margin: 0 auto; }
-  .screen.on { display: block; animation: rise .38s ease both; }
+  .screen.on { display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .screen.on { animation: rise .38s ease; }
+  }
   #book.on {
     background: #f4ede2;
     color: #2b2233;
@@ -195,7 +198,7 @@
   .fan, .reveal-actions, #status { position: relative; z-index: 2; }
   .fan { display: flex; gap: 12px; align-items: flex-end; justify-content: center; flex-wrap: wrap; }
   .flip {
-    width: min(68vw, 48vh, 400px);
+    width: min(64vw, 46dvh, 380px);
     height: auto; aspect-ratio: 600/800; position: relative;
     transform-style: preserve-3d;
     transform: translateY(16px) rotateY(0deg);
@@ -235,10 +238,10 @@
   .plate {
     position: absolute; z-index: 5; left: 18%; right: 18%; text-align: center; color: #2b2233;
     text-shadow: 0 1px 0 rgba(255,255,255,.45); pointer-events: none;
-    display: flex; flex-direction: column; justify-content: center;
+    display: flex; flex-direction: column; justify-content: center; overflow: hidden;
   }
-  .plate .name { display: block; font-weight: 800; font-size: 5.2cqw; line-height: 1.05; }
-  .plate .sub { display: block; font-size: 3cqw; font-family: "Trebuchet MS", sans-serif; }
+  .plate .name { display: block; font-weight: 800; font-size: 4.3cqw; line-height: 1.05; }
+  .plate .sub { display: block; font-size: 2.45cqw; line-height: 1.15; font-family: "Trebuchet MS", sans-serif; }
   .badge { position: absolute; z-index: 6; width: 18%; height: auto; right: 10%; pointer-events: none; }
   .story-face {
     position: absolute; inset: 8% 10%; border-radius: 16px; overflow: auto;
@@ -252,9 +255,13 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
   @media (max-width: 800px) {
     .home-grid, .shop-grid { grid-template-columns: 1fr; }
-    .pack-stage { min-height: 280px; }
+    .home-grid > div:first-child { padding: 14px 14px 10px; }
+    h1 { font-size: 40px; }
+    .pack-stage { min-height: 0; padding-bottom: 8px; }
+    .pack-rig { width: min(148px, 42vw); }
     nav.dock button { width: 46px; height: 46px; }
-    .reveal .btn { min-height: 52px; min-width: 0; width: min(240px, 78vw); }
+    .flip { width: min(70vw, 32dvh, 260px); }
+    .reveal .btn { min-height: 48px; min-width: 0; width: min(220px, 72vw); padding-bottom: 2px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .pack-rig, .booster .sheen, .rays, .holo, .screen.on, .booster.shake, .booster.tear .top, .flip, .reveal.flash .flash, .reveal.shock .ring { animation: none; }
