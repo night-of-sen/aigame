@@ -1,5 +1,13 @@
 const ART = "art/";
 const LANGS = ["en", "zh-CN", "ja", "ko", "es", "pt-BR"];
+const LANG_CHOICE = {
+  en: { short: "EN", name: "English" },
+  "zh-CN": { short: "中文", name: "简体中文" },
+  ja: { short: "日本語", name: "日本語" },
+  ko: { short: "한국어", name: "한국어" },
+  es: { short: "ES", name: "Español" },
+  "pt-BR": { short: "PT", name: "Português (BR)" }
+};
 const NOW = 2026;
 const DAILY = 3;
 const KEY = "crowd-atlas-v1";
@@ -331,18 +339,114 @@ function paintHome() {
     const ms = mid - now;
     note.textContent = u.sealed(Math.floor(ms / 3600000), Math.floor((ms % 3600000) / 60000));
   }
-  const row = document.getElementById("langs");
-  row.replaceChildren();
-  LANGS.forEach((code) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = code;
-    b.setAttribute("aria-pressed", String(code === lang));
-    b.addEventListener("click", () => { lang = code; try { localStorage.setItem("crowd-lang", code); } catch (err) {} paintHome(); renderShop(); if (document.getElementById("book").classList.contains("on")) renderAlbum(); });
-    row.append(b);
-  });
+  syncLang();
   mountPack(document.getElementById("heroPack"), "basic", true);
   document.documentElement.lang = lang;
+}
+function applyLang(code) {
+  if (!LANGS.includes(code)) return;
+  lang = code;
+  try { localStorage.setItem("crowd-lang", code); } catch (err) { /* private mode */ }
+  paintHome();
+  renderShop();
+  if (document.getElementById("book").classList.contains("on")) renderAlbum();
+}
+function syncLang() {
+  const choice = LANG_CHOICE[lang] || LANG_CHOICE.en;
+  const short = document.getElementById("langShort");
+  const btn = document.getElementById("langBtn");
+  if (short) short.textContent = choice.short;
+  if (btn) btn.setAttribute("aria-label", "Language, " + choice.name);
+  document.querySelectorAll("#langChoices button").forEach((item) => {
+    item.setAttribute("aria-checked", String(item.dataset.lang === lang));
+  });
+}
+function setupLang() {
+  const btn = document.getElementById("langBtn");
+  const menu = document.getElementById("langMenu");
+  const list = document.getElementById("langList");
+  const choices = document.getElementById("langChoices");
+  const revealBox = document.getElementById("reveal");
+  const header = document.querySelector("header.top");
+  const langs = document.getElementById("langs");
+  if ("commandForElement" in HTMLButtonElement.prototype) {
+    btn.setAttribute("commandfor", "langMenu");
+    btn.setAttribute("command", "toggle-popover");
+  } else {
+    btn.setAttribute("popovertarget", "langMenu");
+  }
+  LANGS.forEach((code) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.lang = code;
+    item.lang = code;
+    item.setAttribute("role", "menuitemradio");
+    item.setAttribute("aria-checked", "false");
+    item.textContent = LANG_CHOICE[code].name;
+    item.addEventListener("click", () => {
+      applyLang(code);
+      if (menu.matches(":popover-open")) menu.hidePopover();
+    });
+    choices.append(item);
+  });
+  let fromKeyboard = false;
+  btn.addEventListener("pointerdown", () => { fromKeyboard = false; });
+  btn.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") fromKeyboard = true;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    if (!menu.matches(":popover-open")) btn.click();
+    else focusLangItem(event.key === "ArrowUp");
+  });
+  function langItems() {
+    return [...choices.querySelectorAll("button")];
+  }
+  function focusLangItem(last) {
+    const items = langItems();
+    const current = items.find((item) => item.getAttribute("aria-checked") === "true");
+    (last ? items[items.length - 1] : (current || items[0])).focus();
+  }
+  menu.addEventListener("toggle", (event) => {
+    const open = event.newState === "open";
+    btn.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    if (fromKeyboard) focusLangItem(false);
+    fromKeyboard = false;
+    if (CSS.supports("position-area: block-end")) return;
+    const anchor = btn.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.margin = "0";
+    menu.style.inset = "auto";
+    const box = menu.getBoundingClientRect();
+    let top = anchor.bottom + 8;
+    if (top + box.height > window.innerHeight - 8) top = Math.max(8, anchor.top - box.height - 8);
+    let left = anchor.right - box.width;
+    left = Math.max(8, Math.min(left, window.innerWidth - box.width - 8));
+    menu.style.top = top + "px";
+    menu.style.left = left + "px";
+  });
+  if (!("focusGroup" in HTMLElement.prototype)) {
+    list.setAttribute("role", "menu");
+    list.addEventListener("keydown", (event) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = langItems();
+      const index = items.indexOf(document.activeElement);
+      if (index < 0) return;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+        : (index + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+      event.preventDefault();
+      items[next].focus();
+    });
+  }
+  document.addEventListener("focusin", (event) => {
+    if (!menu.matches(":popover-open")) return;
+    if (menu.contains(event.target) || btn.contains(event.target)) return;
+    menu.hidePopover();
+  });
+  revealBox.addEventListener("toggle", () => {
+    if (revealBox.open) revealBox.insertBefore(langs, revealBox.firstChild);
+    else header.append(langs);
+  });
 }
 function mountPack(host, kind, hero) {
   if (hero) host.replaceChildren();
@@ -922,6 +1026,7 @@ addEventListener("deviceorientation", (e) => {
   document.documentElement.style.setProperty("--my", y.toFixed(3));
 });
 
+setupLang();
 paintHome();
 renderShop();
 showScreen("home");
