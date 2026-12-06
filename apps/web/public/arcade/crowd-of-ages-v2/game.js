@@ -148,7 +148,8 @@ function personFromSeed(seed, opts = {}) {
   else if (roll > 0.86) rarity = "rare";
   else if (roll > 0.62) rarity = "uncommon";
   if (opts.rarity) rarity = opts.rarity;
-  const era = opts.era ? ERAS.find((e) => e.id === opts.era) : weighted(rng, ERAS);
+  const rolledEra = weighted(rng, ERAS);
+  const era = opts.era ? (ERAS.find((e) => e.id === opts.era) || rolledEra) : rolledEra;
   const regionId = weighted(rng, era.regions);
   const region = REGIONS.find((r) => r.id === regionId) || REGIONS[0];
   const given = pick(rng, region.given);
@@ -199,6 +200,10 @@ function narrowAge(pool, band) {
   }
   return pool;
 }
+function preferGender(pool, gender) {
+  const gendered = pool.filter((p) => p.gender === gender);
+  return gendered.length ? gendered : pool;
+}
 function pickPortrait(person, serial) {
   const era = person.era.id;
   const region = person.region.id;
@@ -206,23 +211,25 @@ function pickPortrait(person, serial) {
   const nearE = new Set(neighborsEra(era));
   const stages = [
     (p) => p.era === era && p.region === region,
-    (p) => p.era === era && nearR.has(p.region),
     (p) => p.region === region && nearE.has(p.era),
+    (p) => p.region === region,
+    (p) => p.era === era && nearR.has(p.region),
     (p) => p.era === era,
     () => true
   ];
-  let fallback = [];
-  let pool = [];
+  let pool = portraits.slice();
   for (const stage of stages) {
     const rows = portraits.filter(stage);
-    if (!rows.length) continue;
-    if (!fallback.length) fallback = rows;
-    const gendered = rows.filter((p) => p.gender === person.gender);
-    if (gendered.length) { pool = gendered; break; }
+    if (rows.length) { pool = preferGender(rows, person.gender); break; }
   }
-  if (!pool.length) pool = fallback.length ? fallback : portraits.slice();
   const best = narrowAge(pool, ageBandOf(person.age));
   return best[hash32(serial) % best.length];
+}
+function sceneRegion(card) {
+  return (card.portrait && card.portrait.region) || card.person.region.id;
+}
+function sceneEra(card) {
+  return (card.portrait && card.portrait.era) || card.person.era.id;
 }
 
 let state = { cards: [], draws: 0, day: "", left: DAILY };
@@ -570,7 +577,7 @@ function cardView(card, face) {
   name.textContent = card.person.name;
   const sub = document.createElement("span");
   sub.className = "sub";
-  sub.textContent = spanText(card.person) + " · " + (REGION_NAME[lang][card.person.region.id] || card.person.region.id);
+  sub.textContent = spanText(card.person) + " · " + (REGION_NAME[lang][sceneRegion(card)] || sceneRegion(card));
   plate.append(name, sub);
   const badge = document.createElement("img");
   badge.className = "badge";
@@ -695,7 +702,7 @@ document.getElementById("storyBtn").addEventListener("click", () => {
   box.querySelector("h2").textContent = current.person.name;
   box.querySelector(".meta").textContent = spanText(current.person) + " · " + (RARITY_NAME[lang][current.rarity]) + (current.rarity === "mythic" ? " · " + ui().once : "");
   box.querySelector(".story").textContent = current.person.story;
-  box.querySelector(".traits").textContent = (ERA_NAME[lang][current.person.era.id]) + " · " + (REGION_NAME[lang][current.person.region.id]) + " · " + current.person.job + " · " + current.person.traits.join(" · ");
+  box.querySelector(".traits").textContent = (ERA_NAME[lang][sceneEra(current)]) + " · " + (REGION_NAME[lang][sceneRegion(current)]) + " · " + current.person.job + " · " + current.person.traits.join(" · ");
   box.querySelector(".fine").textContent = ui().fictional;
   front.replaceChildren(box);
   front.dataset.story = "1";
@@ -737,7 +744,7 @@ async function renderPng(card) {
   ctx.fillText(card.person.name, 300, plateMid);
   ctx.font = "600 15px Trebuchet MS, sans-serif";
   ctx.fillText(spanText(card.person), 300, plateMid + 22);
-  ctx.fillText(REGION_NAME[lang][card.person.region.id] || "", 300, plateMid + 42);
+  ctx.fillText(REGION_NAME[lang][sceneRegion(card)] || "", 300, plateMid + 42);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 function roundPath(ctx, x, y, w, h, r) {
@@ -862,7 +869,7 @@ function renderAlbum() {
       who.textContent = u.locked;
       const meta = document.createElement("span");
       meta.className = "meta";
-      meta.textContent = ERA_NAME[lang][portrait.era];
+      meta.textContent = ERA_NAME[lang][portrait.era] + " · " + (REGION_NAME[lang][portrait.region] || "");
       box.append(frame, who, meta);
       li.append(box);
       grid.append(li);
@@ -891,7 +898,7 @@ function renderAlbum() {
     who.textContent = card.person.name;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent = ERA_NAME[lang][card.person.era.id] + " · " + RARITY_NAME[lang][card.rarity];
+    meta.textContent = ERA_NAME[lang][sceneEra(card)] + " · " + (REGION_NAME[lang][sceneRegion(card)] || "") + " · " + RARITY_NAME[lang][card.rarity];
     button.append(frame, who, meta);
     button.addEventListener("click", () => {
       current = card;
