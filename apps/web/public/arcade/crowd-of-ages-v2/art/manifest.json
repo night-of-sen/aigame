@@ -1,0 +1,1532 @@
+{
+ "version": 1,
+ "generated": "2026-12-05",
+ "license": "Original AI-generated artwork made for Synthplay Crowd of Ages; owned by the project. Fictional people only.",
+ "portraits": [
+  {
+   "id": "f01",
+   "file": "portraits/f01.webp",
+   "thumb": "portraits/thumb/f01.webp",
+   "era": "forage",
+   "region": "east-africa",
+   "gender": "f",
+   "age": 8,
+   "ageBand": "child",
+   "role": "river-bend child with shell necklace",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f02",
+   "file": "portraits/f02.webp",
+   "thumb": "portraits/thumb/f02.webp",
+   "era": "forage",
+   "region": "east-africa",
+   "gender": "m",
+   "age": 65,
+   "ageBand": "elder",
+   "role": "campfire storyteller",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f03",
+   "file": "portraits/f03.webp",
+   "thumb": "portraits/thumb/f03.webp",
+   "era": "forage",
+   "region": "europe",
+   "gender": "m",
+   "age": 30,
+   "ageBand": "adult",
+   "role": "ice-age pathfinder",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f04",
+   "file": "portraits/f04.webp",
+   "thumb": "portraits/thumb/f04.webp",
+   "era": "forage",
+   "region": "east-asia",
+   "gender": "f",
+   "age": 25,
+   "ageBand": "young",
+   "role": "river fisher with basket",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f05",
+   "file": "portraits/f05.webp",
+   "thumb": "portraits/thumb/f05.webp",
+   "era": "forage",
+   "region": "oceania",
+   "gender": "m",
+   "age": 18,
+   "ageBand": "teen",
+   "role": "lagoon spear fisher",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f06",
+   "file": "portraits/f06.webp",
+   "thumb": "portraits/thumb/f06.webp",
+   "era": "forage",
+   "region": "south-america",
+   "gender": "f",
+   "age": 60,
+   "ageBand": "senior",
+   "role": "cave-painting elder",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f07",
+   "file": "portraits/f07.webp",
+   "thumb": "portraits/thumb/f07.webp",
+   "era": "forage",
+   "region": "north-america",
+   "gender": "m",
+   "age": 40,
+   "ageBand": "adult",
+   "role": "lake-forest gatherer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f08",
+   "file": "portraits/f08.webp",
+   "thumb": "portraits/thumb/f08.webp",
+   "era": "forage",
+   "region": "southeast-asia",
+   "gender": "f",
+   "age": 15,
+   "ageBand": "teen",
+   "role": "shell gatherer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "f09",
+   "file": "portraits/f09.webp",
+   "thumb": "portraits/thumb/f09.webp",
+   "era": "forage",
+   "region": "west-africa",
+   "gender": "f",
+   "age": 35,
+   "ageBand": "adult",
+   "role": "fire tender",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a01",
+   "file": "portraits/a01.webp",
+   "thumb": "portraits/thumb/a01.webp",
+   "era": "farms",
+   "region": "west-asia",
+   "gender": "f",
+   "age": 28,
+   "ageBand": "young",
+   "role": "potter",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a02",
+   "file": "portraits/a02.webp",
+   "thumb": "portraits/thumb/a02.webp",
+   "era": "farms",
+   "region": "east-asia",
+   "gender": "m",
+   "age": 45,
+   "ageBand": "adult",
+   "role": "millet grower",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a03",
+   "file": "portraits/a03.webp",
+   "thumb": "portraits/thumb/a03.webp",
+   "era": "farms",
+   "region": "south-asia",
+   "gender": "f",
+   "age": 30,
+   "ageBand": "adult",
+   "role": "seed saver with clay jar",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a04",
+   "file": "portraits/a04.webp",
+   "thumb": "portraits/thumb/a04.webp",
+   "era": "farms",
+   "region": "north-africa",
+   "gender": "m",
+   "age": 70,
+   "ageBand": "elder",
+   "role": "goat herder",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a05",
+   "file": "portraits/a05.webp",
+   "thumb": "portraits/thumb/a05.webp",
+   "era": "farms",
+   "region": "europe",
+   "gender": "f",
+   "age": 16,
+   "ageBand": "teen",
+   "role": "basket weaver",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a06",
+   "file": "portraits/a06.webp",
+   "thumb": "portraits/thumb/a06.webp",
+   "era": "farms",
+   "region": "mesoamerica",
+   "gender": "m",
+   "age": 20,
+   "ageBand": "young",
+   "role": "maize farmer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a07",
+   "file": "portraits/a07.webp",
+   "thumb": "portraits/thumb/a07.webp",
+   "era": "farms",
+   "region": "east-africa",
+   "gender": "m",
+   "age": 10,
+   "ageBand": "child",
+   "role": "cattle herder boy",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a08",
+   "file": "portraits/a08.webp",
+   "thumb": "portraits/thumb/a08.webp",
+   "era": "farms",
+   "region": "southeast-asia",
+   "gender": "f",
+   "age": 62,
+   "ageBand": "senior",
+   "role": "rice grower",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "a09",
+   "file": "portraits/a09.webp",
+   "thumb": "portraits/thumb/a09.webp",
+   "era": "farms",
+   "region": "west-asia",
+   "gender": "m",
+   "age": 38,
+   "ageBand": "adult",
+   "role": "well digger",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c01",
+   "file": "portraits/c01.webp",
+   "thumb": "portraits/thumb/c01.webp",
+   "era": "cities",
+   "region": "north-africa",
+   "gender": "f",
+   "age": 26,
+   "ageBand": "young",
+   "role": "dye mixer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c02",
+   "file": "portraits/c02.webp",
+   "thumb": "portraits/thumb/c02.webp",
+   "era": "cities",
+   "region": "europe",
+   "gender": "m",
+   "age": 42,
+   "ageBand": "adult",
+   "role": "oil-lamp maker",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c03",
+   "file": "portraits/c03.webp",
+   "thumb": "portraits/thumb/c03.webp",
+   "era": "cities",
+   "region": "east-asia",
+   "gender": "f",
+   "age": 20,
+   "ageBand": "young",
+   "role": "silk weaver",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c04",
+   "file": "portraits/c04.webp",
+   "thumb": "portraits/thumb/c04.webp",
+   "era": "cities",
+   "region": "south-asia",
+   "gender": "m",
+   "age": 68,
+   "ageBand": "elder",
+   "role": "market crier",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c05",
+   "file": "portraits/c05.webp",
+   "thumb": "portraits/thumb/c05.webp",
+   "era": "cities",
+   "region": "west-asia",
+   "gender": "m",
+   "age": 22,
+   "ageBand": "young",
+   "role": "canal watcher",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c06",
+   "file": "portraits/c06.webp",
+   "thumb": "portraits/thumb/c06.webp",
+   "era": "cities",
+   "region": "mesoamerica",
+   "gender": "f",
+   "age": 34,
+   "ageBand": "adult",
+   "role": "jade bead stringer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c07",
+   "file": "portraits/c07.webp",
+   "thumb": "portraits/thumb/c07.webp",
+   "era": "cities",
+   "region": "southeast-asia",
+   "gender": "m",
+   "age": 9,
+   "ageBand": "child",
+   "role": "river-port water carrier",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c08",
+   "file": "portraits/c08.webp",
+   "thumb": "portraits/thumb/c08.webp",
+   "era": "cities",
+   "region": "east-asia",
+   "gender": "m",
+   "age": 72,
+   "ageBand": "elder",
+   "role": "scribe with bamboo slips",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "c09",
+   "file": "portraits/c09.webp",
+   "thumb": "portraits/thumb/c09.webp",
+   "era": "cities",
+   "region": "europe",
+   "gender": "f",
+   "age": 7,
+   "ageBand": "child",
+   "role": "lamp-carrying child",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r01",
+   "file": "portraits/r01.webp",
+   "thumb": "portraits/thumb/r01.webp",
+   "era": "roads",
+   "region": "europe",
+   "gender": "f",
+   "age": 30,
+   "ageBand": "adult",
+   "role": "miller",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r02",
+   "file": "portraits/r02.webp",
+   "thumb": "portraits/thumb/r02.webp",
+   "era": "roads",
+   "region": "east-asia",
+   "gender": "m",
+   "age": 35,
+   "ageBand": "adult",
+   "role": "ferry pilot",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r03",
+   "file": "portraits/r03.webp",
+   "thumb": "portraits/thumb/r03.webp",
+   "era": "roads",
+   "region": "west-africa",
+   "gender": "m",
+   "age": 60,
+   "ageBand": "senior",
+   "role": "manuscript scholar",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r04",
+   "file": "portraits/r04.webp",
+   "thumb": "portraits/thumb/r04.webp",
+   "era": "roads",
+   "region": "south-asia",
+   "gender": "f",
+   "age": 19,
+   "ageBand": "teen",
+   "role": "cloth dyer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r05",
+   "file": "portraits/r05.webp",
+   "thumb": "portraits/thumb/r05.webp",
+   "era": "roads",
+   "region": "west-asia",
+   "gender": "f",
+   "age": 40,
+   "ageBand": "adult",
+   "role": "bookbinder",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r06",
+   "file": "portraits/r06.webp",
+   "thumb": "portraits/thumb/r06.webp",
+   "era": "roads",
+   "region": "east-africa",
+   "gender": "m",
+   "age": 33,
+   "ageBand": "adult",
+   "role": "coastal spice trader",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r07",
+   "file": "portraits/r07.webp",
+   "thumb": "portraits/thumb/r07.webp",
+   "era": "roads",
+   "region": "south-america",
+   "gender": "m",
+   "age": 15,
+   "ageBand": "teen",
+   "role": "mountain-road runner",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r08",
+   "file": "portraits/r08.webp",
+   "thumb": "portraits/thumb/r08.webp",
+   "era": "roads",
+   "region": "east-asia",
+   "gender": "f",
+   "age": 66,
+   "ageBand": "elder",
+   "role": "orchard keeper",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r09",
+   "file": "portraits/r09.webp",
+   "thumb": "portraits/thumb/r09.webp",
+   "era": "roads",
+   "region": "europe",
+   "gender": "m",
+   "age": 11,
+   "ageBand": "child",
+   "role": "road-mender apprentice",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "r10",
+   "file": "portraits/r10.webp",
+   "thumb": "portraits/thumb/r10.webp",
+   "era": "roads",
+   "region": "west-africa",
+   "gender": "f",
+   "age": 34,
+   "ageBand": "adult",
+   "role": "indigo dyer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s01",
+   "file": "portraits/s01.webp",
+   "thumb": "portraits/thumb/s01.webp",
+   "era": "sail",
+   "region": "europe",
+   "gender": "m",
+   "age": 38,
+   "ageBand": "adult",
+   "role": "chart copier",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s02",
+   "file": "portraits/s02.webp",
+   "thumb": "portraits/thumb/s02.webp",
+   "era": "sail",
+   "region": "east-asia",
+   "gender": "f",
+   "age": 27,
+   "ageBand": "young",
+   "role": "tea drier",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s03",
+   "file": "portraits/s03.webp",
+   "thumb": "portraits/thumb/s03.webp",
+   "era": "sail",
+   "region": "south-asia",
+   "gender": "m",
+   "age": 45,
+   "ageBand": "adult",
+   "role": "spice merchant",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s04",
+   "file": "portraits/s04.webp",
+   "thumb": "portraits/thumb/s04.webp",
+   "era": "sail",
+   "region": "west-africa",
+   "gender": "f",
+   "age": 64,
+   "ageBand": "senior",
+   "role": "market matriarch",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s05",
+   "file": "portraits/s05.webp",
+   "thumb": "portraits/thumb/s05.webp",
+   "era": "sail",
+   "region": "south-america",
+   "gender": "f",
+   "age": 21,
+   "ageBand": "young",
+   "role": "mountain weaver",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s06",
+   "file": "portraits/s06.webp",
+   "thumb": "portraits/thumb/s06.webp",
+   "era": "sail",
+   "region": "southeast-asia",
+   "gender": "m",
+   "age": 24,
+   "ageBand": "young",
+   "role": "harbor sailor",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s07",
+   "file": "portraits/s07.webp",
+   "thumb": "portraits/thumb/s07.webp",
+   "era": "sail",
+   "region": "north-america",
+   "gender": "f",
+   "age": 14,
+   "ageBand": "teen",
+   "role": "woodland harvest girl",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s08",
+   "file": "portraits/s08.webp",
+   "thumb": "portraits/thumb/s08.webp",
+   "era": "sail",
+   "region": "europe",
+   "gender": "f",
+   "age": 9,
+   "ageBand": "child",
+   "role": "printer's apprentice",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "s09",
+   "file": "portraits/s09.webp",
+   "thumb": "portraits/thumb/s09.webp",
+   "era": "sail",
+   "region": "oceania",
+   "gender": "m",
+   "age": 40,
+   "ageBand": "adult",
+   "role": "star-path navigator",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m01",
+   "file": "portraits/m01.webp",
+   "thumb": "portraits/thumb/m01.webp",
+   "era": "mill",
+   "region": "europe",
+   "gender": "f",
+   "age": 19,
+   "ageBand": "teen",
+   "role": "loom tender",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m02",
+   "file": "portraits/m02.webp",
+   "thumb": "portraits/thumb/m02.webp",
+   "era": "mill",
+   "region": "north-america",
+   "gender": "m",
+   "age": 40,
+   "ageBand": "adult",
+   "role": "rail clerk",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m03",
+   "file": "portraits/m03.webp",
+   "thumb": "portraits/thumb/m03.webp",
+   "era": "mill",
+   "region": "east-asia",
+   "gender": "m",
+   "age": 30,
+   "ageBand": "adult",
+   "role": "typesetter",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m04",
+   "file": "portraits/m04.webp",
+   "thumb": "portraits/thumb/m04.webp",
+   "era": "mill",
+   "region": "south-asia",
+   "gender": "f",
+   "age": 35,
+   "ageBand": "adult",
+   "role": "tea picker",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m05",
+   "file": "portraits/m05.webp",
+   "thumb": "portraits/thumb/m05.webp",
+   "era": "mill",
+   "region": "europe",
+   "gender": "m",
+   "age": 70,
+   "ageBand": "elder",
+   "role": "lamplighter",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m06",
+   "file": "portraits/m06.webp",
+   "thumb": "portraits/thumb/m06.webp",
+   "era": "mill",
+   "region": "west-africa",
+   "gender": "m",
+   "age": 25,
+   "ageBand": "young",
+   "role": "cocoa farmer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m07",
+   "file": "portraits/m07.webp",
+   "thumb": "portraits/thumb/m07.webp",
+   "era": "mill",
+   "region": "south-america",
+   "gender": "m",
+   "age": 10,
+   "ageBand": "child",
+   "role": "newspaper boy",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m08",
+   "file": "portraits/m08.webp",
+   "thumb": "portraits/thumb/m08.webp",
+   "era": "mill",
+   "region": "east-asia",
+   "gender": "f",
+   "age": 65,
+   "ageBand": "elder",
+   "role": "teahouse keeper",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "m09",
+   "file": "portraits/m09.webp",
+   "thumb": "portraits/thumb/m09.webp",
+   "era": "mill",
+   "region": "oceania",
+   "gender": "f",
+   "age": 32,
+   "ageBand": "adult",
+   "role": "sheep-station hand",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v01",
+   "file": "portraits/v01.webp",
+   "thumb": "portraits/thumb/v01.webp",
+   "era": "memory",
+   "region": "east-asia",
+   "gender": "m",
+   "age": 22,
+   "ageBand": "young",
+   "role": "student with cassette player",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v02",
+   "file": "portraits/v02.webp",
+   "thumb": "portraits/thumb/v02.webp",
+   "era": "memory",
+   "region": "west-africa",
+   "gender": "f",
+   "age": 30,
+   "ageBand": "adult",
+   "role": "radio repairer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v03",
+   "file": "portraits/v03.webp",
+   "thumb": "portraits/thumb/v03.webp",
+   "era": "memory",
+   "region": "north-america",
+   "gender": "f",
+   "age": 68,
+   "ageBand": "elder",
+   "role": "librarian",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v04",
+   "file": "portraits/v04.webp",
+   "thumb": "portraits/thumb/v04.webp",
+   "era": "memory",
+   "region": "south-asia",
+   "gender": "m",
+   "age": 38,
+   "ageBand": "adult",
+   "role": "bus conductor",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v05",
+   "file": "portraits/v05.webp",
+   "thumb": "portraits/thumb/v05.webp",
+   "era": "memory",
+   "region": "europe",
+   "gender": "f",
+   "age": 16,
+   "ageBand": "teen",
+   "role": "skateboarder",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v06",
+   "file": "portraits/v06.webp",
+   "thumb": "portraits/thumb/v06.webp",
+   "era": "memory",
+   "region": "oceania",
+   "gender": "m",
+   "age": 45,
+   "ageBand": "adult",
+   "role": "bridge painter",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v07",
+   "file": "portraits/v07.webp",
+   "thumb": "portraits/thumb/v07.webp",
+   "era": "memory",
+   "region": "east-africa",
+   "gender": "f",
+   "age": 24,
+   "ageBand": "young",
+   "role": "clinic nurse",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v08",
+   "file": "portraits/v08.webp",
+   "thumb": "portraits/thumb/v08.webp",
+   "era": "memory",
+   "region": "southeast-asia",
+   "gender": "m",
+   "age": 8,
+   "ageBand": "child",
+   "role": "kite flyer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v09",
+   "file": "portraits/v09.webp",
+   "thumb": "portraits/thumb/v09.webp",
+   "era": "memory",
+   "region": "west-asia",
+   "gender": "f",
+   "age": 35,
+   "ageBand": "adult",
+   "role": "photographer",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  },
+  {
+   "id": "v10",
+   "file": "portraits/v10.webp",
+   "thumb": "portraits/thumb/v10.webp",
+   "era": "memory",
+   "region": "oceania",
+   "gender": "m",
+   "age": 72,
+   "ageBand": "elder",
+   "role": "surfer grandfather",
+   "tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "mythic"
+   ],
+   "focus": "face upper-center; safe crop 3:4 or square from top 70%"
+  }
+ ],
+ "frames": {
+  "common": {
+   "file": "frames/frame_common.webp",
+   "size": [
+    600,
+    800
+   ],
+   "window": [
+    72,
+    84,
+    528,
+    669
+   ],
+   "outer": [
+    36,
+    42,
+    565,
+    754
+   ],
+   "note": "window = transparent portrait area (x0,y0,x1,y1); nameplate sits on bottom ornament; draw portrait under frame"
+  },
+  "uncommon": {
+   "file": "frames/frame_uncommon.webp",
+   "size": [
+    600,
+    800
+   ],
+   "window": [
+    95,
+    157,
+    504,
+    626
+   ],
+   "outer": [
+    28,
+    1,
+    571,
+    800
+   ],
+   "note": "window = transparent portrait area (x0,y0,x1,y1); nameplate sits on bottom ornament; draw portrait under frame"
+  },
+  "rare": {
+   "file": "frames/frame_rare.webp",
+   "size": [
+    600,
+    800
+   ],
+   "window": [
+    96,
+    157,
+    504,
+    624
+   ],
+   "outer": [
+    29,
+    2,
+    571,
+    798
+   ],
+   "note": "window = transparent portrait area (x0,y0,x1,y1); nameplate sits on bottom ornament; draw portrait under frame"
+  },
+  "epic": {
+   "file": "frames/frame_epic.webp",
+   "size": [
+    600,
+    800
+   ],
+   "window": [
+    96,
+    167,
+    503,
+    624
+   ],
+   "outer": [
+    29,
+    0,
+    570,
+    799
+   ],
+   "note": "window = transparent portrait area (x0,y0,x1,y1); nameplate sits on bottom ornament; draw portrait under frame"
+  },
+  "mythic": {
+   "file": "frames/frame_mythic.webp",
+   "size": [
+    600,
+    800
+   ],
+   "window": [
+    96,
+    157,
+    504,
+    624
+   ],
+   "outer": [
+    30,
+    0,
+    570,
+    796
+   ],
+   "note": "window = transparent portrait area (x0,y0,x1,y1); nameplate sits on bottom ornament; draw portrait under frame"
+  }
+ },
+ "ui": {
+  "btn_primary": {
+   "file": "ui/btn_primary.webp",
+   "size": [
+    700,
+    268
+   ]
+  },
+  "btn_primary_pressed": {
+   "file": "ui/btn_primary_pressed.webp",
+   "size": [
+    700,
+    224
+   ]
+  },
+  "btn_gold": {
+   "file": "ui/btn_gold.webp",
+   "size": [
+    700,
+    272
+   ]
+  },
+  "btn_gold_pressed": {
+   "file": "ui/btn_gold_pressed.webp",
+   "size": [
+    700,
+    234
+   ]
+  },
+  "panel": {
+   "file": "ui/panel.webp",
+   "size": [
+    900,
+    641
+   ]
+  },
+  "card_back": {
+   "file": "ui/card_back.webp",
+   "size": [
+    600,
+    800
+   ]
+  }
+ },
+ "packs": {
+  "basic": {
+   "file": "packs/pack_basic.webp",
+   "size": [
+    443,
+    900
+   ]
+  },
+  "era": {
+   "file": "packs/pack_era.webp",
+   "size": [
+    490,
+    900
+   ]
+  },
+  "legend": {
+   "file": "packs/pack_legend.webp",
+   "size": [
+    462,
+    900
+   ]
+  }
+ },
+ "icons": {
+  "home": {
+   "file": "icons/home.webp",
+   "size": [
+    239,
+    239
+   ]
+  },
+  "album": {
+   "file": "icons/album.webp",
+   "size": [
+    238,
+    239
+   ]
+  },
+  "trophy": {
+   "file": "icons/trophy.webp",
+   "size": [
+    238,
+    239
+   ]
+  },
+  "market": {
+   "file": "icons/market.webp",
+   "size": [
+    238,
+    239
+   ]
+  },
+  "gift": {
+   "file": "icons/gift.webp",
+   "size": [
+    238,
+    241
+   ]
+  },
+  "settings": {
+   "file": "icons/settings.webp",
+   "size": [
+    239,
+    241
+   ]
+  },
+  "share": {
+   "file": "icons/share.webp",
+   "size": [
+    238,
+    241
+   ]
+  },
+  "heart": {
+   "file": "icons/heart.webp",
+   "size": [
+    238,
+    241
+   ]
+  }
+ },
+ "badges": {
+  "common": {
+   "file": "badges/common.webp",
+   "size": [
+    168,
+    256
+   ]
+  },
+  "uncommon": {
+   "file": "badges/uncommon.webp",
+   "size": [
+    166,
+    256
+   ]
+  },
+  "rare": {
+   "file": "badges/rare.webp",
+   "size": [
+    168,
+    256
+   ]
+  },
+  "epic": {
+   "file": "badges/epic.webp",
+   "size": [
+    198,
+    256
+   ]
+  },
+  "mythic": {
+   "file": "badges/mythic.webp",
+   "size": [
+    232,
+    256
+   ]
+  }
+ },
+ "fx": {
+  "rays": {
+   "file": "fx/rays.webp",
+   "blend": "screen / lighter (black = transparent)"
+  },
+  "holo": {
+   "file": "fx/holo.webp",
+   "blend": "color-dodge or overlay at 35-70% opacity, background-position animated with tilt"
+  }
+ },
+ "bg": {
+  "portrait": {
+   "file": "bg/bg_portrait.webp",
+   "size": [
+    720,
+    1280
+   ]
+  },
+  "landscape": {
+   "file": "bg/bg_landscape.webp",
+   "size": [
+    1280,
+    720
+   ]
+  }
+ }
+}
