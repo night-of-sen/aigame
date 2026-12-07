@@ -76,7 +76,11 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
+      return NextResponse.json({
+        ok: true,
+        store: sanitizeStoreForAdmin(store),
+        countryPower: computeCountryPowerRankings(store.games)
+      });
     }
 
     if (action === "REVIEW_GAME") {
@@ -171,7 +175,11 @@ export async function POST(req: NextRequest) {
       });
 
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
+      return NextResponse.json({
+        ok: true,
+        store: sanitizeStoreForAdmin(store),
+        countryPower: computeCountryPowerRankings(store.games)
+      });
     }
 
     if (action === "UPDATE_USER") {
@@ -235,6 +243,7 @@ export async function POST(req: NextRequest) {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(25000),
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
@@ -254,6 +263,7 @@ export async function POST(req: NextRequest) {
         const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             model,
             temperature: 0.2,
@@ -265,6 +275,10 @@ export async function POST(req: NextRequest) {
           const data = await res.json();
           rawText = data?.choices?.[0]?.message?.content || "";
         }
+      }
+
+      if (!rawText.trim()) {
+        return NextResponse.json({ error: "AI translation provider returned an empty response or timed out." }, { status: 502 });
       }
 
       const cleaned = rawText.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
@@ -280,7 +294,11 @@ export async function POST(req: NextRequest) {
       });
 
       const nextStore = await loadFullStore();
-      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(nextStore) });
+      return NextResponse.json({
+        ok: true,
+        store: sanitizeStoreForAdmin(nextStore),
+        countryPower: computeCountryPowerRankings(nextStore.games)
+      });
     }
 
     if (action === "GENERATE_LAUNCH_KIT") {

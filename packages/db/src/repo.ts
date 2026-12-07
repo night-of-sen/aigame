@@ -1994,11 +1994,15 @@ export async function redeemInviteCode(
     return { ok: false, error: "This invite code has already been redeemed by another creator." };
   }
   if (!invite.usedByUserId) {
-    await sql`
+    const redeemedRows = await sql`
       UPDATE sp_invites
       SET used_by_user_id = ${userId}, used_by_username = ${username}, used_at = ${now}
-      WHERE code = ${invite.code}
+      WHERE code = ${invite.code} AND used_by_user_id IS NULL
+      RETURNING code
     `;
+    if (redeemedRows.length === 0) {
+      return { ok: false, error: "This invite code has already been redeemed by another creator." };
+    }
     invite.usedByUserId = userId;
     invite.usedByUsername = username;
     invite.usedAt = now;

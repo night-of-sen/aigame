@@ -27,13 +27,15 @@ export function GameDetailClient({
   initialReviews,
   initialScores = [],
   relatedGames = [],
-  initialLocale = "en"
+  initialLocale = "en",
+  isProSupporter = false
 }: {
   game: GameRecord;
   initialReviews: ReviewRecord[];
   initialScores?: ScoreRecord[];
   relatedGames?: GameRecord[];
   initialLocale?: Locale;
+  isProSupporter?: boolean;
 }) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [playing, setPlaying] = useState(false);
@@ -66,6 +68,7 @@ export function GameDetailClient({
   const [aiScore, setAiScore] = useState(5);
   const [comment, setComment] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isFav, setIsFav] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -218,7 +221,11 @@ export function GameDetailClient({
             : `${t(locale, "personalBestLabel")}${data.personalBest.toLocaleString()}`
         );
         refreshScores();
+      } else {
+        setScoreStatus(data.error || "Failed to save score.");
       }
+    } catch {
+      setScoreStatus("Network error while saving score.");
     } finally {
       setSubmittingScore(false);
     }
@@ -268,6 +275,12 @@ export function GameDetailClient({
       } else {
         setMsg(data.error || t(locale, "reviewFailedMsg"));
       }
+      setTurnstileToken("");
+      setTurnstileResetKey((k) => k + 1);
+    } catch {
+      setMsg(t(locale, "reviewFailedMsg"));
+      setTurnstileToken("");
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -822,7 +835,7 @@ export function GameDetailClient({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              <TurnstileWidget onToken={setTurnstileToken} />
+              <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>{msg || ""}</span>
                 <button type="submit" className="btn-volt" style={{ padding: "8px 16px", fontSize: 12 }} disabled={submitting}>
@@ -901,7 +914,8 @@ export function GameDetailClient({
 
         <AdSenseSlot
           slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_GAME}
-          onOpenSponsor={() => { window.location.href = "/"; }}
+          isProSupporter={isProSupporter}
+          onOpenSponsor={() => { window.location.href = "/#view-sponsor"; }}
           label={t(locale, "gameCabinetSponsor")}
           locale={locale}
         />

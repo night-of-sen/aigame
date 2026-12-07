@@ -167,6 +167,7 @@ export function StudioView({
   const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
   const [coverLoading, setCoverLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const [submitting, setSubmitting] = useState(false);
   const [stageLabel, setStageLabel] = useState("RUNNING AST SANDBOX SCAN...");
@@ -177,11 +178,11 @@ export function StudioView({
   const gameFileInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isStaff = Boolean(
+    currentUser && (currentUser.role === "admin" || currentUser.role === "moderator")
+  );
   const isTrustedCreator = Boolean(
-    currentUser &&
-      (currentUser.isVerifiedCreator ||
-        currentUser.role === "admin" ||
-        currentUser.role === "moderator")
+    currentUser && (currentUser.isVerifiedCreator || isStaff)
   );
 
   const resetFormForNextUpload = () => {
@@ -196,6 +197,8 @@ export function StudioView({
     setUploadResult(null);
     setErrorMsg(null);
     setCopiedLink(false);
+    setTurnstileToken("");
+    setTurnstileResetKey((k) => k + 1);
   };
 
   const handleUnifiedGameFile = async (file: File | null) => {
@@ -307,6 +310,8 @@ export function StudioView({
         const presign = await presignRes.json();
         if (!presignRes.ok) {
           setErrorMsg(presign.error || "Failed to initialize ZIP upload.");
+          setTurnstileToken("");
+          setTurnstileResetKey((k) => k + 1);
           setSubmitting(false);
           return;
         }
@@ -321,6 +326,8 @@ export function StudioView({
           });
           if (!putRes.ok) {
             setErrorMsg("Direct upload to Cloudflare R2 quarantine failed. Please retry.");
+            setTurnstileToken("");
+            setTurnstileResetKey((k) => k + 1);
             setSubmitting(false);
             return;
           }
@@ -381,6 +388,8 @@ export function StudioView({
         const data = await uploadRes.json();
         if (!uploadRes.ok) {
           setErrorMsg(data.error || "ZIP bundle blocked by security sandbox.");
+          setTurnstileToken("");
+          setTurnstileResetKey((k) => k + 1);
         } else {
           setUploadResult({
             game: data.game,
@@ -426,6 +435,8 @@ export function StudioView({
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || "Upload blocked by security sandbox.");
+        setTurnstileToken("");
+        setTurnstileResetKey((k) => k + 1);
       } else {
         setUploadResult({
           game: data.game,
@@ -438,6 +449,8 @@ export function StudioView({
       }
     } catch {
       setErrorMsg("Network error while uploading game. Please check your connection and try again.");
+      setTurnstileToken("");
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -982,7 +995,7 @@ export function StudioView({
                 value={adaptationNote}
                 onChange={(e) => setAdaptationNote(e.target.value)}
                 placeholder="e.g. Designed custom level progression, physics tuning, and hand-painted boss sprites..."
-                required={!isTrustedCreator}
+                required={!isStaff}
               />
             </label>
 
@@ -997,7 +1010,7 @@ export function StudioView({
                   value={evidenceUrl}
                   onChange={(e) => setEvidenceUrl(e.target.value)}
                   placeholder="https://github.com/you/game or https://x.com/..."
-                  required={!isTrustedCreator}
+                  required={!isStaff}
                 />
               </label>
               <label>
@@ -1142,7 +1155,7 @@ export function StudioView({
             }}
           >
             <div>
-              <TurnstileWidget onToken={setTurnstileToken} />
+              <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
               <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
                 Instant static security &amp; duplicate scan (&lt;2s) · Isolated on <code>play.synthplay.games</code>
               </div>
@@ -1177,7 +1190,7 @@ export function StudioView({
         </form>
       )}
 
-      <AiToolsShelf />
+      <AiToolsShelf locale={locale} />
     </section>
   );
 }

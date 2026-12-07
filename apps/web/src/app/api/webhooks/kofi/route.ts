@@ -24,9 +24,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid Ko-fi verification token." }, { status: 401 });
     }
 
-    const amountUsd = Math.max(1, Math.round(Number(payload.amount || 5)));
+    const currency = String(payload.currency || "USD").trim().toUpperCase() || "USD";
+    const rawAmount = Number(payload.amount || 5);
+    const amountUsd = currency === "USD" ? Math.max(1, Math.round(Number.isFinite(rawAmount) ? rawAmount : 5)) : 1;
     const externalRef = `kofi:${String(payload.kofi_transaction_id || payload.message_id || Date.now())}`;
     const message = String(payload.message || "").trim();
+    const fallbackTagline =
+      currency === "USD"
+        ? "Backed SYNTHPLAY via Ko-fi (0% platform cut)."
+        : `Backed SYNTHPLAY via Ko-fi (${rawAmount} ${currency}).`;
 
     const result = await fulfillPaidWebhookOrder({
       externalRef,
@@ -35,7 +41,8 @@ export async function POST(req: NextRequest) {
       payerEmail: payload.email ? String(payload.email) : undefined,
       payerCountry: "US",
       amountUsd,
-      tagline: message || "Backed SYNTHPLAY via Ko-fi (0% platform cut)."
+      tier: currency === "USD" ? undefined : "supporter",
+      tagline: message || fallbackTagline
     });
 
     return NextResponse.json({ received: true, ...result });

@@ -15,7 +15,7 @@ export async function GET() {
     "",
     "## Core Platform Facts",
     `- Official Website: ${baseUrl}`,
-    "- Isolated Game Sandbox Origin: https://*.synthplay-box.cloud (zero-egress Cloudflare R2 CDN)",
+    "- Isolated Game Sandbox Origin: https://play.synthplay.games (zero-egress Cloudflare R2 CDN)",
     "- Cost for Players: 100% free to play online (optional $3/mo Patreon Ad-Free Supporter tier)",
     "- Cost for Developers: 100% free game hosting (0% platform cut on creator tips)",
     "- Supported Game Formats: Single-file HTML5 (paste code from Cursor, Claude, Gemini, ChatGPT, v0) and HTML5/WebGL/Godot/Phaser/Three.js ZIP bundles (up to 100MB)",

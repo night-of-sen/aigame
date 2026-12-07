@@ -19,7 +19,7 @@ export async function GET() {
     "SYNTHPLAY (synthplay.games) is a global, free-to-play web arcade dedicated to indie and AI-assisted HTML5 browser games. Players can launch arcade, tactics, racing, danmaku, detective, and strategy games directly in Chrome, Safari, Firefox, or Edge on desktop, iPad, and mobile with zero installs. Indie and AI game developers can paste a single HTML5 file or upload a ZIP bundle (Phaser, Three.js, Canvas2D, Godot Web, Unity WebGL) for 100% free global hosting.",
     "",
     "## Security & Technical Architecture",
-    "- Every user-submitted game runs inside an isolated root-domain sandbox (`https://<game-id>.synthplay-box.cloud`) with strict CSP and iframe sandboxing so third-party game scripts can never access user cookies or accounts on `synthplay.games`.",
+    "- Every user-submitted game runs inside an isolated root-domain sandbox (`https://play.synthplay.games`) with strict CSP and iframe sandboxing so third-party game scripts can never access user cookies or accounts on `synthplay.games`.",
     "- Static game assets are hosted on Cloudflare R2 with zero egress fees for instant global loading.",
     "- Built-in SynthPlay SDK (`window.SynthPlay`) supports global & per-country high-score leaderboards and authenticated cloud saves.",
     "- Automated multi-language game metadata translation across 6 locales (EN, ZH-CN, JA, KO, ES, PT-BR).",

@@ -86,9 +86,10 @@ export default async function GameDetailPage({
   const game = store.games.find((g) => g.slug === slug || g.id === slug);
   if (!game) notFound();
 
+  const userSession = verifySessionToken(cookieStore.get(USER_SESSION_COOKIE)?.value, "user");
+
   if (game.status !== "published") {
     const adminSession = verifySessionToken(cookieStore.get(ADMIN_SESSION_COOKIE)?.value, "admin");
-    const userSession = verifySessionToken(cookieStore.get(USER_SESSION_COOKIE)?.value, "user");
     const isStaff = Boolean(
       (adminSession && (adminSession.role === "admin" || adminSession.role === "moderator")) ||
         (userSession && (userSession.role === "admin" || userSession.role === "moderator"))
@@ -98,6 +99,9 @@ export default async function GameDetailPage({
       notFound();
     }
   }
+
+  const viewer = userSession ? store.users.find((u) => u.id === userSession.sub) : undefined;
+  const isProSupporter = Boolean(viewer && viewer.status !== "banned" && viewer.isProSupporter);
 
   const reviews = store.reviews.filter((r) => r.gameId === game.id);
   const canonical = `${BASE_URL}/games/${game.slug}`;
@@ -180,6 +184,7 @@ export default async function GameDetailPage({
         initialScores={initialScores}
         relatedGames={relatedGames}
         initialLocale={initialLocale}
+        isProSupporter={isProSupporter}
       />
     </>
   );

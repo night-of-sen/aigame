@@ -160,7 +160,7 @@ export function SponsorView({
       </div>
 
       {/* AI Creator Toolchain Affiliate Recommendations */}
-      <AiToolsShelf />
+      <AiToolsShelf locale={locale} />
     </section>
   );
 }

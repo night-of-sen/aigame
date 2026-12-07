@@ -199,11 +199,17 @@ export function ArcadeCabinetModal({
             ? `${t(locale, "newRecordSaved")}${data.personalBest.toLocaleString()}!`
             : `${t(locale, "personalBestLabel")}${data.personalBest.toLocaleString()}`
         );
+      } else {
+        setScoreStatus(data.error || "Failed to save score.");
       }
+    } catch {
+      setScoreStatus("Network error while saving score.");
     } finally {
       setSubmittingScore(false);
     }
   };
+
+  const validTipUrl = game.creatorTipUrl && /^https?:\/\//i.test(game.creatorTipUrl) ? game.creatorTipUrl : null;
 
   const resolvedSandboxUrl = game.sandboxUrl
     ? game.sandboxUrl.startsWith("/arcade/")
@@ -413,25 +419,27 @@ export function ArcadeCabinetModal({
             marginTop: 12
           }}
         >
-          <div style={{ padding: "12px 14px", background: "var(--bg-panel)", border: "1px solid var(--hairline)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-            <div>
-              <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
-                {t(locale, "directTipTo")} {game.creatorName}
+          {validTipUrl && (
+            <div style={{ padding: "12px 14px", background: "var(--bg-panel)", border: "1px solid var(--hairline)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <div>
+                <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
+                  {t(locale, "directTipTo")} {game.creatorName}
+                </div>
+                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                  {t(locale, "directTipSub")}
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                {t(locale, "directTipSub")}
-              </div>
+              <a
+                href={validTipUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-crimson"
+                style={{ padding: "8px 14px", fontSize: 12, flexShrink: 0 }}
+              >
+                {t(locale, "tipCreatorBtn")}
+              </a>
             </div>
-            <a
-              href={game.creatorTipUrl && /^https?:\/\//i.test(game.creatorTipUrl) ? game.creatorTipUrl : "https://ko-fi.com"}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-crimson"
-              style={{ padding: "8px 14px", fontSize: 12, flexShrink: 0 }}
-            >
-              {t(locale, "tipCreatorBtn")}
-            </a>
-          </div>
+          )}
 
           <div style={{ padding: "12px 14px", background: "var(--bg-panel)", border: "1px solid rgba(243,255,0,0.3)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
