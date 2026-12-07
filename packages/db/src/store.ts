@@ -51,6 +51,8 @@ export interface CreatorSubmissionMeta {
   supportedDevices?: "desktop" | "mobile" | "both";
   screenshots?: string[];
   evidenceUrl?: string;
+  challengeSlug?: string;
+  inviteCode?: string;
   aiDisclosure?: {
     code: AiUsageLevel;
     art: AiUsageLevel;
@@ -186,6 +188,68 @@ export interface SeoArticleRecord {
   updatedAt: string;
 }
 
+export interface ReferralEventRecord {
+  id: string;
+  creatorHandle: string;
+  gameId: string;
+  gameSlug: string;
+  source: "share_link" | "embed" | "direct";
+  visibleSeconds: number;
+  completed: boolean;
+  createdAt: string;
+}
+
+export interface CreatorTrafficStats {
+  creatorHandle: string;
+  totalSessions: number;
+  attributedSessions: number;
+  shareLinkSessions: number;
+  embedSessions: number;
+  directSessions: number;
+  completionCount: number;
+  selfTrafficRatio: number;
+}
+
+export interface InviteCodeRecord {
+  code: string;
+  issuerUserId: string;
+  issuerUsername: string;
+  usedByUserId?: string;
+  usedByUsername?: string;
+  usedAt?: string;
+  createdAt: string;
+}
+
+export interface ChallengeRecord {
+  slug: string;
+  title: string;
+  titleZh: string;
+  theme: string;
+  themeZh: string;
+  description: string;
+  descriptionZh: string;
+  status: "active" | "judging" | "completed";
+  submissionDeadline: string;
+  judgingDeadline: string;
+}
+
+export const ACTIVE_CHALLENGES: ChallengeRecord[] = [
+  {
+    slug: "60-second-jam",
+    title: "60-Second Game Jam",
+    titleZh: "60 秒能玩完一局 · 首期挑战赛",
+    theme: "Complete one full run in 60 seconds or less — instant hook, zero tutorial bloat.",
+    themeZh: "60 秒内完成一局完整体验——打开即玩、规则一眼看懂、有明确胜负或结束反馈。",
+    description:
+      "Season 1 monthly creator challenge. Build an original HTML5/WebGL browser game (handmade or AI-assisted with transparent disclosure) that delivers a complete, replayable loop in 60 seconds on both desktop and mobile.",
+    descriptionZh:
+      "第一期月度主题挑战赛。创作一款能在 60 秒内完成一局的原创新作（支持纯手写或公开声明 AI 辅助），通过玩测与原创度门槛即可入驻首页挑战专区。",
+    status: "active",
+    submissionDeadline: "2026-12-21T23:59:59Z",
+    judgingDeadline: "2026-12-28T23:59:59Z"
+  }
+];
+
 export interface SynthPlayStore {
   users: UserRecord[];
   games: GameRecord[];
@@ -196,6 +260,8 @@ export interface SynthPlayStore {
   scores?: ScoreRecord[];
   cloudSaves?: CloudSaveRecord[];
   seoArticles?: SeoArticleRecord[];
+  referralEvents?: ReferralEventRecord[];
+  inviteCodes?: InviteCodeRecord[];
   monthlyFundingGoalUsd: number;
   monthlyFundingRaisedUsd: number;
 }
@@ -2744,4 +2810,32 @@ export function computeCountryPowerRankings(games: GameRecord[]) {
   }
 
   return Array.from(map.values()).sort((a, b) => b.totalPlays - a.totalPlays);
+}
+
+export function computeDiscoveryScore(game: GameRecord): {
+  score: number;
+  eligibleForPool: boolean;
+  isNewcomer7d: boolean;
+} {
+  const rc = game.submissionMeta?.reviewChecklist;
+  const eligibleForPool = rc?.featuredInPool !== false;
+  const publishedMs = Date.parse(game.publishedAt || "");
+  const isNewcomer7d =
+    Number.isFinite(publishedMs) && Date.now() - publishedMs <= 7 * 24 * 60 * 60 * 1000;
+
+  const originalityScore = typeof rc?.originalityScore === "number" ? rc.originalityScore : 80;
+  const ratingNorm = Math.min(5, Math.max(0, game.rating || 4.8)) / 5;
+  const completionRate = Math.min(1, 0.55 + Math.min(0.4, (game.plays24h || 0) / 50));
+  const favoriteRate = Math.min(1, 0.35 + ((game.rating || 4.8) >= 4.7 ? 0.25 : 0.1));
+
+  const score = Number(
+    (
+      completionRate * 40 +
+      favoriteRate * 25 +
+      ratingNorm * 20 +
+      (Math.max(0, Math.min(100, originalityScore)) / 100) * 15
+    ).toFixed(2)
+  );
+
+  return { score, eligibleForPool, isNewcomer7d };
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import type { GameRecord, SynthPlayStore } from "@synthplay/db";
+import type { GameRecord, InviteCodeRecord, SynthPlayStore } from "@synthplay/db";
 import { DICTIONARY, SUPPORTED_LOCALES } from "@synthplay/i18n";
 
 import type { GeneratedLaunchKit, GrowthChannelsStatus } from "@/lib/autoPromote";
 
 interface AdminData extends SynthPlayStore {
+  invites?: InviteCodeRecord[];
   countryPower: Array<{ countryCode: string; totalPlays: number; gameCount: number; avgRating: number }>;
 }
 
@@ -815,6 +816,56 @@ export function AdminConsole({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="ops-card" style={{ display: "grid", gap: 12 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div>
+                  <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)" }}>
+                    COLD-START INVITE CODES ({(data.invites || []).length})
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+                    Mint single-use founding creator invite codes for targeted outreach (10–20 first wave creators).
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ops-btn ops-btn-volt"
+                  onClick={() => runAction({ action: "MINT_INVITE" }, "Minted new founding creator invite code!")}
+                >
+                  + MINT NEW INVITE CODE
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 8 }} className="font-mono">
+                {(data.invites || []).length === 0 ? (
+                  <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                    No invite codes minted yet. Click &quot;MINT NEW INVITE CODE&quot; above.
+                  </div>
+                ) : (
+                  (data.invites || []).map((inv) => (
+                    <div
+                      key={inv.code}
+                      style={{
+                        padding: "9px 11px",
+                        background: "#07090d",
+                        border: `1px solid ${inv.usedByUsername ? "var(--line)" : "rgba(0,240,212,0.45)"}`,
+                        fontSize: 11
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                        <strong style={{ color: "#fff" }}>{inv.code}</strong>
+                        <span style={{ color: inv.usedByUsername ? "var(--muted)" : "var(--cyan)", fontSize: 10 }}>
+                          {inv.usedByUsername ? "REDEEMED" : "AVAILABLE"}
+                        </span>
+                      </div>
+                      <div style={{ color: "var(--muted)", fontSize: 10, marginTop: 4 }}>
+                        Issuer: @{inv.issuerUsername}
+                        {inv.usedByUsername ? ` → Used by @${inv.usedByUsername}` : ""}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}

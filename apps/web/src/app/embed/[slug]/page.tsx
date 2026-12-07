@@ -23,15 +23,22 @@ export async function generateMetadata({
   };
 }
 
+const HANDLE_RE = /^[a-zA-Z0-9_-]{2,40}$/;
+
 export default async function EmbedGamePage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const store = await loadFullStore();
   const game = store.games.find((g) => (g.slug === slug || g.id === slug) && g.status === "published");
   if (!game) notFound();
 
-  return <EmbedPlayerClient game={game} />;
+  const rawRef = String(query?.ref || "").trim();
+  const refHandle = HANDLE_RE.test(rawRef) ? rawRef : game.creatorName;
+
+  return <EmbedPlayerClient game={game} refHandle={refHandle} />;
 }

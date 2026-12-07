@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   USER_SESSION_COOKIE,
+  getCreatorTrafficStats,
+  getOrCreateCreatorInvite,
   loadFullStore,
   updateUserRecord,
   verifySessionToken
@@ -21,10 +23,31 @@ export async function GET(req: NextRequest) {
       })()
     : null;
 
+  const trafficStats = currentUser
+    ? await getCreatorTrafficStats(
+        currentUser.username,
+        myGames.map((g) => g.id)
+      )
+    : null;
+
+  const inviteEligible = Boolean(
+    session &&
+      currentUser &&
+      (currentUser.isVerifiedCreator ||
+        currentUser.role === "admin" ||
+        currentUser.role === "moderator" ||
+        myGames.some((g) => g.status === "published"))
+  );
+  const myInvite = inviteEligible && currentUser
+    ? await getOrCreateCreatorInvite(currentUser.id, currentUser.username)
+    : null;
+
   return NextResponse.json({
     authenticated: Boolean(session),
     user: safeUser,
     myGames,
+    trafficStats,
+    myInvite,
     totalPlatformGames: store.games.length
   });
 }

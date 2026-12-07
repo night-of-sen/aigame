@@ -16,11 +16,14 @@ export function buildEmbedSnippet(
   slug: string,
   title: string,
   width: string = "800",
-  height: string = "600"
+  height: string = "600",
+  creatorName?: string
 ): string {
   const safeTitle = escapeHtml(title);
-  const embedUrl = `${BASE_URL}/embed/${slug}`;
-  const gameUrl = `${BASE_URL}/games/${slug}`;
+  const refSuffix = creatorName ? `?ref=${encodeURIComponent(creatorName)}` : "";
+  const embedSuffix = creatorName ? `?ref=${encodeURIComponent(creatorName)}&src=embed` : "";
+  const embedUrl = `${BASE_URL}/embed/${slug}${embedSuffix}`;
+  const gameUrl = `${BASE_URL}/games/${slug}${refSuffix}`;
   return [
     `<iframe src="${embedUrl}" width="${width}" height="${height}" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
     `<p style="font-size:12px;">Play <a href="${gameUrl}" target="_blank" rel="noopener">${safeTitle}</a> free on <a href="${BASE_URL}" target="_blank" rel="noopener">SynthPlay Games</a></p>`
@@ -52,6 +55,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 interface EmbedCodeModalProps {
   slug: string;
   title: string;
+  creatorName?: string;
   onClose: () => void;
 }
 
@@ -61,12 +65,12 @@ const PRESETS: Array<{ label: string; width: string; height: string }> = [
   { label: "100% × 600 (Responsive)", width: "100%", height: "600" }
 ];
 
-export function EmbedCodeModal({ slug, title, onClose }: EmbedCodeModalProps) {
+export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeModalProps) {
   const [sizeIdx, setSizeIdx] = useState(0);
   const [copied, setCopied] = useState(false);
 
   const preset = PRESETS[sizeIdx] || PRESETS[0];
-  const snippet = buildEmbedSnippet(slug, title, preset.width, preset.height);
+  const snippet = buildEmbedSnippet(slug, title, preset.width, preset.height, creatorName);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

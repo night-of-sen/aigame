@@ -89,12 +89,16 @@ export function validateSubmissionMetadata(params: {
   aiAudio?: unknown;
   aiWriting?: unknown;
   screenshots?: string[];
+  challengeSlug?: string;
+  inviteCode?: string;
   contentHash: string;
   allGames: GameRecord[];
 }): { ok: true; meta: CreatorSubmissionMeta } | { ok: false; error: string } {
   const evidenceUrl = String(params.evidenceUrl || "").trim();
   const adaptationNote = String(params.adaptationNote || "").trim();
   const howToPlay = String(params.howToPlay || "").trim();
+  const challengeSlug = String(params.challengeSlug || "").trim();
+  const inviteCode = String(params.inviteCode || "").trim().toUpperCase();
   const rawDevice = String(params.supportedDevices || "both").trim().toLowerCase();
   const supportedDevices: "desktop" | "mobile" | "both" =
     rawDevice === "desktop" || rawDevice === "mobile" ? rawDevice : "both";
@@ -136,6 +140,8 @@ export function validateSubmissionMetadata(params: {
     supportedDevices,
     screenshots: screenshots.length > 0 ? screenshots : undefined,
     evidenceUrl: evidenceUrl || undefined,
+    challengeSlug: challengeSlug || undefined,
+    inviteCode: inviteCode || undefined,
     aiDisclosure: {
       code: normalizeAiLevel(params.aiCode, "assisted"),
       art: normalizeAiLevel(params.aiArt, "assisted"),

@@ -134,22 +134,47 @@ export function GameDetailClient({
     return () => window.removeEventListener("message", onMessage);
   }, [playing]);
 
-  // Verified play heartbeat after 8s of inline play
+  // Capture creator ?ref attribution parameter into first-party cookie (PRD Section 10)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawRef = new URLSearchParams(window.location.search).get("ref")?.trim() || "";
+    if (/^[a-zA-Z0-9_-]{2,40}$/.test(rawRef)) {
+      document.cookie = `sp_ref=${encodeURIComponent(rawRef)}; path=/; max-age=31536000; samesite=lax`;
+    }
+  }, []);
+
+  // Verified play heartbeat after 10s of inline play with share-link attribution
   useEffect(() => {
     if (!playing || heartbeatSent) return;
     const timer = window.setTimeout(() => {
       setHeartbeatSent(true);
+      let refHandle = "";
+      if (typeof window !== "undefined") {
+        const urlRef = new URLSearchParams(window.location.search).get("ref")?.trim() || "";
+        const cookieMatch = document.cookie.match(/(?:^|;\s*)sp_ref=([^;]+)/);
+        const cookieRef = cookieMatch ? decodeURIComponent(cookieMatch[1]) : "";
+        const candidate = urlRef || cookieRef;
+        if (/^[a-zA-Z0-9_-]{2,40}$/.test(candidate)) {
+          refHandle = candidate;
+        }
+      }
       fetch("/api/play-heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameId: game.id, countryCode: "US", visibleSeconds: 8 })
+        body: JSON.stringify({
+          gameId: game.id,
+          countryCode: "US",
+          visibleSeconds: 10,
+          ref: refHandle || undefined,
+          source: refHandle ? "share_link" : "direct"
+        })
       })
         .then((r) => r.json())
         .then((d) => {
           if (typeof d.totalValidPlays === "number") setPlays(d.totalValidPlays);
         })
         .catch(() => {});
-    }, 8000);
+    }, 10000);
     return () => window.clearTimeout(timer);
   }, [playing, heartbeatSent, game.id]);
 
@@ -880,6 +905,7 @@ export function GameDetailClient({
         <EmbedCodeModal
           slug={game.slug}
           title={game.title}
+          creatorName={game.creatorName}
           onClose={() => setEmbedOpen(false)}
         />
       )}
