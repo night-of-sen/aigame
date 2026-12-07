@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { GameRecord, UserRecord } from "@synthplay/db";
 import { COUNTRIES, getCountryName, type Locale, t } from "@synthplay/i18n";
+import { AiToolsShelf } from "./AiToolsShelf";
 
 export function DashboardView({
   locale,
@@ -130,6 +131,10 @@ export function DashboardView({
             </div>
           ))}
         </div>
+      </div>
+
+      <div style={{ marginTop: 32 }}>
+        <AiToolsShelf locale={locale} />
       </div>
     </section>
   );

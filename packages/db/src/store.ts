@@ -43,6 +43,34 @@ export interface GameTranslationEntry {
   aiPromptNote?: string;
 }
 
+export type AiUsageLevel = "none" | "assisted" | "primary";
+
+export interface CreatorSubmissionMeta {
+  sourceType?: "platform_curated" | "creator_submission";
+  howToPlay?: string;
+  supportedDevices?: "desktop" | "mobile" | "both";
+  screenshots?: string[];
+  evidenceUrl?: string;
+  aiDisclosure?: {
+    code: AiUsageLevel;
+    art: AiUsageLevel;
+    audio: AiUsageLevel;
+    writing: AiUsageLevel;
+    adaptationNote: string;
+  };
+  contentHash?: string;
+  reviewChecklist?: {
+    canStart?: boolean;
+    canFinish?: boolean;
+    mobilePlayable?: boolean;
+    notes?: string;
+    originalityScore?: number;
+    rejectionReason?: string;
+    reviewer?: string;
+    reviewedAt?: string;
+  };
+}
+
 export interface GameRecord {
   id: string;
   slug: string;
@@ -71,6 +99,7 @@ export interface GameRecord {
   securityScore: number;
   securityVerdict: "SAFE" | "REVIEW_REQUIRED" | "BLOCKED";
   creatorTipUrl?: string;
+  submissionMeta?: CreatorSubmissionMeta;
   publishedAt: string;
 }
 
@@ -1671,7 +1700,7 @@ const DEFAULT_STORE: SynthPlayStore = {
       aiPromptNote: "Powered by Dominic Szablewski's legendary MIT 3D WebGL FPS engine Q1K3 with custom SYNTHPLAY HUD & live kill leaderboard.",
       coverImage: "/games/quakedrome-3d.jpg",
       accentColor: "#FF2A3C",
-      status: "published",
+      status: "draft",
       totalValidPlays: 0,
       plays24h: 0,
       rating: 5.0,

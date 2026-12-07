@@ -116,12 +116,14 @@ async function ensurePgReady(): Promise<boolean> {
           security_score INTEGER NOT NULL DEFAULT 95,
           security_verdict TEXT NOT NULL DEFAULT 'SAFE',
           creator_tip_url TEXT,
+          submission_meta JSONB NOT NULL DEFAULT '{}'::jsonb,
           published_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `;
 
       await sql`ALTER TABLE sp_games ADD COLUMN IF NOT EXISTS sandbox_url TEXT;`;
       await sql`ALTER TABLE sp_games ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;`;
+      await sql`ALTER TABLE sp_games ADD COLUMN IF NOT EXISTS submission_meta JSONB NOT NULL DEFAULT '{}'::jsonb;`;
 
       await sql`
         CREATE TABLE IF NOT EXISTS sp_reviews (
@@ -716,6 +718,12 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave16_crisp_pinch_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      const prepQuakeFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'prep_archive_crashing_quakedrome_v1'`;
+      if (prepQuakeFlag.length === 0) {
+        await sql`UPDATE sp_games SET status = 'draft' WHERE id = 'gm-013'`;
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('prep_archive_crashing_quakedrome_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       // Curation pass: upgrade gm-015 to 3D Volumetric Shell-Fur & archive low-visual prototype games to draft
       const curateFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'curate_3d_fur_and_archive_prototypes_v1'`;
       if (curateFlag.length === 0) {
@@ -856,6 +864,10 @@ export async function loadFullStore(): Promise<SynthPlayStore> {
       securityScore: Number(g.security_score || 95),
       securityVerdict: (g.security_verdict || "SAFE") as GameRecord["securityVerdict"],
       creatorTipUrl: g.creator_tip_url ? String(g.creator_tip_url) : undefined,
+      submissionMeta:
+        g.submission_meta && typeof g.submission_meta === "object" && Object.keys(g.submission_meta as object).length > 0
+          ? (g.submission_meta as GameRecord["submissionMeta"])
+          : undefined,
       publishedAt: new Date(g.published_at).toISOString()
     })),
     reviews: reviewsRows.map((r) => ({
@@ -969,8 +981,8 @@ export async function createGameRecord(game: GameRecord): Promise<GameRecord> {
   }
 
   await sql`
-    INSERT INTO sp_games (id, slug, title, title_zh, tagline, tagline_zh, creator_id, creator_name, creator_country_code, play_type, category, is_ai_created, ai_tools, ai_prompt_note, cover_image, accent_color, status, total_valid_plays, plays_24h, rating, country_plays, sandbox_html, sandbox_url, translations, security_score, security_verdict, creator_tip_url, published_at)
-    VALUES (${game.id}, ${game.slug}, ${game.title}, ${game.titleZh}, ${game.tagline}, ${game.taglineZh}, ${game.creatorId}, ${game.creatorName}, ${game.creatorCountryCode}, ${game.playType}, ${game.category}, ${game.isAiCreated}, ${sql.json(game.aiTools)}, ${game.aiPromptNote}, ${game.coverImage}, ${game.accentColor}, ${game.status}, ${game.totalValidPlays}, ${game.plays24h}, ${game.rating}, ${sql.json(game.countryPlays)}, ${game.sandboxHtml ?? null}, ${game.sandboxUrl ?? null}, ${sql.json((game.translations ?? {}) as unknown as postgres.JSONValue)}, ${game.securityScore}, ${game.securityVerdict}, ${game.creatorTipUrl ?? null}, ${game.publishedAt})
+    INSERT INTO sp_games (id, slug, title, title_zh, tagline, tagline_zh, creator_id, creator_name, creator_country_code, play_type, category, is_ai_created, ai_tools, ai_prompt_note, cover_image, accent_color, status, total_valid_plays, plays_24h, rating, country_plays, sandbox_html, sandbox_url, translations, security_score, security_verdict, creator_tip_url, submission_meta, published_at)
+    VALUES (${game.id}, ${game.slug}, ${game.title}, ${game.titleZh}, ${game.tagline}, ${game.taglineZh}, ${game.creatorId}, ${game.creatorName}, ${game.creatorCountryCode}, ${game.playType}, ${game.category}, ${game.isAiCreated}, ${sql.json(game.aiTools)}, ${game.aiPromptNote}, ${game.coverImage}, ${game.accentColor}, ${game.status}, ${game.totalValidPlays}, ${game.plays24h}, ${game.rating}, ${sql.json(game.countryPlays)}, ${game.sandboxHtml ?? null}, ${game.sandboxUrl ?? null}, ${sql.json((game.translations ?? {}) as unknown as postgres.JSONValue)}, ${game.securityScore}, ${game.securityVerdict}, ${game.creatorTipUrl ?? null}, ${sql.json((game.submissionMeta ?? {}) as unknown as postgres.JSONValue)}, ${game.publishedAt})
   `;
   return game;
 }
