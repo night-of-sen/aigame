@@ -668,6 +668,30 @@ const DEFAULT_STORE: SynthPlayStore = {
       publishedAt: "2026-12-05T12:00:00Z"
     },
     {
+      id: "gm-081",
+      slug: "kindling-hour",
+      title: "KINDLING HOUR",
+      titleZh: "劈柴时分",
+      tagline: "Turn the yard, tap a log, and split it with a soft axe swing. The pieces tumble, then stack themselves into a growing woodpile.",
+      taglineZh: "转一转院子，点开一根柴。斧头轻轻落下，木柴裂开，碎块滚出去，再自己码成渐渐长高的柴堆。",
+      translations: {
+        en: { title: "KINDLING HOUR", tagline: "Turn the yard, tap a log, and split it with a soft axe swing. The pieces tumble, then stack themselves into a growing woodpile." },
+        "zh-CN": { title: "劈柴时分", tagline: "转一转院子，点开一根柴。斧头轻轻落下，木柴裂开，碎块滚出去，再自己码成渐渐长高的柴堆。" },
+        ja: { title: "薪のひととき", tagline: "庭を回して丸太をタップ。斧が落ちて割れ、破片は転がったあと、自分で薪の山に積まれる。" },
+        ko: { title: "장작의 시간", tagline: "마당을 돌려보고 통나무를 두드리세요. 도끼가 떨어져 쪼개지고, 조각은 굴러가 스스로 장작더미가 됩니다." },
+        es: { title: "HORA DE LEÑA", tagline: "Gira el patio, toca un tronco y pártelo con un hachazo suave. Los trozos ruedan y se apilan solos." },
+        "pt-BR": { title: "HORA DA LENHA", tagline: "Gire o quintal, toque numa tora e rache com um golpe macio. Os pedaços rolam e se empilham sozinhos." }
+      },
+      creatorId: "usr-002", creatorName: "NightOfSen", creatorCountryCode: "CN",
+      playType: "single_html", category: "CASUAL", isAiCreated: true,
+      aiTools: ["Three.js", "cannon-es", "WebAudio"],
+      aiPromptNote: "Original cozy firewood-splitting toy. Procedural canvas textures and WebAudio only. No code, art, or audio from screen.toys or shapiro500/screentoys.",
+      coverImage: "/games/kindling-hour.jpg", accentColor: "#E7A15A", status: "published",
+      totalValidPlays: 0, plays24h: 0, rating: 5, countryPlays: {},
+      sandboxUrl: "/arcade/kindling-hour/index.html", securityScore: 100, securityVerdict: "SAFE",
+      publishedAt: "2026-12-07T01:30:00Z"
+    },
+    {
       id: "gm-058",
       slug: "name-toss",
       title: "NAME TOSS",
