@@ -8,11 +8,16 @@ import { copyTextToClipboard } from "./EmbedCodeModal";
 
 export function DashboardView({
   locale,
-  onPlayGame
+  onPlayGame,
+  currentUser,
+  onRequestSignIn
 }: {
   locale: Locale;
   onPlayGame: (g: GameRecord) => void;
+  currentUser?: { id: string; username: string } | null;
+  onRequestSignIn?: () => void;
 }) {
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [user, setUser] = useState<UserRecord | null>(null);
   const [myGames, setMyGames] = useState<GameRecord[]>([]);
   const [trafficStats, setTrafficStats] = useState<CreatorTrafficStats | null>(null);
@@ -22,23 +27,33 @@ export function DashboardView({
   const [patreon, setPatreon] = useState("");
   const [country, setCountry] = useState("CN");
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const mainDomain = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
 
   useEffect(() => {
+    let active = true;
     fetch("/api/user")
       .then((r) => r.json())
       .then((d) => {
-        setUser(d.user);
-        setMyGames(d.myGames || []);
-        setTrafficStats(d.trafficStats || null);
-        setMyInvite(d.myInvite || null);
+        if (!active) return;
+        const isAuthed = Boolean(d.authenticated && d.user);
+        setAuthenticated(isAuthed);
+        setUser(isAuthed ? d.user : null);
+        setMyGames(isAuthed ? d.myGames || [] : []);
+        setTrafficStats(isAuthed ? d.trafficStats || null : null);
+        setMyInvite(isAuthed ? d.myInvite || null : null);
         setKofi(d.user?.creatorTipLinks?.kofi || "");
         setPatreon(d.user?.creatorTipLinks?.patreon || "");
         setCountry(d.user?.countryCode || "CN");
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
 
   const handleCopy = async (key: string, text: string) => {
     const ok = await copyTextToClipboard(text);
@@ -50,6 +65,7 @@ export function DashboardView({
 
   const saveSettings = async () => {
     setSaved(false);
+    setSaveError(null);
     const res = await fetch("/api/user", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -62,6 +78,9 @@ export function DashboardView({
       const d = await res.json();
       setUser(d.user);
       setSaved(true);
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setSaveError(errData.error || "Authentication required.");
     }
   };
 
@@ -88,6 +107,45 @@ export function DashboardView({
         )}
       </div>
 
+      {authenticated === null && (
+        <div className="cab-surface cab-chamfer font-mono" style={{ padding: 28, color: "var(--ink-muted)" }}>
+          LOADING DASHBOARD...
+        </div>
+      )}
+
+      {authenticated === false && (
+        <div
+          className="cab-surface cab-chamfer"
+          style={{
+            padding: 28,
+            display: "grid",
+            gap: 14,
+            maxWidth: 680,
+            borderColor: "rgba(0,240,212,0.35)"
+          }}
+        >
+          <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", letterSpacing: "0.08em" }}>
+            CREATOR &amp; PLAYER ACCOUNT REQUIRED
+          </div>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--ink-muted)", lineHeight: 1.65 }}>
+            Sign in or create a free SynthPlay creator account to view your 30-day attribution metrics, manage 0%-cut
+            Ko-fi / Patreon tip links, unlock your founding creator invite slot, and inspect submitted cabinets.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="btn-volt font-mono"
+              style={{ padding: "10px 18px", fontSize: 12 }}
+              onClick={() => onRequestSignIn?.()}
+            >
+              SIGN IN / CREATE ACCOUNT
+            </button>
+          </div>
+        </div>
+      )}
+
+      {authenticated === true && (
+        <>
       {/* W3 Creator Traffic & Attribution (Strictly traffic metrics, no payout/split UI) */}
       {trafficStats && (
         <div
@@ -214,9 +272,10 @@ export function DashboardView({
             <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>PATREON URL (DIRECT TO PAYONEER)</div>
             <input className="sp-input" value={patreon} onChange={(e) => setPatreon(e.target.value)} />
           </label>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button type="button" className="btn-volt" onClick={saveSettings}>SAVE SETTINGS</button>
             {saved && <span className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>SAVED TO STORE</span>}
+            {saveError && <span className="font-mono" style={{ fontSize: 12, color: "var(--vermilion)" }}>{saveError}</span>}
           </div>
         </div>
 
@@ -300,6 +359,8 @@ export function DashboardView({
           })}
         </div>
       </div>
+        </>
+      )}
 
       <div style={{ marginTop: 32 }}>
         <AiToolsShelf locale={locale} />
