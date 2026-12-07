@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { GameRecord, SponsorSlotRecord } from "@synthplay/db";
+import { computeDiscoveryScore } from "@/lib/discovery";
 import { COUNTRIES, SUPPORTED_LOCALES, getCountryName, getLocalizedGameTitle, type Locale, t } from "@synthplay/i18n";
 import { arcadeAudio } from "@/lib/arcadeAudio";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
@@ -344,6 +345,9 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               <a href="/guides" className="sp-nav-link">
                 {locale === "zh-CN" ? "攻略与资讯" : "Guides"}
               </a>
+              <a href="/challenges" className="sp-nav-link">
+                {locale === "zh-CN" ? "挑战赛" : "Challenges"}
+              </a>
               <a href="/embed-games" className="sp-nav-link">
                 {locale === "zh-CN" ? "免费嵌入" : "Embed"}
               </a>
@@ -473,6 +477,9 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               >
                 {t(locale, "navSponsor")}
               </button>
+              <a href="/challenges" className="sp-mobile-nav-item" style={{ textDecoration: "none" }}>
+                {locale === "zh-CN" ? "60 秒挑战赛" : "Challenges"}
+              </a>
               <a
                 href={process.env.NEXT_PUBLIC_ADMIN_DOMAIN || "http://localhost:3001"}
                 target="_blank"
@@ -736,48 +743,75 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
           {/* MAIN WORKSPACE: CURATED SHELVES + CATALOG + LEADERBOARDS */}
           <main className="sp-container" style={{ paddingTop: 34, paddingBottom: 76 }}>
             {/* Curated Editorial Shelves (shown when browsing normally without active search) */}
-            {!searchQuery.trim() && !onlyFavorites && country === "ALL" && catalogFilter === "ALL" && (
-              <div style={{ marginBottom: 38 }}>
-                {[
-                  {
-                    id: "new-drops",
-                    title: locale === "zh-CN" ? "✨ 最新上架 · 独立与 AI 新作" : "✨ New Indie Releases",
-                    href: "/play/all",
-                    items: [...games]
-                      .filter((g) => g.status === "published")
-                      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-                      .slice(0, 8)
-                  },
-                  {
-                    id: "cozy-tactile",
-                    title: locale === "zh-CN" ? "🐾 解压治愈与手感模拟" : "🐾 Cozy & Tactile Simulators",
-                    href: "/play/simulator",
-                    items: games
-                      .filter((g) => g.status === "published" && g.category === "SIMULATOR")
-                      .slice(0, 8)
-                  },
-                  {
-                    id: "puzzle-arcade",
-                    title: locale === "zh-CN" ? "🧩 烧脑益智与轻量街机" : "🧩 Puzzles & Quick Arcade",
-                    href: "/play/puzzle",
-                    items: games
-                      .filter((g) => g.status === "published" && (g.category === "PUZZLE" || g.category === "ARCADE"))
-                      .slice(0, 8)
-                  }
-                ]
-                  .filter((shelf) => shelf.items.length >= 2)
-                  .map((shelf) => (
-                    <section key={shelf.id} className="sp-shelf">
-                      <div className="sp-shelf-head">
-                        <h2 className="sp-shelf-title">{shelf.title}</h2>
-                        <a
-                          href={shelf.href}
-                          className="font-mono"
-                          style={{ fontSize: 12, color: "var(--cyan)", fontWeight: 600 }}
-                        >
-                          {locale === "zh-CN" ? "查看全部 →" : "View all →"}
-                        </a>
-                      </div>
+            {!searchQuery.trim() && !onlyFavorites && country === "ALL" && catalogFilter === "ALL" && (() => {
+              const poolPublished = games.filter(
+                (g) => g.status === "published" && computeDiscoveryScore(g).eligibleForPool
+              );
+              const newcomerSorted = [...poolPublished].sort((a, b) => {
+                const da = computeDiscoveryScore(a);
+                const db = computeDiscoveryScore(b);
+                if (da.isNewcomer7d !== db.isNewcomer7d) return da.isNewcomer7d ? -1 : 1;
+                if (Math.abs(db.score - da.score) > 0.01) return db.score - da.score;
+                return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
+              });
+              const byDiscovery = (list: GameRecord[]) =>
+                [...list].sort((a, b) => computeDiscoveryScore(b).score - computeDiscoveryScore(a).score);
+
+              return (
+                <div style={{ marginBottom: 38 }}>
+                  {[
+                    {
+                      id: "newcomer-pool",
+                      title: locale === "zh-CN" ? "🌱 7 天新人池 · 首页保底曝光" : "🌱 7-Day Newcomer Pool",
+                      href: "/play/all",
+                      extraLinks: [
+                        { href: "/ranking-rules", label: locale === "zh-CN" ? "透明排序规则 ↗" : "Ranking Rules ↗" },
+                        { href: "/challenges", label: locale === "zh-CN" ? "60s 挑战赛 ↗" : "60s Challenge ↗" }
+                      ],
+                      items: newcomerSorted.slice(0, 8)
+                    },
+                    {
+                      id: "cozy-tactile",
+                      title: locale === "zh-CN" ? "🐾 解压治愈与手感模拟" : "🐾 Cozy & Tactile Simulators",
+                      href: "/play/simulator",
+                      extraLinks: [],
+                      items: byDiscovery(poolPublished.filter((g) => g.category === "SIMULATOR")).slice(0, 8)
+                    },
+                    {
+                      id: "puzzle-arcade",
+                      title: locale === "zh-CN" ? "🧩 烧脑益智与轻量街机" : "🧩 Puzzles & Quick Arcade",
+                      href: "/play/puzzle",
+                      extraLinks: [],
+                      items: byDiscovery(
+                        poolPublished.filter((g) => g.category === "PUZZLE" || g.category === "ARCADE")
+                      ).slice(0, 8)
+                    }
+                  ]
+                    .filter((shelf) => shelf.items.length >= 2)
+                    .map((shelf) => (
+                      <section key={shelf.id} className="sp-shelf">
+                        <div className="sp-shelf-head">
+                          <h2 className="sp-shelf-title">{shelf.title}</h2>
+                          <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                            {shelf.extraLinks.map((lnk) => (
+                              <a
+                                key={lnk.href}
+                                href={lnk.href}
+                                className="font-mono"
+                                style={{ fontSize: 11.5, color: "var(--volt)", fontWeight: 600 }}
+                              >
+                                {lnk.label}
+                              </a>
+                            ))}
+                            <a
+                              href={shelf.href}
+                              className="font-mono"
+                              style={{ fontSize: 12, color: "var(--cyan)", fontWeight: 600 }}
+                            >
+                              {locale === "zh-CN" ? "查看全部 →" : "View all →"}
+                            </a>
+                          </div>
+                        </div>
                       <div className="sp-shelf-row">
                         {shelf.items.map((g) => (
                           <a
@@ -844,8 +878,9 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                       </div>
                     </section>
                   ))}
-              </div>
-            )}
+                </div>
+              );
+            })()}
 
             {/* Full Browsable Catalog & Filter Bar */}
             <div className="section-bar">
@@ -1372,6 +1407,8 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
           <span>SYNTHPLAY // SYNTHPLAY.GAMES · SANDBOX: PLAY.SYNTHPLAY.GAMES</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
             <a href="/guides" style={{ color: "var(--volt)", textDecoration: "none" }}>GUIDES</a>
+            <a href="/challenges" style={{ color: "var(--cyan)", textDecoration: "none" }}>CHALLENGES</a>
+            <a href="/ranking-rules" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>RANKING RULES</a>
             <a href="/embed-games" style={{ color: "var(--cyan)", textDecoration: "none" }}>EMBED GAMES</a>
             <a href="/play/all" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>GENRES</a>
             <a href="/about" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>ABOUT</a>

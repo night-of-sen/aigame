@@ -5,6 +5,7 @@ import {
   computeCountryPowerRankings,
   getAdminConfig,
   getStorageEngineInfo,
+  listAllInvites,
   loadFullStore,
   verifySessionToken
 } from "@synthplay/db";
@@ -24,7 +25,11 @@ export default async function AdminHomePage() {
     return <AdminLogin isDefaultPassword={isDefaultPassword} />;
   }
 
-  const [store, engine] = await Promise.all([loadFullStore(), getStorageEngineInfo()]);
+  const [store, engine, invites] = await Promise.all([
+    loadFullStore(),
+    getStorageEngineInfo(),
+    listAllInvites()
+  ]);
   let meiliOk = false;
   if (process.env.MEILISEARCH_URL) {
     try {
@@ -60,6 +65,7 @@ export default async function AdminHomePage() {
       growthChannels={growthChannels}
       initial={{
         ...store,
+        invites,
         countryPower: computeCountryPowerRankings(store.games)
       }}
     />

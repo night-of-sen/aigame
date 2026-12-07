@@ -154,6 +154,8 @@ export function StudioView({
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [howToPlay, setHowToPlay] = useState("");
   const [supportedDevices, setSupportedDevices] = useState<"both" | "desktop" | "mobile">("both");
+  const [enterChallenge, setEnterChallenge] = useState(false);
+  const [inviteCode, setInviteCode] = useState("");
 
   const [sandboxHtml, setSandboxHtml] = useState("");
   const [zipFile, setZipFile] = useState<File | null>(null);
@@ -343,6 +345,8 @@ export function StudioView({
               aiArt,
               aiAudio,
               aiWriting,
+              challengeSlug: enterChallenge ? "60-second-jam" : undefined,
+              inviteCode: inviteCode.trim() || undefined,
               turnstileToken
             })
           });
@@ -364,6 +368,8 @@ export function StudioView({
           formData.append("aiArt", aiArt);
           formData.append("aiAudio", aiAudio);
           formData.append("aiWriting", aiWriting);
+          if (enterChallenge) formData.append("challengeSlug", "60-second-jam");
+          if (inviteCode.trim()) formData.append("inviteCode", inviteCode.trim());
           if (turnstileToken) formData.append("turnstileToken", turnstileToken);
 
           uploadRes = await fetch("/api/uploads/zip", {
@@ -412,6 +418,8 @@ export function StudioView({
           aiArt,
           aiAudio,
           aiWriting,
+          challengeSlug: enterChallenge ? "60-second-jam" : undefined,
+          inviteCode: inviteCode.trim() || undefined,
           turnstileToken
         })
       });
@@ -1030,6 +1038,35 @@ export function StudioView({
                   value={tipUrl}
                   onChange={(e) => setTipUrl(e.target.value)}
                   placeholder="https://ko-fi.com/yourname or https://patreon.com/..."
+                />
+              </label>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, paddingTop: 6, borderTop: "1px solid var(--hairline)" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", padding: "8px 10px", background: "#07080b", border: "1px solid var(--hairline)", borderRadius: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={enterChallenge}
+                  onChange={(e) => setEnterChallenge(e.target.checked)}
+                />
+                <div>
+                  <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", fontWeight: 700 }}>
+                    Enter Season 1 Monthly Challenge: 60-Second Game Jam
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+                    Complete one full run in 60s · featured on /challenges
+                  </div>
+                </div>
+              </label>
+              <label>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
+                  FOUNDING CREATOR INVITE CODE (OPTIONAL)
+                </div>
+                <input
+                  className="sp-input"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  placeholder="SP-XXXX-XXXX"
                 />
               </label>
             </div>

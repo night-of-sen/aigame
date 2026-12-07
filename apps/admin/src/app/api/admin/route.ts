@@ -3,7 +3,9 @@ import {
   ADMIN_SESSION_COOKIE,
   appendAuditLog,
   computeCountryPowerRankings,
+  listAllInvites,
   loadFullStore,
+  mintAdminInvite,
   submitGameReview,
   toggleSponsorSlotRecord,
   updateGameStatus,
@@ -36,9 +38,10 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized administrator access." }, { status: 401 });
   }
-  const store = await loadFullStore();
+  const [store, invites] = await Promise.all([loadFullStore(), listAllInvites()]);
   return NextResponse.json({
     ...store,
+    invites,
     countryPower: computeCountryPowerRankings(store.games)
   });
 }
@@ -300,6 +303,20 @@ export async function POST(req: NextRequest) {
       });
       const nextStore = await loadFullStore();
       return NextResponse.json({ ok: true, results, kit, store: nextStore });
+    }
+
+    if (action === "MINT_INVITE") {
+      const invite = await mintAdminInvite(session.sub, session.email);
+      await appendAuditLog({
+        id: `aud-${Date.now().toString(36)}`,
+        actor: session.email,
+        action: "ADMIN_INVITE_MINTED",
+        target: invite.code,
+        detail: "Minted cold-start founding creator invite code",
+        createdAt: new Date().toISOString()
+      });
+      const [nextStore, invites] = await Promise.all([loadFullStore(), listAllInvites()]);
+      return NextResponse.json({ ok: true, invite, store: { ...nextStore, invites } });
     }
 
     return NextResponse.json({ error: "Unsupported admin action" }, { status: 400 });

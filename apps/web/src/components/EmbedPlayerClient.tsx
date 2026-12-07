@@ -1,12 +1,46 @@
 "use client";
 
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import type { GameRecord } from "@synthplay/db";
 import { BuiltInGameRouter } from "./games/BuiltInGameRouter";
 
 const ARCADE_ASSET_VERSION = "v=20261202";
 
-export function EmbedPlayerClient({ game }: { game: GameRecord }) {
+export function EmbedPlayerClient({
+  game,
+  refHandle
+}: {
+  game: GameRecord;
+  refHandle?: string;
+}) {
+  const heartbeatSentRef = useRef(false);
+  const effectiveRef = refHandle || game.creatorName;
+
+  useEffect(() => {
+    heartbeatSentRef.current = false;
+    let visibleSec = 0;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      visibleSec += 1;
+      if (visibleSec >= 10 && !heartbeatSentRef.current) {
+        heartbeatSentRef.current = true;
+        window.clearInterval(timer);
+        fetch("/api/play-heartbeat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gameId: game.id,
+            countryCode: "US",
+            visibleSeconds: 10,
+            ref: effectiveRef,
+            source: "embed"
+          })
+        }).catch(() => {});
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [game.id, effectiveRef]);
+
   const handleBuiltInScore = useCallback(() => {
     // Score submission is optional in standalone third-party embeds.
   }, []);
@@ -72,7 +106,7 @@ export function EmbedPlayerClient({ game }: { game: GameRecord }) {
 
       {/* Lightweight non-intrusive backlink pill */}
       <a
-        href={`https://synthplay.games/games/${game.slug}`}
+        href={`https://synthplay.games/games/${game.slug}?ref=${encodeURIComponent(effectiveRef)}`}
         target="_blank"
         rel="noopener noreferrer"
         className="font-mono"

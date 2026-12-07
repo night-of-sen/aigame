@@ -4,6 +4,7 @@ import {
   appendAuditLog,
   createGameRecord,
   loadFullStore,
+  redeemInviteCode,
   verifySessionToken,
   type GameRecord,
   type PlayType
@@ -97,12 +98,21 @@ export async function POST(req: NextRequest) {
     const adaptationNote = String(body.adaptationNote || aiPromptNote).trim();
     const rawHtml = typeof body.sandboxHtml === "string" ? body.sandboxHtml : "";
     const creatorTipUrl = typeof body.creatorTipUrl === "string" ? body.creatorTipUrl.trim() : "";
+    const challengeSlug = typeof body.challengeSlug === "string" ? body.challengeSlug.trim() : "";
+    const inviteCode = typeof body.inviteCode === "string" ? body.inviteCode.trim() : "";
 
     if (!title) {
       return NextResponse.json({ error: "Game title is required." }, { status: 400 });
     }
     if (playType === "single_html" && rawHtml.trim().length < 40) {
       return NextResponse.json({ error: "Please drop a valid .html game file or paste your HTML5 game code." }, { status: 400 });
+    }
+
+    if (inviteCode) {
+      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
+      if (!redeemRes.ok) {
+        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
+      }
     }
 
     const isStaff = Boolean(
@@ -123,6 +133,8 @@ export async function POST(req: NextRequest) {
       aiAudio: body.aiAudio,
       aiWriting: body.aiWriting,
       screenshots: Array.isArray(body.screenshots) ? body.screenshots : [],
+      challengeSlug: challengeSlug || undefined,
+      inviteCode: inviteCode || undefined,
       contentHash,
       allGames: store.games
     });

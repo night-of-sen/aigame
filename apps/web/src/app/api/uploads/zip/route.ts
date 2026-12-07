@@ -4,6 +4,7 @@ import {
   appendAuditLog,
   createGameRecord,
   loadFullStore,
+  redeemInviteCode,
   verifySessionToken,
   type GameRecord
 } from "@synthplay/db";
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
     let supportedDevices = "both";
     let evidenceUrl = "";
     let adaptationNote = "";
+    let challengeSlug = "";
+    let inviteCode = "";
     let aiCode: unknown = "assisted";
     let aiArt: unknown = "assisted";
     let aiAudio: unknown = "none";
@@ -78,6 +81,8 @@ export async function POST(req: NextRequest) {
       supportedDevices = String(form.get("supportedDevices") || "both").trim();
       evidenceUrl = String(form.get("evidenceUrl") || "").trim();
       adaptationNote = String(form.get("adaptationNote") || aiPromptNote).trim();
+      challengeSlug = String(form.get("challengeSlug") || "").trim();
+      inviteCode = String(form.get("inviteCode") || "").trim();
       aiCode = form.get("aiCode") || "assisted";
       aiArt = form.get("aiArt") || "assisted";
       aiAudio = form.get("aiAudio") || "none";
@@ -108,6 +113,8 @@ export async function POST(req: NextRequest) {
       supportedDevices = String(body.supportedDevices || "both").trim();
       evidenceUrl = String(body.evidenceUrl || "").trim();
       adaptationNote = String(body.adaptationNote || aiPromptNote).trim();
+      challengeSlug = String(body.challengeSlug || "").trim();
+      inviteCode = String(body.inviteCode || "").trim();
       aiCode = body.aiCode ?? "assisted";
       aiArt = body.aiArt ?? "assisted";
       aiAudio = body.aiAudio ?? "none";
@@ -140,6 +147,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: quota.reason, quota }, { status: 429 });
     }
 
+    const creatorName = userRecord?.username || session.username;
+    const creatorCountryCode = (userRecord?.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
+
+    if (!title) {
+      return NextResponse.json({ error: "Game title is required." }, { status: 400 });
+    }
+
+    if (inviteCode) {
+      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
+      if (!redeemRes.ok) {
+        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
+      }
+    }
+
     const isStaff = Boolean(
       userRecord?.role === "admin" ||
         userRecord?.role === "moderator" ||
@@ -158,18 +179,13 @@ export async function POST(req: NextRequest) {
       aiAudio,
       aiWriting,
       screenshots,
+      challengeSlug: challengeSlug || undefined,
+      inviteCode: inviteCode || undefined,
       contentHash,
       allGames: store.games
     });
     if (!metaCheck.ok) {
       return NextResponse.json({ error: metaCheck.error }, { status: 400 });
-    }
-
-    const creatorName = userRecord?.username || session.username;
-    const creatorCountryCode = (userRecord?.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
-
-    if (!title) {
-      return NextResponse.json({ error: "Game title is required." }, { status: 400 });
     }
 
     const id = `gm-${Date.now().toString(36)}`;

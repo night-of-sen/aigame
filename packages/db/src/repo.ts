@@ -8,8 +8,11 @@ import {
   type AuditLogRecord,
   type CloudSaveRecord,
   type CreatorSubmissionMeta,
+  type CreatorTrafficStats,
   type GameRecord,
   type GameTranslationEntry,
+  type InviteCodeRecord,
+  type ReferralEventRecord,
   type ReviewRecord,
   type ScoreRecord,
   type SeoArticleRecord,
@@ -238,6 +241,34 @@ async function ensurePgReady(): Promise<boolean> {
         );
       `;
       await sql`CREATE INDEX IF NOT EXISTS idx_seo_articles_status_published ON seo_articles (status, published_at DESC, created_at DESC);`;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS sp_referrals (
+          id TEXT PRIMARY KEY,
+          creator_handle TEXT NOT NULL,
+          game_id TEXT NOT NULL,
+          game_slug TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'direct',
+          visible_seconds INTEGER NOT NULL DEFAULT 10,
+          completed BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_sp_referrals_creator ON sp_referrals (creator_handle, created_at DESC);`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_sp_referrals_game ON sp_referrals (game_id, created_at DESC);`;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS sp_invites (
+          code TEXT PRIMARY KEY,
+          issuer_user_id TEXT NOT NULL,
+          issuer_username TEXT NOT NULL,
+          used_by_user_id TEXT,
+          used_by_username TEXT,
+          used_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_sp_invites_issuer ON sp_invites (issuer_user_id);`;
 
       // Seed once if sp_games is empty
       const existing = await sql<{ count: string }[]>`SELECT COUNT(*)::text AS count FROM sp_games`;
@@ -1646,5 +1677,259 @@ export async function getPublishedSeoArticleBySlug(slug: string): Promise<SeoArt
   `;
   if (rows.length === 0) return null;
   return mapSeoArticleRow(rows[0] as unknown as Record<string, unknown>);
+}
+
+function generateInviteCodeString(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const pick = (n: number) =>
+    Array.from({ length: n }, () => chars[crypto.randomInt(0, chars.length)]).join("");
+  return `SP-${pick(4)}-${pick(4)}`;
+}
+
+export async function recordReferralEvent(ev: ReferralEventRecord): Promise<void> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    if (!Array.isArray(store.referralEvents)) store.referralEvents = [];
+    store.referralEvents.unshift(ev);
+    if (store.referralEvents.length > 5000) store.referralEvents = store.referralEvents.slice(0, 5000);
+    writeStore(store);
+    return;
+  }
+
+  await sql`
+    INSERT INTO sp_referrals (id, creator_handle, game_id, game_slug, source, visible_seconds, completed, created_at)
+    VALUES (${ev.id}, ${ev.creatorHandle}, ${ev.gameId}, ${ev.gameSlug}, ${ev.source}, ${ev.visibleSeconds}, ${ev.completed}, ${ev.createdAt})
+    ON CONFLICT (id) DO NOTHING
+  `;
+}
+
+export async function getCreatorTrafficStats(
+  creatorHandle: string,
+  creatorGameIds: string[]
+): Promise<CreatorTrafficStats> {
+  const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const ok = await ensurePgReady();
+  const sql = getSql();
+
+  if (!ok || !sql) {
+    const store = readStore();
+    const events = (store.referralEvents || []).filter((e) => {
+      const ts = Date.parse(e.createdAt);
+      if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+      return (
+        e.creatorHandle.toLowerCase() === creatorHandle.toLowerCase() ||
+        creatorGameIds.includes(e.gameId)
+      );
+    });
+    let shareLinkSessions = 0;
+    let embedSessions = 0;
+    let directSessions = 0;
+    let completionCount = 0;
+    for (const e of events) {
+      if (e.source === "share_link") shareLinkSessions += 1;
+      else if (e.source === "embed") embedSessions += 1;
+      else directSessions += 1;
+      if (e.completed) completionCount += 1;
+    }
+    const totalSessions = shareLinkSessions + embedSessions + directSessions;
+    const attributedSessions = shareLinkSessions + embedSessions;
+    const selfTrafficRatio = totalSessions > 0 ? Math.round((attributedSessions / totalSessions) * 100) : 0;
+    return {
+      creatorHandle,
+      totalSessions,
+      attributedSessions,
+      shareLinkSessions,
+      embedSessions,
+      directSessions,
+      completionCount,
+      selfTrafficRatio
+    };
+  }
+
+  const cutoffIso = new Date(cutoffMs).toISOString();
+  const rows = creatorGameIds.length > 0
+    ? await sql<{ source: string; completed: boolean }[]>`
+        SELECT source, completed
+        FROM sp_referrals
+        WHERE created_at >= ${cutoffIso}
+          AND (LOWER(creator_handle) = LOWER(${creatorHandle}) OR game_id = ANY(${creatorGameIds}))
+      `
+    : await sql<{ source: string; completed: boolean }[]>`
+        SELECT source, completed
+        FROM sp_referrals
+        WHERE created_at >= ${cutoffIso}
+          AND LOWER(creator_handle) = LOWER(${creatorHandle})
+      `;
+
+  let shareLinkSessions = 0;
+  let embedSessions = 0;
+  let directSessions = 0;
+  let completionCount = 0;
+  for (const r of rows) {
+    if (r.source === "share_link") shareLinkSessions += 1;
+    else if (r.source === "embed") embedSessions += 1;
+    else directSessions += 1;
+    if (r.completed) completionCount += 1;
+  }
+  const totalSessions = shareLinkSessions + embedSessions + directSessions;
+  const attributedSessions = shareLinkSessions + embedSessions;
+  const selfTrafficRatio = totalSessions > 0 ? Math.round((attributedSessions / totalSessions) * 100) : 0;
+
+  return {
+    creatorHandle,
+    totalSessions,
+    attributedSessions,
+    shareLinkSessions,
+    embedSessions,
+    directSessions,
+    completionCount,
+    selfTrafficRatio
+  };
+}
+
+function mapInviteRow(r: Record<string, unknown>): InviteCodeRecord {
+  return {
+    code: String(r.code),
+    issuerUserId: String(r.issuer_user_id),
+    issuerUsername: String(r.issuer_username),
+    usedByUserId: r.used_by_user_id ? String(r.used_by_user_id) : undefined,
+    usedByUsername: r.used_by_username ? String(r.used_by_username) : undefined,
+    usedAt: r.used_at ? new Date(String(r.used_at)).toISOString() : undefined,
+    createdAt: new Date(String(r.created_at)).toISOString()
+  };
+}
+
+export async function getOrCreateCreatorInvite(
+  userId: string,
+  username: string
+): Promise<InviteCodeRecord> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  const now = new Date().toISOString();
+
+  if (!ok || !sql) {
+    const store = readStore();
+    if (!Array.isArray(store.inviteCodes)) store.inviteCodes = [];
+    const existing = store.inviteCodes.find((c) => c.issuerUserId === userId);
+    if (existing) return existing;
+    const created: InviteCodeRecord = {
+      code: generateInviteCodeString(),
+      issuerUserId: userId,
+      issuerUsername: username,
+      createdAt: now
+    };
+    store.inviteCodes.unshift(created);
+    writeStore(store);
+    return created;
+  }
+
+  const existingRows = await sql`
+    SELECT * FROM sp_invites WHERE issuer_user_id = ${userId} ORDER BY created_at ASC LIMIT 1
+  `;
+  if (existingRows.length > 0) {
+    return mapInviteRow(existingRows[0] as unknown as Record<string, unknown>);
+  }
+
+  const code = generateInviteCodeString();
+  await sql`
+    INSERT INTO sp_invites (code, issuer_user_id, issuer_username, created_at)
+    VALUES (${code}, ${userId}, ${username}, ${now})
+  `;
+  return { code, issuerUserId: userId, issuerUsername: username, createdAt: now };
+}
+
+export async function mintAdminInvite(
+  issuerUserId: string,
+  issuerUsername: string
+): Promise<InviteCodeRecord> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  const now = new Date().toISOString();
+  const code = generateInviteCodeString();
+
+  if (!ok || !sql) {
+    const store = readStore();
+    if (!Array.isArray(store.inviteCodes)) store.inviteCodes = [];
+    const created: InviteCodeRecord = {
+      code,
+      issuerUserId,
+      issuerUsername,
+      createdAt: now
+    };
+    store.inviteCodes.unshift(created);
+    writeStore(store);
+    return created;
+  }
+
+  await sql`
+    INSERT INTO sp_invites (code, issuer_user_id, issuer_username, created_at)
+    VALUES (${code}, ${issuerUserId}, ${issuerUsername}, ${now})
+  `;
+  return { code, issuerUserId, issuerUsername, createdAt: now };
+}
+
+export async function listAllInvites(): Promise<InviteCodeRecord[]> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    return (store.inviteCodes || []).slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  const rows = await sql`SELECT * FROM sp_invites ORDER BY created_at DESC LIMIT 200`;
+  return rows.map((r) => mapInviteRow(r as unknown as Record<string, unknown>));
+}
+
+export async function redeemInviteCode(
+  code: string,
+  userId: string,
+  username: string
+): Promise<{ ok: boolean; error?: string; invite?: InviteCodeRecord }> {
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) return { ok: false, error: "Empty invite code." };
+  const now = new Date().toISOString();
+
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    if (!Array.isArray(store.inviteCodes)) store.inviteCodes = [];
+    const found = store.inviteCodes.find((c) => c.code.toUpperCase() === normalized);
+    if (!found) {
+      return { ok: false, error: "Invalid founding creator invite code." };
+    }
+    if (found.usedByUserId && found.usedByUserId !== userId) {
+      return { ok: false, error: "This invite code has already been redeemed by another creator." };
+    }
+    if (!found.usedByUserId) {
+      found.usedByUserId = userId;
+      found.usedByUsername = username;
+      found.usedAt = now;
+      writeStore(store);
+    }
+    return { ok: true, invite: found };
+  }
+
+  const rows = await sql`SELECT * FROM sp_invites WHERE UPPER(code) = ${normalized} LIMIT 1`;
+  if (rows.length === 0) {
+    return { ok: false, error: "Invalid founding creator invite code." };
+  }
+  const invite = mapInviteRow(rows[0] as unknown as Record<string, unknown>);
+  if (invite.usedByUserId && invite.usedByUserId !== userId) {
+    return { ok: false, error: "This invite code has already been redeemed by another creator." };
+  }
+  if (!invite.usedByUserId) {
+    await sql`
+      UPDATE sp_invites
+      SET used_by_user_id = ${userId}, used_by_username = ${username}, used_at = ${now}
+      WHERE code = ${invite.code}
+    `;
+    invite.usedByUserId = userId;
+    invite.usedByUsername = username;
+    invite.usedAt = now;
+  }
+  return { ok: true, invite };
 }
 
