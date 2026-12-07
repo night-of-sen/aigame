@@ -646,6 +646,22 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave14_crowd_of_ages_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      const wave14v2Flag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'seed_wave14_crowd_of_ages_v2'`;
+      if (wave14v2Flag.length === 0) {
+        const seed = getDefaultStoreSnapshot();
+        const crowd = seed.games.find((g) => g.id === "gm-080");
+        if (crowd) {
+          await sql`
+            UPDATE sp_games
+            SET sandbox_url = ${crowd.sandboxUrl ?? null},
+                cover_image = ${crowd.coverImage},
+                accent_color = ${crowd.accentColor}
+            WHERE id = 'gm-080'
+          `;
+        }
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('seed_wave14_crowd_of_ages_v2', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       // Curation pass: upgrade gm-015 to 3D Volumetric Shell-Fur & archive low-visual prototype games to draft
       const curateFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'curate_3d_fur_and_archive_prototypes_v1'`;
       if (curateFlag.length === 0) {

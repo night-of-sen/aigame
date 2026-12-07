@@ -662,9 +662,9 @@ const DEFAULT_STORE: SynthPlayStore = {
       creatorId: "usr-002", creatorName: "NightOfSen", creatorCountryCode: "CN",
       playType: "single_html", category: "CASUAL", isAiCreated: true,
       aiTools: ["Canvas 2D", "WebAudio"], aiPromptNote: "Original fictional-life card draw. Procedural people only. No real names, and no layout, text, or art taken from any hundred-billion card project.",
-      coverImage: "/games/crowd-of-ages.jpg", accentColor: "#FF7A45", status: "published",
+      coverImage: "/games/crowd-of-ages.jpg", accentColor: "#E6B325", status: "published",
       totalValidPlays: 0, plays24h: 0, rating: 5, countryPlays: {},
-      sandboxUrl: "/arcade/crowd-of-ages/index.html", securityScore: 100, securityVerdict: "SAFE",
+      sandboxUrl: "/arcade/crowd-of-ages-v2/index.html", securityScore: 100, securityVerdict: "SAFE",
       publishedAt: "2026-12-05T12:00:00Z"
     },
     {
