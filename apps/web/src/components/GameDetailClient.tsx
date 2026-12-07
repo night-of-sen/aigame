@@ -469,6 +469,42 @@ export function GameDetailClient({
                 @{game.creatorName}
               </Link>
             </span>
+            {game.submissionMeta?.reviewChecklist?.verdict === "approved" && game.submissionMeta?.reviewChecklist?.reviewedAt ? (
+              <span
+                className="font-mono"
+                title={
+                  typeof game.submissionMeta.reviewChecklist.originalityScore === "number"
+                    ? `Playtested & Originality Score ${game.submissionMeta.reviewChecklist.originalityScore}/100`
+                    : "Playtested & Originality Disclosed"
+                }
+                style={{
+                  fontSize: 10,
+                  padding: "3px 8px",
+                  borderRadius: 999,
+                  background: "rgba(0,240,212,0.12)",
+                  border: "1px solid rgba(0,240,212,0.4)",
+                  color: "var(--cyan)",
+                  fontWeight: 600
+                }}
+              >
+                {locale === "zh-CN" ? "✓ 已玩测 · 原创声明" : "✓ Playtested · Originality Disclosed"}
+              </span>
+            ) : game.status === "published" ? (
+              <span
+                className="font-mono"
+                style={{
+                  fontSize: 10,
+                  padding: "3px 8px",
+                  borderRadius: 999,
+                  background: "rgba(99,102,241,0.12)",
+                  border: "1px solid rgba(99,102,241,0.35)",
+                  color: "#c7d2fe",
+                  fontWeight: 600
+                }}
+              >
+                {locale === "zh-CN" ? "★ 平台精选" : "★ Platform Curated"}
+              </span>
+            ) : null}
             {sdkScore > 0 && (
               <button
                 type="button"
@@ -605,6 +641,73 @@ export function GameDetailClient({
               <p style={{ margin: "0 0 14px", fontSize: 14, color: "#d5dae6", lineHeight: 1.6 }}>
                 {displayAiNote}
               </p>
+              {game.submissionMeta?.howToPlay && (
+                <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.55 }}>
+                  <strong className="font-mono" style={{ fontSize: 11, color: "var(--ink)" }}>HOW TO PLAY: </strong>
+                  {game.submissionMeta.howToPlay}
+                </p>
+              )}
+              {game.submissionMeta?.aiDisclosure && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }} className="font-mono">
+                  {(
+                    [
+                      ["Code", game.submissionMeta.aiDisclosure.code],
+                      ["Art", game.submissionMeta.aiDisclosure.art],
+                      ["Audio", game.submissionMeta.aiDisclosure.audio],
+                      ["Writing", game.submissionMeta.aiDisclosure.writing]
+                    ] as const
+                  ).map(([dim, lvl]) => {
+                    const label = lvl === "none" ? "Handmade" : lvl === "primary" ? "AI Primary" : "AI Assisted";
+                    return (
+                      <span
+                        key={dim}
+                        style={{
+                          fontSize: 10,
+                          padding: "4px 8px",
+                          borderRadius: 5,
+                          background: "#0a0c12",
+                          border: `1px solid ${lvl === "none" ? "rgba(0,240,212,0.4)" : "var(--hairline-strong)"}`,
+                          color: lvl === "none" ? "var(--cyan)" : "var(--ink)"
+                        }}
+                      >
+                        {dim}: {label}
+                      </span>
+                    );
+                  })}
+                  {game.submissionMeta.supportedDevices && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: "4px 8px",
+                        borderRadius: 5,
+                        background: "#0a0c12",
+                        border: "1px solid var(--hairline-strong)",
+                        color: "var(--volt)"
+                      }}
+                    >
+                      Devices: {game.submissionMeta.supportedDevices === "both" ? "Desktop & Mobile" : game.submissionMeta.supportedDevices}
+                    </span>
+                  )}
+                  {game.submissionMeta.evidenceUrl && (
+                    <a
+                      href={game.submissionMeta.evidenceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        fontSize: 10,
+                        padding: "4px 8px",
+                        borderRadius: 5,
+                        background: "rgba(0,240,212,0.08)",
+                        border: "1px solid rgba(0,240,212,0.35)",
+                        color: "var(--cyan)",
+                        textDecoration: "none"
+                      }}
+                    >
+                      Creation Evidence ↗
+                    </a>
+                  )}
+                </div>
+              )}
               <div className="font-mono" style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 11 }}>
                 {game.aiTools.map((tool) => (
                   <span key={tool} style={{ padding: "5px 10px", borderRadius: 5, background: "rgba(243,255,0,0.1)", border: "1px solid rgba(243,255,0,0.35)", color: "var(--volt)" }}>

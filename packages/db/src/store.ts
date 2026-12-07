@@ -65,6 +65,14 @@ export interface CreatorSubmissionMeta {
     mobilePlayable?: boolean;
     notes?: string;
     originalityScore?: number;
+    gameplayScore?: number;
+    adaptationScore?: number;
+    artAudioScore?: number;
+    polishScore?: number;
+    verdict?: "approved" | "returned" | "rejected";
+    featuredInPool?: boolean;
+    redlineClause?: string;
+    controlGameSlug?: string;
     rejectionReason?: string;
     reviewer?: string;
     reviewedAt?: string;

@@ -35,6 +35,8 @@ interface InitialData {
   monthlyFundingRaisedUsd: number;
   initialLocale: Locale;
   googleAuthEnabled: boolean;
+  platformKofiUrl?: string;
+  platformPatreonUrl?: string;
   currentUser: AuthUserSummary | null;
 }
 
@@ -51,9 +53,14 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(pointer: coarse)").matches) {
       setQuality("balanced");
     }
+    const h = window.location.hash;
+    if (h === "#view-sponsor") setView("sponsor");
+    else if (h === "#view-studio") setView("studio");
+    else if (h === "#view-dashboard") setView("dashboard");
   }, []);
 
   const [games, setGames] = useState<GameRecord[]>(initial.games);
@@ -1310,7 +1317,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                   },
                   {
                     q: "How does SYNTHPLAY keep browser games safe for players?",
-                    a: "Every community-submitted game is scanned before publication and executed inside an isolated cross-origin sandbox (*.synthplay-box.cloud) with strict Content Security Policy and iframe sandboxing, preventing game scripts from accessing player sessions or cookies on synthplay.games."
+                    a: "Every community-submitted game is scanned before publication and executed inside an isolated cross-origin sandbox (play.synthplay.games) with strict Content Security Policy and iframe sandboxing, preventing game scripts from accessing player sessions or cookies on synthplay.games."
                   },
                   {
                     q: "Do SYNTHPLAY games support mobile phones, iPads, leaderboards, and cloud saves?",
@@ -1362,7 +1369,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
       {/* Footer */}
       <footer style={{ borderTop: "1px solid var(--hairline)", padding: "24px", position: "relative", zIndex: 10, background: "rgba(6,7,10,0.92)" }}>
         <div className="sp-container font-mono" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, fontSize: 11, color: "var(--ink-muted)", padding: 0 }}>
-          <span>SYNTHPLAY // SYNTHPLAY.GAMES · SANDBOX: *.SYNTHPLAY-BOX.CLOUD</span>
+          <span>SYNTHPLAY // SYNTHPLAY.GAMES · SANDBOX: PLAY.SYNTHPLAY.GAMES</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
             <a href="/guides" style={{ color: "var(--volt)", textDecoration: "none" }}>GUIDES</a>
             <a href="/embed-games" style={{ color: "var(--cyan)", textDecoration: "none" }}>EMBED GAMES</a>
@@ -1372,6 +1379,26 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
             <a href="/terms" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>TERMS OF SERVICE</a>
             <a href="/rss.xml" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>RSS</a>
             <a href="/llms.txt" style={{ color: "var(--ink-muted)", textDecoration: "none" }}>LLMS.TXT</a>
+            {initial.platformKofiUrl ? (
+              <a href={initial.platformKofiUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--volt)", textDecoration: "none" }}>
+                KO-FI SHOP / KITS ↗
+              </a>
+            ) : null}
+            {initial.platformPatreonUrl ? (
+              <a href={initial.platformPatreonUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)", textDecoration: "none" }}>
+                PATREON ($3/MO AD-FREE) ↗
+              </a>
+            ) : null}
+            {!initial.platformKofiUrl && !initial.platformPatreonUrl && (
+              <button
+                type="button"
+                onClick={() => navigateView("sponsor", "SPONSOR HUB")}
+                className="font-mono"
+                style={{ background: "none", border: 0, padding: 0, color: "var(--volt)", fontSize: 11, cursor: "pointer" }}
+              >
+                SPONSOR HUB
+              </button>
+            )}
             <a href="mailto:support@synthplay.games" style={{ color: "var(--cyan)", textDecoration: "none" }}>support@synthplay.games</a>
           </div>
         </div>

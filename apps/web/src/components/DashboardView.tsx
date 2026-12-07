@@ -104,32 +104,66 @@ export function DashboardView({
           <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
             MY PUBLISHED CABINETS ({myGames.length})
           </div>
-          {myGames.map((g) => (
-            <div
-              key={g.id}
-              style={{
-                padding: 14,
-                background: "var(--bg-panel)",
-                border: "1px solid var(--hairline)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 12
-              }}
-            >
-              <div>
-                <div className="font-display" style={{ fontWeight: 700, fontSize: 15 }}>{g.title}</div>
-                <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 4 }}>
-                  STATUS: <strong style={{ color: g.status === "published" ? "var(--cyan)" : "var(--amber)" }}>{g.status.toUpperCase()}</strong>
-                  {" · "}PLAYS: {g.totalValidPlays.toLocaleString()}
-                  {" · "}SCAN: {g.securityScore}/100
+          {myGames.map((g) => {
+            const rc = g.submissionMeta?.reviewChecklist;
+            return (
+              <div
+                key={g.id}
+                style={{
+                  padding: 14,
+                  background: "var(--bg-panel)",
+                  border: "1px solid var(--hairline)",
+                  display: "grid",
+                  gap: 8
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div>
+                    <div className="font-display" style={{ fontWeight: 700, fontSize: 15 }}>{g.title}</div>
+                    <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 4, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      <span>
+                        STATUS:{" "}
+                        <strong style={{ color: g.status === "published" ? "var(--cyan)" : g.status === "rejected" ? "var(--vermilion)" : "var(--amber)" }}>
+                          {g.status.toUpperCase()}
+                        </strong>
+                      </span>
+                      <span>· PLAYS: {g.totalValidPlays.toLocaleString()}</span>
+                      <span>· SCAN: {g.securityScore}/100</span>
+                      {typeof rc?.originalityScore === "number" && (
+                        <span style={{ color: rc.originalityScore >= 60 ? "var(--volt)" : "var(--amber)" }}>
+                          · ORIGINALITY: {rc.originalityScore}/100
+                        </span>
+                      )}
+                      {g.status === "published" && rc?.reviewedAt && (
+                        <span style={{ color: rc.featuredInPool ? "var(--cyan)" : "var(--amber)" }}>
+                          · {rc.featuredInPool ? "IN DISCOVERY POOL" : "LIVE · NOT IN POOL"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button type="button" className="btn-steel" style={{ padding: "8px 14px", fontSize: 11, flexShrink: 0 }} onClick={() => onPlayGame(g)}>
+                    TEST PLAY
+                  </button>
                 </div>
+                {(g.status === "draft" || g.status === "rejected") && rc?.rejectionReason && (
+                  <div
+                    className="font-mono"
+                    style={{
+                      padding: "8px 10px",
+                      fontSize: 11,
+                      background: g.status === "rejected" ? "rgba(255,42,60,0.08)" : "rgba(255,159,28,0.08)",
+                      border: `1px solid ${g.status === "rejected" ? "rgba(255,42,60,0.35)" : "rgba(255,159,28,0.35)"}`,
+                      color: g.status === "rejected" ? "#ff8b94" : "var(--amber)",
+                      lineHeight: 1.5
+                    }}
+                  >
+                    REVIEW FEEDBACK: {rc.rejectionReason}
+                    {rc.notes ? ` (${rc.notes})` : ""}
+                  </div>
+                )}
               </div>
-              <button type="button" className="btn-steel" style={{ padding: "8px 14px", fontSize: 11 }} onClick={() => onPlayGame(g)}>
-                TEST PLAY
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
