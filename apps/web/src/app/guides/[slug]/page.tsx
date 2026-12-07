@@ -8,6 +8,7 @@ import {
   loadFullStore
 } from "@synthplay/db";
 import { detectServerLocale } from "@/lib/locale";
+import { safeJsonLd, sanitizeHttpUrl, sanitizeSeoHtml } from "@/lib/safeHtml";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { AiToolsShelf } from "@/components/AiToolsShelf";
 import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
@@ -170,31 +171,35 @@ export default async function GuideArticlePage({
               </div>
             )}
 
-            {seoArticle.featuredImageUrl && (
-              <figure style={{ margin: "0 0 24px" }}>
-                <img
-                  src={seoArticle.featuredImageUrl}
-                  alt={seoArticle.featuredImageAlt || seoArticle.title}
-                  style={{
-                    width: "100%",
-                    maxHeight: 480,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                    border: "1px solid var(--hairline)",
-                    display: "block"
-                  }}
-                />
-                {seoArticle.featuredImageCredit && (
-                  <figcaption className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 6 }}>
-                    {seoArticle.featuredImageCredit}
-                  </figcaption>
-                )}
-              </figure>
-            )}
+            {(() => {
+              const safeImgUrl = sanitizeHttpUrl(seoArticle.featuredImageUrl);
+              if (!safeImgUrl) return null;
+              return (
+                <figure style={{ margin: "0 0 24px" }}>
+                  <img
+                    src={safeImgUrl}
+                    alt={seoArticle.featuredImageAlt || seoArticle.title}
+                    style={{
+                      width: "100%",
+                      maxHeight: 480,
+                      objectFit: "cover",
+                      borderRadius: 8,
+                      border: "1px solid var(--hairline)",
+                      display: "block"
+                    }}
+                  />
+                  {seoArticle.featuredImageCredit && (
+                    <figcaption className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 6 }}>
+                      {seoArticle.featuredImageCredit}
+                    </figcaption>
+                  )}
+                </figure>
+              );
+            })()}
 
             <div
               className="seo-article-html"
-              dangerouslySetInnerHTML={{ __html: seoArticle.contentHtml }}
+              dangerouslySetInnerHTML={{ __html: sanitizeSeoHtml(seoArticle.contentHtml) }}
             />
           </article>
 
@@ -274,7 +279,7 @@ export default async function GuideArticlePage({
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <SubpageHeader

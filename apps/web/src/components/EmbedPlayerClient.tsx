@@ -51,6 +51,14 @@ export function EmbedPlayerClient({
       : game.sandboxUrl
     : undefined;
 
+  const allowSameOriginSandbox = Boolean(
+    resolvedSandboxUrl &&
+      (resolvedSandboxUrl.startsWith("/arcade/") ||
+        (resolvedSandboxUrl.startsWith("https://") &&
+          typeof window !== "undefined" &&
+          !resolvedSandboxUrl.startsWith(window.location.origin + "/")))
+  );
+
   return (
     <div
       style={{
@@ -71,7 +79,7 @@ export function EmbedPlayerClient({
           allow="fullscreen; pointer-lock; autoplay; gamepad"
           allowFullScreen
           sandbox={
-            resolvedSandboxUrl.startsWith("https://") || resolvedSandboxUrl.startsWith("/arcade/")
+            allowSameOriginSandbox
               ? "allow-scripts allow-pointer-lock allow-same-origin"
               : "allow-scripts allow-pointer-lock"
           }

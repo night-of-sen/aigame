@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  ADMIN_SESSION_COOKIE,
   USER_SESSION_COOKIE,
   appendAuditLog,
   createGameRecord,
   loadFullStore,
   redeemInviteCode,
   verifySessionToken,
-  type GameRecord,
-  type PlayType
+  type GameRecord
 } from "@synthplay/db";
 import { scanHtmlSubmission, wrapSingleHtmlForSandbox } from "@synthplay/sandbox-security";
 import { translateGameMetadata } from "@/lib/aiTranslate";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { sanitizeHttpUrl } from "@/lib/safeHtml";
 import { pickCategoryCoverFallback, saveGameCoverImage } from "@/lib/r2Storage";
 import {
   checkWeeklySubmissionQuota,
@@ -19,16 +20,57 @@ import {
   validateSubmissionMetadata
 } from "@/lib/submissionGuard";
 
+function sanitizeGameForPublicList(g: GameRecord): GameRecord {
+  if (!g.submissionMeta) return g;
+  const rc = g.submissionMeta.reviewChecklist;
+  return {
+    ...g,
+    submissionMeta: {
+      aiDisclosure: g.submissionMeta.aiDisclosure,
+      howToPlay: g.submissionMeta.howToPlay,
+      supportedDevices: g.submissionMeta.supportedDevices,
+      challengeSlug: g.submissionMeta.challengeSlug,
+      contentHash: g.submissionMeta.contentHash,
+      reviewChecklist: rc
+        ? {
+            canStart: rc.canStart,
+            canFinish: rc.canFinish,
+            mobilePlayable: rc.mobilePlayable,
+            gameplayScore: rc.gameplayScore,
+            adaptationScore: rc.adaptationScore,
+            artAudioScore: rc.artAudioScore,
+            polishScore: rc.polishScore,
+            originalityScore: rc.originalityScore,
+            verdict: rc.verdict,
+            featuredInPool: rc.featuredInPool,
+            reviewedAt: rc.reviewedAt
+          }
+        : undefined
+    }
+  };
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const country = searchParams.get("country") || "ALL";
   const filter = searchParams.get("filter") || "ALL";
-  const includeAll = searchParams.get("all") === "1";
+  const includeAllRequested = searchParams.get("all") === "1";
+
+  const adminSession = verifySessionToken(req.cookies.get(ADMIN_SESSION_COOKIE)?.value, "admin");
+  const userSession = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
+  const isStaff = Boolean(
+    (adminSession && (adminSession.role === "admin" || adminSession.role === "moderator")) ||
+      (userSession && (userSession.role === "admin" || userSession.role === "moderator"))
+  );
 
   const store = await loadFullStore();
-  let list = includeAll
+  let list = includeAllRequested && isStaff
     ? store.games
     : store.games.filter((g) => g.status === "published");
+
+  if (!isStaff) {
+    list = list.map(sanitizeGameForPublicList);
+  }
 
   if (country !== "ALL") {
     list = list.filter(
@@ -52,12 +94,18 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
     if (!session) {
       return NextResponse.json({ error: "Please sign in with Google or email before uploading a game." }, { status: 401 });
     }
 
     const body = await req.json();
+    if (body.playType === "html5_zip") {
+      return NextResponse.json(
+        { error: "ZIP bundles must be uploaded via /api/uploads/zip." },
+        { status: 400 }
+      );
+    }
 
     // Anti-bot verification (Turnstile)
     const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0];
@@ -71,7 +119,7 @@ export async function POST(req: NextRequest) {
 
     const store = await loadFullStore();
     const userRecord = store.users.find((u) => u.id === session.sub);
-    if (userRecord && (userRecord.status === "banned" || userRecord.status === "muted")) {
+    if (!userRecord || userRecord.status === "banned" || userRecord.status === "muted") {
       return NextResponse.json({ error: "Your account is currently restricted from publishing games." }, { status: 403 });
     }
 
@@ -89,39 +137,32 @@ export async function POST(req: NextRequest) {
     const titleZh = String(body.titleZh || title).trim();
     const tagline = String(body.tagline || "Free playable community HTML5 & AI browser game.").trim();
     const taglineZh = String(body.taglineZh || tagline).trim();
-    const creatorName = userRecord?.username || session.username;
-    const creatorCountryCode = (userRecord?.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
-    const playType: PlayType = body.playType === "html5_zip" ? "html5_zip" : "single_html";
+    const creatorName = userRecord.username || session.username;
+    const creatorCountryCode = (userRecord.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
+    const playType = "single_html" as const;
     const category = String(body.category || "ARCADE").toUpperCase();
     const aiTools = Array.isArray(body.aiTools) && body.aiTools.length > 0 ? body.aiTools.map(String) : ["HTML5", "AI Assisted"];
     const aiPromptNote = String(body.aiPromptNote || "").trim();
     const adaptationNote = String(body.adaptationNote || aiPromptNote).trim();
     const rawHtml = typeof body.sandboxHtml === "string" ? body.sandboxHtml : "";
-    const creatorTipUrl = typeof body.creatorTipUrl === "string" ? body.creatorTipUrl.trim() : "";
+    const creatorTipUrl = sanitizeHttpUrl(body.creatorTipUrl) || "";
     const challengeSlug = typeof body.challengeSlug === "string" ? body.challengeSlug.trim() : "";
     const inviteCode = typeof body.inviteCode === "string" ? body.inviteCode.trim() : "";
 
     if (!title) {
       return NextResponse.json({ error: "Game title is required." }, { status: 400 });
     }
-    if (playType === "single_html" && rawHtml.trim().length < 40) {
+    if (rawHtml.trim().length < 40) {
       return NextResponse.json({ error: "Please drop a valid .html game file or paste your HTML5 game code." }, { status: 400 });
     }
 
-    if (inviteCode) {
-      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
-      if (!redeemRes.ok) {
-        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
-      }
-    }
-
     const isStaff = Boolean(
-      userRecord?.role === "admin" ||
-        userRecord?.role === "moderator" ||
+      userRecord.role === "admin" ||
+        userRecord.role === "moderator" ||
         session.role === "admin" ||
         session.role === "moderator"
     );
-    const contentHash = computeContentHash(rawHtml || `${title}:${tagline}`);
+    const contentHash = computeContentHash(rawHtml);
     const metaCheck = validateSubmissionMetadata({
       isStaff,
       howToPlay: body.howToPlay,
@@ -142,17 +183,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: metaCheck.error }, { status: 400 });
     }
 
-    const scanReport = rawHtml
-      ? scanHtmlSubmission(rawHtml)
-      : {
-          verdict: "SAFE" as const,
-          score: 96,
-          byteSize: Number(body.zipBytes || 204800),
-          findings: [],
-          externalHosts: [],
-          scannedAt: new Date().toISOString()
-        };
-
+    const scanReport = scanHtmlSubmission(rawHtml);
     if (scanReport.verdict === "BLOCKED") {
       return NextResponse.json(
         {
@@ -163,7 +194,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const id = `gm-${Date.now().toString(36)}`;
+    if (inviteCode) {
+      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
+      if (!redeemRes.ok) {
+        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
+      }
+    }
+
+    const id = `gm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
     const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game"}-${id.slice(-4)}`;
 
     const uploadedCover = await saveGameCoverImage(id, typeof body.coverDataUrl === "string" ? body.coverDataUrl : undefined);
@@ -171,14 +209,14 @@ export async function POST(req: NextRequest) {
     const accentPalette = ["#F3FF00", "#FF2A3C", "#00F0D4"];
     const accentColor = accentPalette[store.games.length % accentPalette.length];
 
-    const wrappedHtml = rawHtml ? wrapSingleHtmlForSandbox(rawHtml, id) : undefined;
+    const wrappedHtml = wrapSingleHtmlForSandbox(rawHtml, id);
     const i18nRes = await translateGameMetadata({
       title: title.toUpperCase(),
       tagline,
       aiPromptNote: adaptationNote || aiPromptNote
     });
 
-    const isTrustedCreator = Boolean(userRecord?.isVerifiedCreator || isStaff);
+    const isTrustedCreator = Boolean(userRecord.isVerifiedCreator || isStaff);
     const shouldAutoPublish = isTrustedCreator && scanReport.verdict === "SAFE";
 
     const newGame: GameRecord = {
@@ -214,7 +252,7 @@ export async function POST(req: NextRequest) {
 
     await createGameRecord(newGame);
     await appendAuditLog({
-      id: `aud-${Date.now().toString(36)}`,
+      id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       actor: creatorName,
       action: shouldAutoPublish ? "GAME_AUTO_PUBLISHED" : "GAME_SUBMITTED_FOR_REVIEW",
       target: `${id} (${newGame.title})`,

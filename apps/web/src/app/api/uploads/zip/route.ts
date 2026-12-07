@@ -17,6 +17,7 @@ import {
 } from "@/lib/r2Storage";
 import { translateGameMetadata } from "@/lib/aiTranslate";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { sanitizeHttpUrl } from "@/lib/safeHtml";
 import {
   checkWeeklySubmissionQuota,
   computeContentHash,
@@ -27,15 +28,17 @@ export async function POST(req: NextRequest) {
   let quarantineKeyToClean: string | null = null;
 
   try {
-    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
     if (!session) {
       return NextResponse.json({ error: "Please sign in with Google or email before uploading a game." }, { status: 401 });
     }
 
     const contentType = req.headers.get("content-type") || "";
     const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0];
+    const safeUserPrefix = session.sub.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || "anon";
 
-    let zipBytes: Uint8Array;
+    let zipBytesDirect: Uint8Array | null = null;
+    let pendingQuarantineKey: string | null = null;
     let title = "";
     let tagline = "Community HTML5/WebGL game deployed via SYNTHPLAY Sandbox.";
     let category = "ARCADE";
@@ -65,7 +68,7 @@ export async function POST(req: NextRequest) {
       if (!file.name.toLowerCase().endsWith(".zip")) {
         return NextResponse.json({ error: "Only .zip HTML5/WebGL bundles are supported." }, { status: 400 });
       }
-      zipBytes = new Uint8Array(await file.arrayBuffer());
+      zipBytesDirect = new Uint8Array(await file.arrayBuffer());
       title = String(form.get("title") || file.name.replace(/\.zip$/i, "")).trim();
       tagline = String(form.get("tagline") || tagline).trim();
       category = String(form.get("category") || category).toUpperCase();
@@ -74,7 +77,7 @@ export async function POST(req: NextRequest) {
         .map((s) => s.trim())
         .filter(Boolean);
       aiPromptNote = String(form.get("aiPromptNote") || "").trim();
-      creatorTipUrl = String(form.get("creatorTipUrl") || "").trim();
+      creatorTipUrl = sanitizeHttpUrl(form.get("creatorTipUrl")) || "";
       turnstileToken = String(form.get("turnstileToken") || "").trim();
       coverDataUrl = String(form.get("coverDataUrl") || "").trim();
       howToPlay = String(form.get("howToPlay") || "").trim();
@@ -97,16 +100,17 @@ export async function POST(req: NextRequest) {
     } else {
       const body = await req.json();
       const quarantineKey = String(body.quarantineKey || "").trim();
-      if (!quarantineKey || !quarantineKey.startsWith("quarantine/")) {
-        return NextResponse.json({ error: "Invalid quarantine upload key." }, { status: 400 });
+      if (!quarantineKey || !quarantineKey.startsWith(`quarantine/${safeUserPrefix}/`)) {
+        return NextResponse.json({ error: "Unauthorized or invalid quarantine upload key." }, { status: 403 });
       }
+      pendingQuarantineKey = quarantineKey;
       quarantineKeyToClean = quarantineKey;
       title = String(body.title || "").trim();
       tagline = String(body.tagline || tagline).trim();
       category = String(body.category || category).toUpperCase();
       aiTools = Array.isArray(body.aiTools) && body.aiTools.length > 0 ? body.aiTools.map(String) : ["HTML5", "WebGL"];
       aiPromptNote = String(body.aiPromptNote || "").trim();
-      creatorTipUrl = String(body.creatorTipUrl || "").trim();
+      creatorTipUrl = sanitizeHttpUrl(body.creatorTipUrl) || "";
       turnstileToken = String(body.turnstileToken || "").trim();
       coverDataUrl = String(body.coverDataUrl || "").trim();
       howToPlay = String(body.howToPlay || "").trim();
@@ -120,7 +124,6 @@ export async function POST(req: NextRequest) {
       aiAudio = body.aiAudio ?? "none";
       aiWriting = body.aiWriting ?? "none";
       screenshots = Array.isArray(body.screenshots) ? body.screenshots.map(String) : [];
-      zipBytes = await downloadQuarantineObject(quarantineKey);
     }
 
     const turnstile = await verifyTurnstileToken(turnstileToken, ip);
@@ -133,7 +136,7 @@ export async function POST(req: NextRequest) {
 
     const store = await loadFullStore();
     const userRecord = store.users.find((u) => u.id === session.sub);
-    if (userRecord && (userRecord.status === "banned" || userRecord.status === "muted")) {
+    if (!userRecord || userRecord.status === "banned" || userRecord.status === "muted") {
       return NextResponse.json({ error: "Your account is currently restricted from publishing games." }, { status: 403 });
     }
 
@@ -147,23 +150,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: quota.reason, quota }, { status: 429 });
     }
 
-    const creatorName = userRecord?.username || session.username;
-    const creatorCountryCode = (userRecord?.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
+    const creatorName = userRecord.username || session.username;
+    const creatorCountryCode = (userRecord.countryCode || session.countryCode || "US").toUpperCase().slice(0, 4);
 
     if (!title) {
       return NextResponse.json({ error: "Game title is required." }, { status: 400 });
     }
 
-    if (inviteCode) {
-      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
-      if (!redeemRes.ok) {
-        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
-      }
-    }
+    const zipBytes = zipBytesDirect ?? (await downloadQuarantineObject(pendingQuarantineKey!));
 
     const isStaff = Boolean(
-      userRecord?.role === "admin" ||
-        userRecord?.role === "moderator" ||
+      userRecord.role === "admin" ||
+        userRecord.role === "moderator" ||
         session.role === "admin" ||
         session.role === "moderator"
     );
@@ -188,7 +186,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: metaCheck.error }, { status: 400 });
     }
 
-    const id = `gm-${Date.now().toString(36)}`;
+    const id = `gm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
     const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game"}-${id.slice(-4)}`;
 
     const publishRes = await processAndPublishZipBundle({ zipBytes, gameId: id });
@@ -202,6 +200,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (inviteCode) {
+      const redeemRes = await redeemInviteCode(inviteCode, session.sub, creatorName);
+      if (!redeemRes.ok) {
+        return NextResponse.json({ error: redeemRes.error || "Invalid invite code." }, { status: 400 });
+      }
+    }
+
     const [i18nRes, uploadedCover] = await Promise.all([
       translateGameMetadata({ title: title.toUpperCase(), tagline, aiPromptNote: adaptationNote || aiPromptNote }),
       saveGameCoverImage(id, coverDataUrl || undefined)
@@ -211,7 +216,7 @@ export async function POST(req: NextRequest) {
     const accentPalette = ["#F3FF00", "#FF2A3C", "#00F0D4"];
     const accentColor = accentPalette[store.games.length % accentPalette.length];
 
-    const isTrustedCreator = Boolean(userRecord?.isVerifiedCreator || isStaff);
+    const isTrustedCreator = Boolean(userRecord.isVerifiedCreator || isStaff);
     const shouldAutoPublish = isTrustedCreator && publishRes.scanReport.verdict === "SAFE";
 
     const newGame: GameRecord = {
@@ -247,7 +252,7 @@ export async function POST(req: NextRequest) {
 
     await createGameRecord(newGame);
     await appendAuditLog({
-      id: `aud-${Date.now().toString(36)}`,
+      id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       actor: creatorName,
       action: shouldAutoPublish ? "ZIP_AUTO_PUBLISHED" : "ZIP_SUBMITTED_FOR_REVIEW",
       target: `${id} (${newGame.title})`,

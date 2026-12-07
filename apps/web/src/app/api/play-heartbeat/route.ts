@@ -2,11 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { incrementGamePlay, recordReferralEvent } from "@synthplay/db";
 
 const HANDLE_RE = /^[a-zA-Z0-9_-]{2,40}$/;
+const heartbeatCooldown = new Map<string, number>();
+const HEARTBEAT_COOLDOWN_MS = 15 * 1000;
+
+function isHeartbeatThrottled(key: string): boolean {
+  const now = Date.now();
+  const prev = heartbeatCooldown.get(key) || 0;
+  if (now - prev < HEARTBEAT_COOLDOWN_MS) return true;
+  heartbeatCooldown.set(key, now);
+  if (heartbeatCooldown.size > 5000) {
+    for (const [k, ts] of heartbeatCooldown) {
+      if (now - ts >= HEARTBEAT_COOLDOWN_MS) heartbeatCooldown.delete(k);
+    }
+  }
+  return false;
+}
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const gameId = String(body.gameId || "");
+    const gameId = String(body.gameId || "").trim();
     const cfCountry = req.headers.get("cf-ipcountry");
     const countryCode = (cfCountry && cfCountry.length === 2 ? cfCountry : String(body.countryCode || "JP"))
       .toUpperCase()
@@ -19,6 +34,14 @@ export async function POST(req: NextRequest) {
 
     if (visibleSeconds < 8) {
       return NextResponse.json({ ok: true, counted: false });
+    }
+
+    const ip =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "anon";
+    if (isHeartbeatThrottled(`${ip}:${gameId}`)) {
+      return NextResponse.json({ ok: true, counted: false, throttled: true });
     }
 
     const updated = await incrementGamePlay(gameId, countryCode);

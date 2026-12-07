@@ -27,8 +27,8 @@ export async function POST(req: NextRequest) {
     if (!email.includes("@")) {
       return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
     }
-    if (password.length < 6) {
-      return NextResponse.json({ error: "Password must be at least 6 characters." }, { status: 400 });
+    if (password.length < 6 || password.length > 128) {
+      return NextResponse.json({ error: "Password must be between 6 and 128 characters." }, { status: 400 });
     }
 
     const store = await loadFullStore();
@@ -85,7 +85,8 @@ export async function POST(req: NextRequest) {
       username: newUser.username,
       email: newUser.email,
       role: newUser.role,
-      countryCode: newUser.countryCode
+      countryCode: newUser.countryCode,
+      scope: "user"
     });
 
     const { passwordHash: _omit, ...safeUser } = newUser;

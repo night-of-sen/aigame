@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
       username: user.username,
       email: user.email,
       role: user.role,
-      countryCode: user.countryCode
+      countryCode: user.countryCode,
+      scope: "user"
     });
 
     const { passwordHash: _omit, ...safeUser } = user;

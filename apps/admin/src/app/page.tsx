@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminHomePage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  const session = verifySessionToken(token);
+  const session = verifySessionToken(token, "admin");
   const { isDefaultPassword } = getAdminConfig();
 
   if (!session || (session.role !== "admin" && session.role !== "moderator")) {
@@ -30,6 +30,10 @@ export default async function AdminHomePage() {
     getStorageEngineInfo(),
     listAllInvites()
   ]);
+  const sanitizedStore = {
+    ...store,
+    users: store.users.map(({ passwordHash: _omit, ...u }) => u)
+  };
   let meiliOk = false;
   if (process.env.MEILISEARCH_URL) {
     try {
@@ -64,7 +68,7 @@ export default async function AdminHomePage() {
       integrations={integrations}
       growthChannels={growthChannels}
       initial={{
-        ...store,
+        ...sanitizedStore,
         invites,
         countryPower: computeCountryPowerRankings(store.games)
       }}

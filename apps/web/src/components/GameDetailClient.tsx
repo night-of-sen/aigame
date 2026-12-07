@@ -47,6 +47,7 @@ export function GameDetailClient({
   const [reportedBroken, setReportedBroken] = useState(false);
   const [heartbeatSent, setHeartbeatSent] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     if (!playing) {
@@ -124,6 +125,7 @@ export function GameDetailClient({
   useEffect(() => {
     if (!playing) return;
     const onMessage = (ev: MessageEvent) => {
+      if (!iframeRef.current?.contentWindow || ev.source !== iframeRef.current.contentWindow) return;
       const data = ev.data;
       if (!data || typeof data !== "object") return;
       if (data.source === "synthplay-sdk" && data.type === "SCORE" && typeof data.score === "number" && data.score > 0) {
@@ -370,6 +372,7 @@ export function GameDetailClient({
             <>
               {resolvedSandboxUrl ? (
                 <iframe
+                  ref={iframeRef}
                   key={restartKey}
                   title={displayTitle}
                   src={resolvedSandboxUrl}
@@ -377,7 +380,10 @@ export function GameDetailClient({
                   allow="fullscreen; pointer-lock; autoplay; gamepad"
                   allowFullScreen
                   sandbox={
-                    resolvedSandboxUrl.startsWith("https://") || resolvedSandboxUrl.startsWith("/arcade/")
+                    resolvedSandboxUrl.startsWith("/arcade/") ||
+                    (resolvedSandboxUrl.startsWith("https://") &&
+                      typeof window !== "undefined" &&
+                      !resolvedSandboxUrl.startsWith(window.location.origin + "/"))
                       ? "allow-scripts allow-pointer-lock allow-same-origin"
                       : "allow-scripts allow-pointer-lock"
                   }
@@ -772,7 +778,7 @@ export function GameDetailClient({
                   </Link>
                   <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{t(locale, "zeroCommissionTip")}</div>
                 </div>
-                {game.creatorTipUrl && (
+                {game.creatorTipUrl && /^https?:\/\//i.test(game.creatorTipUrl) && (
                   <a
                     href={game.creatorTipUrl}
                     target="_blank"

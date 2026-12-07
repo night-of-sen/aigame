@@ -148,6 +148,7 @@ export function ArcadeCabinetModal({
   // Listen for SynthPlay Game SDK postMessage events (SCORE / SAVE_STATE / LOAD_STATE / OPEN_TIP)
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
+      if (!iframeRef.current?.contentWindow || ev.source !== iframeRef.current.contentWindow) return;
       const data = ev.data;
       if (!data || data.source !== "synthplay-sdk") return;
       if (data.type === "SCORE" && Number.isFinite(Number(data.score))) {
@@ -168,7 +169,7 @@ export function ArcadeCabinetModal({
             );
           })
           .catch(() => {});
-      } else if (data.type === "OPEN_TIP" && game.creatorTipUrl) {
+      } else if (data.type === "OPEN_TIP" && game.creatorTipUrl && /^https?:\/\//i.test(game.creatorTipUrl)) {
         window.open(game.creatorTipUrl, "_blank", "noopener,noreferrer");
       }
     };
@@ -297,7 +298,10 @@ export function ArcadeCabinetModal({
               allow="fullscreen; pointer-lock; autoplay; gamepad"
               allowFullScreen
               sandbox={
-                resolvedSandboxUrl.startsWith("https://") || resolvedSandboxUrl.startsWith("/arcade/")
+                resolvedSandboxUrl.startsWith("/arcade/") ||
+                (resolvedSandboxUrl.startsWith("https://") &&
+                  typeof window !== "undefined" &&
+                  !resolvedSandboxUrl.startsWith(window.location.origin + "/"))
                   ? "allow-scripts allow-pointer-lock allow-same-origin"
                   : "allow-scripts allow-pointer-lock"
               }
@@ -419,7 +423,7 @@ export function ArcadeCabinetModal({
               </div>
             </div>
             <a
-              href={game.creatorTipUrl || "https://ko-fi.com"}
+              href={game.creatorTipUrl && /^https?:\/\//i.test(game.creatorTipUrl) ? game.creatorTipUrl : "https://ko-fi.com"}
               target="_blank"
               rel="noreferrer"
               className="btn-crimson"

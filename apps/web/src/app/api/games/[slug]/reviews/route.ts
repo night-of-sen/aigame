@@ -31,8 +31,14 @@ export async function POST(
     if (!game) return NextResponse.json({ error: "Game not found" }, { status: 404 });
 
     const body = await req.json();
-    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
-    if (!session) {
+    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
+    let authorRecord = null;
+    if (session) {
+      authorRecord = store.users.find((u) => u.id === session.sub) ?? null;
+      if (!authorRecord || authorRecord.status === "banned") {
+        return NextResponse.json({ error: "Your account is currently suspended." }, { status: 403 });
+      }
+    } else {
       const turnstile = await verifyTurnstileToken(
         body.turnstileToken,
         req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")
@@ -53,10 +59,10 @@ export async function POST(
     const rating = Math.max(1, Math.min(5, Math.round((gameplayScore + visualScore + aiScore) / 3)));
 
     const review: ReviewRecord = {
-      id: `rev-${Date.now().toString(36)}`,
+      id: `rev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       gameId: game.id,
-      authorName: session?.username || String(body.authorName || "ArcadeGuest").trim().slice(0, 32),
-      authorCountry: session?.countryCode || String(body.authorCountry || "US").toUpperCase().slice(0, 4),
+      authorName: authorRecord?.username || session?.username || String(body.authorName || "ArcadeGuest").trim().slice(0, 32),
+      authorCountry: authorRecord?.countryCode || session?.countryCode || String(body.authorCountry || "US").toUpperCase().slice(0, 4),
       rating,
       gameplayScore,
       visualScore,

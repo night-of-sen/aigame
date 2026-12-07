@@ -96,6 +96,7 @@ export function getLocalBundlesDir(): string {
 export async function createPresignedQuarantineUpload(params: {
   fileName: string;
   sizeBytes: number;
+  userId: string;
 }): Promise<{
   mode: "r2_presigned" | "direct_multipart";
   uploadUrl?: string;
@@ -113,14 +114,16 @@ export async function createPresignedQuarantineUpload(params: {
     };
   }
 
+  const safeUser = params.userId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || "anon";
   const safeName = params.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "game.zip";
-  const quarantineKey = `quarantine/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+  const quarantineKey = `quarantine/${safeUser}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
   const bucket = process.env.R2_BUCKET_QUARANTINE || "synthplay-quarantine";
 
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: quarantineKey,
-    ContentType: "application/zip"
+    ContentType: "application/zip",
+    ContentLength: params.sizeBytes
   });
 
   const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 900 });

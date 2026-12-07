@@ -7,6 +7,7 @@ import {
   verifySessionToken
 } from "@synthplay/db";
 import { detectServerLocale } from "@/lib/locale";
+import { safeJsonLd } from "@/lib/safeHtml";
 import { SynthPlayApp } from "@/components/SynthPlayApp";
 
 export const dynamic = "force-dynamic";
@@ -123,7 +124,7 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(knowledgeGraphJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(knowledgeGraphJsonLd) }}
       />
       <SynthPlayApp
         initial={{
@@ -141,14 +142,15 @@ export default async function HomePage() {
           currentUser: session
             ? (() => {
                 const dbUser = store.users.find((u) => u.id === session.sub);
+                if (!dbUser || dbUser.status === "banned") return null;
                 return {
                   id: session.sub,
-                  username: dbUser?.username || session.username,
+                  username: dbUser.username || session.username,
                   email: session.email,
-                  countryCode: dbUser?.countryCode || session.countryCode,
-                  role: dbUser?.role || session.role,
-                  isProSupporter: Boolean(dbUser?.isProSupporter),
-                  isVerifiedCreator: Boolean(dbUser?.isVerifiedCreator)
+                  countryCode: dbUser.countryCode || session.countryCode,
+                  role: dbUser.role || session.role,
+                  isProSupporter: Boolean(dbUser.isProSupporter),
+                  isVerifiedCreator: Boolean(dbUser.isVerifiedCreator)
                 };
               })()
             : null

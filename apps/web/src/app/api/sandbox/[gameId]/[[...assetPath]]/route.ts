@@ -5,7 +5,7 @@ import { buildSandboxCspHeader } from "@synthplay/sandbox-security";
 import { getLocalBundlesDir, getMimeType } from "@/lib/r2Storage";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ gameId: string; assetPath?: string[] }> }
 ) {
   const { gameId, assetPath } = await context.params;
@@ -27,11 +27,31 @@ export async function GET(
   }
 
   const data = fs.readFileSync(fullPath);
+  const isHtml = relPath.toLowerCase().endsWith(".html") || relPath.toLowerCase().endsWith(".htm");
+  let cspHeader = buildSandboxCspHeader();
+  if (isHtml) {
+    const mainOrigin = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
+    const reqOrigin = req.nextUrl.origin;
+    const allowedAssetOrigins = Array.from(new Set([mainOrigin, "https://play.synthplay.games", reqOrigin])).join(" ");
+    cspHeader = [
+      "sandbox allow-scripts allow-pointer-lock",
+      `default-src ${allowedAssetOrigins} 'unsafe-inline' 'unsafe-eval' data: blob:`,
+      `script-src ${allowedAssetOrigins} 'unsafe-inline' 'unsafe-eval' blob:`,
+      `style-src ${allowedAssetOrigins} 'unsafe-inline'`,
+      `img-src ${allowedAssetOrigins} data: blob:`,
+      `media-src ${allowedAssetOrigins} data: blob:`,
+      "connect-src data: blob:",
+      `frame-ancestors ${allowedAssetOrigins} https://*.synthplay.games http://localhost:3000 http://localhost:3001 http://127.0.0.1:3100 http://127.0.0.1:3101`,
+      "base-uri 'none'",
+      "form-action 'none'"
+    ].join("; ");
+  }
+
   return new NextResponse(data, {
     status: 200,
     headers: {
       "Content-Type": getMimeType(fullPath),
-      "Content-Security-Policy": buildSandboxCspHeader(),
+      "Content-Security-Policy": cspHeader,
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": relPath.endsWith(".html") ? "public, max-age=120" : "public, max-age=86400"

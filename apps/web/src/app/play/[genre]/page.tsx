@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { detectServerLocale } from "@/lib/locale";
+import { safeJsonLd } from "@/lib/safeHtml";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import type { Metadata } from "next";
@@ -9,6 +11,7 @@ import { loadFullStore } from "@synthplay/db";
 export const dynamic = "force-dynamic";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
+const VALID_GENRE_RE = /^[a-z0-9-]{1,40}$/;
 
 function normalizeGenreSlug(cat: string): string {
   return cat.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -24,8 +27,15 @@ export async function generateMetadata({
   params: Promise<{ genre: string }>;
 }): Promise<Metadata> {
   const { genre } = await params;
-  const label = genre === "all" ? "ALL FREE HTML5 & AI" : formatGenreLabel(genre);
-  const canonical = `${BASE_URL}/play/${genre.toLowerCase()}`;
+  const genreSlug = decodeURIComponent(genre).trim().toLowerCase();
+  if (!VALID_GENRE_RE.test(genreSlug)) {
+    return {
+      title: "Category Not Found",
+      robots: { index: false, follow: false }
+    };
+  }
+  const label = genreSlug === "all" ? "ALL FREE HTML5 & AI" : formatGenreLabel(genreSlug);
+  const canonical = `${BASE_URL}/play/${genreSlug}`;
 
   return {
     title: `Free Online ${label} Browser Games (No Download)`,
@@ -54,7 +64,10 @@ export default async function PlayGenreLandingPage({
   params: Promise<{ genre: string }>;
 }) {
   const { genre } = await params;
-  const genreSlug = genre.toLowerCase();
+  const genreSlug = decodeURIComponent(genre).trim().toLowerCase();
+  if (!VALID_GENRE_RE.test(genreSlug)) {
+    notFound();
+  }
   const locale = await detectServerLocale();
   const store = await loadFullStore();
   const published = store.games.filter((g) => g.status === "published");
@@ -101,7 +114,7 @@ export default async function PlayGenreLandingPage({
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <SubpageHeader initialLocale={locale} links={[{ href: "/guides", labelKey: "navGuides", variant: "steel" }, { href: "/", labelKey: "arcadeHome", variant: "volt" }]} />
