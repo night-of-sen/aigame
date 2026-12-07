@@ -57,7 +57,7 @@ export default async function AboutPage() {
             </h2>
             <p style={{ margin: 0 }}>
               Every game uploaded to SYNTHPLAY undergoes automated static security scanning (blocking cookie theft,
-              miners, and path traversal) and runs inside an isolated sandbox domain (<code>*.synthplay-box.cloud</code>)
+              miners, and path traversal) and runs inside an isolated sandbox domain (<code>play.synthplay.games</code>)
               powered by Cloudflare R2 edge delivery. Creators retain 100% ownership of their intellectual property and
               can attach their own direct Ko-fi, Patreon, or PayPal tip links with 0% commission taken by SYNTHPLAY.
             </p>

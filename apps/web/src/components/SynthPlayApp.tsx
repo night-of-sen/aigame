@@ -7,7 +7,7 @@ import { computeDiscoveryScore } from "@/lib/discovery";
 import { COUNTRIES, SUPPORTED_LOCALES, getCountryName, getLocalizedGameTitle, type Locale, t } from "@synthplay/i18n";
 import { arcadeAudio } from "@/lib/arcadeAudio";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
-import { ArcadeShaderBg } from "./ArcadeShaderBg";
+import { sanitizeHttpUrl } from "@/lib/safeHtml";
 import { ScrambleText } from "./ScrambleText";
 import { ArcadeCabinetModal } from "./ArcadeCabinetModal";
 import { StudioView } from "./StudioView";
@@ -47,11 +47,11 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
   const [locale, setLocale] = useState<Locale>(initial.initialLocale || "en");
   const [quality, setQuality] = useState<"ultra" | "balanced" | "lite">("ultra");
   const [sfxOn, setSfxOn] = useState(false);
-  const [fps, setFps] = useState(60);
 
   const [currentUser, setCurrentUser] = useState<AuthUserSummary | null>(initial.currentUser);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [urlNotice, setUrlNotice] = useState<{ type: "error" | "success"; key: string } | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -84,8 +84,6 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
   const [isSyncing, setIsSyncing] = useState(false);
 
   const [heroIdx, setHeroIdx] = useState(0);
-  const [heroSwitching, setHeroSwitching] = useState(false);
-  const [heroOffset, setHeroOffset] = useState({ x: 0, y: 0 });
   const [hoverAccent, setHoverAccent] = useState<string | null>(null);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [activeGame, setActiveGame] = useState<GameRecord | null>(null);
@@ -127,9 +125,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
   const heroGame = featuredList[heroIdx % Math.max(1, featuredList.length)] ?? featuredList[0];
 
   const triggerHeroSwitch = useCallback((nextIdx: number) => {
-    setHeroSwitching(true);
     setHeroIdx(nextIdx);
-    setTimeout(() => setHeroSwitching(false), 380);
   }, []);
 
   const activeGameRef = useRef<GameRecord | null>(null);
@@ -241,6 +237,43 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
     refreshData(country);
   }, [country, catalogFilter, refreshData]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    let urlChanged = false;
+
+    const qParam = params.get("q")?.trim();
+    if (qParam) {
+      setSearchQuery(qParam.slice(0, 80));
+    }
+
+    const authErr = params.get("auth_error")?.trim();
+    if (authErr) {
+      const key =
+        authErr === "account_banned"
+          ? "urlAuthBanned"
+          : authErr === "google_unverified_email"
+            ? "urlAuthUnverified"
+            : "urlAuthFailed";
+      setUrlNotice({ type: "error", key });
+      params.delete("auth_error");
+      urlChanged = true;
+    }
+
+    if (params.get("sponsor_paid") === "1") {
+      setUrlNotice({ type: "success", key: "urlSponsorPaid" });
+      void refreshData("ALL");
+      params.delete("sponsor_paid");
+      urlChanged = true;
+    }
+
+    if (urlChanged) {
+      const qs = params.toString();
+      const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+  }, [refreshData]);
+
   const toggleSfx = () => {
     const next = !sfxOn;
     setSfxOn(next);
@@ -293,14 +326,6 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
     setHoveredCardId(null);
   };
 
-  const handleHeroMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (quality === "lite") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setHeroOffset({ x: -nx * 24, y: -ny * 16 });
-  };
-
   const marqueeSponsors = sponsorSlots.filter((s) => s.placement === "hero_marquee" || s.placement === "hall_diamond");
   const diamondSponsors = sponsorSlots.filter((s) => s.placement === "hall_diamond");
   const goldSponsors = sponsorSlots.filter((s) => s.placement === "hall_gold");
@@ -345,30 +370,30 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                 className={`sp-nav-link ${view === "arcade" ? "active" : ""}`}
                 onClick={() => navigateView("arcade", "DISCOVER")}
               >
-                {locale === "zh-CN" ? "发现游戏" : "Discover"}
+                {t(locale, "navDiscover")}
               </button>
               <a href="/guides" className="sp-nav-link">
-                {locale === "zh-CN" ? "攻略与资讯" : "Guides"}
+                {t(locale, "navGuidesTop")}
               </a>
               <a href="/challenges" className="sp-nav-link">
-                {locale === "zh-CN" ? "挑战赛" : "Challenges"}
+                {t(locale, "navChallenges")}
               </a>
               <a href="/embed-games" className="sp-nav-link">
-                {locale === "zh-CN" ? "免费嵌入" : "Embed"}
+                {t(locale, "navEmbed")}
               </a>
               <button
                 type="button"
                 className={`sp-nav-link ${view === "dashboard" ? "active" : ""}`}
                 onClick={() => navigateView("dashboard", "CREATOR STUDIO")}
               >
-                {locale === "zh-CN" ? "开发者后台" : "Creators"}
+                {t(locale, "navCreators")}
               </button>
               <button
                 type="button"
                 className={`sp-nav-link ${view === "sponsor" ? "active" : ""}`}
                 onClick={() => navigateView("sponsor", "SPONSOR HUB")}
               >
-                {locale === "zh-CN" ? "赞助合作" : "Sponsors"}
+                {t(locale, "navSponsors")}
               </button>
             </nav>
           </div>
@@ -382,7 +407,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               style={{ padding: "8px 14px", fontSize: 12.5, borderColor: "rgba(99,102,241,0.5)", color: "#fff" }}
             >
               <IconUpload size={14} />
-              <span>{locale === "zh-CN" ? "发布游戏" : "Publish Game"}</span>
+              <span>{t(locale, "navPublish")}</span>
             </button>
 
             <select
@@ -421,7 +446,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                     setCurrentUser(null);
                   }}
                 >
-                  <span>{locale === "zh-CN" ? "退出" : "Sign out"}</span>
+                  <span>{t(locale, "navSignOut")}</span>
                 </button>
               </div>
             ) : (
@@ -483,18 +508,23 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                 {t(locale, "navSponsor")}
               </button>
               <a href="/challenges" className="sp-mobile-nav-item" style={{ textDecoration: "none" }}>
-                {locale === "zh-CN" ? "60 秒挑战赛" : "Challenges"}
+                {t(locale, "navChallenges")}
               </a>
-              <a
-                href={process.env.NEXT_PUBLIC_ADMIN_DOMAIN || "http://localhost:3001"}
-                target="_blank"
-                rel="noreferrer"
-                className="sp-mobile-nav-item"
-                style={{ color: "var(--cyan)" }}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {t(locale, "navAdmin")} ↗
+              <a href="/embed-games" className="sp-mobile-nav-item" style={{ textDecoration: "none" }}>
+                {t(locale, "navEmbed")}
               </a>
+              {currentUser && (currentUser.role === "admin" || currentUser.role === "moderator") && (
+                <a
+                  href={process.env.NEXT_PUBLIC_ADMIN_DOMAIN || "http://localhost:3001"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="sp-mobile-nav-item"
+                  style={{ color: "var(--cyan)" }}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {t(locale, "navAdmin")} ↗
+                </a>
+              )}
               {currentUser && (
                 <button
                   type="button"
@@ -506,7 +536,7 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                     setMobileMenuOpen(false);
                   }}
                 >
-                  SIGN OUT (@{currentUser.username})
+                  {t(locale, "navSignOut")} (@{currentUser.username})
                 </button>
               )}
             </div>
@@ -532,14 +562,49 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
                 <option value="balanced">GPU: BALANCED</option>
                 <option value="lite">GPU: LITE</option>
               </select>
-
-              <span style={{ color: "var(--cyan)", fontSize: 11 }}>
-                {activeGame ? "BG PAUSED" : `${fps} FPS`}
-              </span>
             </div>
           </div>
         )}
       </header>
+
+      {urlNotice && (
+        <div className="sp-container" style={{ paddingTop: 14 }}>
+          <div
+            role="status"
+            className="font-mono"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              padding: "11px 16px",
+              borderRadius: 8,
+              border: `1px solid ${urlNotice.type === "error" ? "var(--vermilion)" : "var(--cyan)"}`,
+              background: urlNotice.type === "error" ? "rgba(255,42,60,0.12)" : "rgba(0,240,212,0.10)",
+              color: urlNotice.type === "error" ? "#ff9ba3" : "var(--cyan)",
+              fontSize: 12
+            }}
+          >
+            <span>{t(locale, urlNotice.key)}</span>
+            <button
+              type="button"
+              onClick={() => setUrlNotice(null)}
+              aria-label="Dismiss notice"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "inherit",
+                cursor: "pointer",
+                fontFamily: "inherit",
+                fontSize: 14,
+                padding: "0 4px"
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ACTIVE VIEW ROUTER */}
       {view === "studio" && (
@@ -1282,36 +1347,73 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 20 }}>
-                {diamondSponsors.map((sp) => (
-                  <div
-                    key={sp.id}
-                    className="cab-energy-border"
-                    style={{ padding: 24 }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                      <span className="font-mono" style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, background: "var(--volt)", color: "#07080b", fontWeight: 700 }}>
-                        {sp.badgeLabel}
-                      </span>
-                      <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>[{sp.countryCode}] · {sp.provider.toUpperCase()}</span>
+                {diamondSponsors.map((sp) => {
+                  const safeHref = sanitizeHttpUrl(sp.targetUrl);
+                  const cardInner = (
+                    <>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                        <span className="font-mono" style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, background: "var(--volt)", color: "#07080b", fontWeight: 700 }}>
+                          {sp.badgeLabel}
+                        </span>
+                        <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>[{sp.countryCode}] · {sp.provider.toUpperCase()}</span>
+                      </div>
+                      <div className="font-display" style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{sp.brandName}</div>
+                      <p style={{ fontSize: 13, color: "#cfd5e3", lineHeight: 1.55, margin: "0 0 14px" }}>{sp.tagline}</p>
+                      <span className="font-mono" style={{ fontSize: 11, color: "var(--volt)" }}>OFFICIAL TITLE PARTNER ↗</span>
+                    </>
+                  );
+                  return safeHref ? (
+                    <a
+                      key={sp.id}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cab-energy-border"
+                      style={{ padding: 24, display: "block", textDecoration: "none", color: "inherit" }}
+                    >
+                      {cardInner}
+                    </a>
+                  ) : (
+                    <div key={sp.id} className="cab-energy-border" style={{ padding: 24 }}>
+                      {cardInner}
                     </div>
-                    <div className="font-display" style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{sp.brandName}</div>
-                    <p style={{ fontSize: 13, color: "#cfd5e3", lineHeight: 1.55, margin: "0 0 14px" }}>{sp.tagline}</p>
-                    <span className="font-mono" style={{ fontSize: 11, color: "var(--volt)" }}>OFFICIAL TITLE PARTNER ↗</span>
-                  </div>
-                ))}
+                  );
+                })}
 
-                {goldSponsors.map((sp) => (
-                  <div key={sp.id} className="cab-surface" style={{ padding: 24 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                      <span className="font-mono" style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, background: "rgba(0,240,212,0.14)", border: "1px solid rgba(0,240,212,0.4)", color: "var(--cyan)", fontWeight: 700 }}>
-                        {sp.badgeLabel}
-                      </span>
-                      <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>[{sp.countryCode}] · {sp.provider.toUpperCase()}</span>
+                {goldSponsors.map((sp) => {
+                  const safeHref = sanitizeHttpUrl(sp.targetUrl);
+                  const cardInner = (
+                    <>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                        <span className="font-mono" style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, background: "rgba(0,240,212,0.14)", border: "1px solid rgba(0,240,212,0.4)", color: "var(--cyan)", fontWeight: 700 }}>
+                          {sp.badgeLabel}
+                        </span>
+                        <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>[{sp.countryCode}] · {sp.provider.toUpperCase()}</span>
+                      </div>
+                      <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>{sp.brandName}</div>
+                      <p style={{ fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.55, margin: safeHref ? "0 0 12px" : 0 }}>{sp.tagline}</p>
+                      {safeHref && (
+                        <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>VISIT PARTNER ↗</span>
+                      )}
+                    </>
+                  );
+                  return safeHref ? (
+                    <a
+                      key={sp.id}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cab-surface"
+                      style={{ padding: 24, display: "block", textDecoration: "none", color: "inherit" }}
+                    >
+                      {cardInner}
+                    </a>
+                  ) : (
+                    <div key={sp.id} className="cab-surface" style={{ padding: 24 }}>
+                      {cardInner}
                     </div>
-                    <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>{sp.brandName}</div>
-                    <p style={{ fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.55, margin: 0 }}>{sp.tagline}</p>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {/* Open Commercial Slot CTA */}
                 <div

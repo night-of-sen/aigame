@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import type { GameRecord } from "@synthplay/db";
-import { getLocalizedGameTagline, getLocalizedGameTitle, type Locale } from "@synthplay/i18n";
+import { getLocalizedGameTagline, getLocalizedGameTitle, type Locale, t } from "@synthplay/i18n";
 import { EmbedCodeModal, buildEmbedSnippet, copyTextToClipboard } from "./EmbedCodeModal";
 
 export function EmbedGamesClient({
@@ -39,7 +39,7 @@ export function EmbedGamesClient({
   }, [games, category, query]);
 
   const handleQuickCopy = async (game: GameRecord) => {
-    const snippet = buildEmbedSnippet(game.slug, game.title, "800", "600");
+    const snippet = buildEmbedSnippet(game.slug, game.title, "800", "600", game.creatorName);
     const ok = await copyTextToClipboard(snippet);
     if (ok) {
       setCopiedSlug(game.slug);
@@ -80,7 +80,7 @@ export function EmbedGamesClient({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search embeddable games..."
+          placeholder={t(locale, "embedSearchPlaceholder")}
           className="font-mono"
           style={{
             minWidth: 220,
@@ -154,7 +154,7 @@ export function EmbedGamesClient({
                       color: "var(--volt)"
                     }}
                   >
-                    {game.totalValidPlays.toLocaleString()} PLAYS
+                    {game.totalValidPlays.toLocaleString()} {t(locale, "playsSuffix")}
                   </span>
                 </Link>
 
@@ -187,7 +187,7 @@ export function EmbedGamesClient({
                   className="btn-volt font-mono"
                   style={{ padding: "7px 12px", fontSize: 11, flex: "1 1 auto" }}
                 >
-                  {isCopied ? "✓ COPIED!" : "</> COPY EMBED CODE"}
+                  {isCopied ? t(locale, "embedCopied") : t(locale, "embedCopyCode")}
                 </button>
                 <button
                   type="button"
@@ -199,7 +199,7 @@ export function EmbedGamesClient({
                   SIZE
                 </button>
                 <a
-                  href={`/embed/${game.slug}`}
+                  href={`/embed/${game.slug}${game.creatorName ? `?ref=${encodeURIComponent(game.creatorName)}&src=embed` : ""}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-steel font-mono"
@@ -242,6 +242,7 @@ export function EmbedGamesClient({
         <EmbedCodeModal
           slug={modalGame.slug}
           title={modalGame.title}
+          creatorName={modalGame.creatorName}
           onClose={() => setModalGame(null)}
         />
       )}

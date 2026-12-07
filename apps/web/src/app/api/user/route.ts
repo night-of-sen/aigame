@@ -93,16 +93,21 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const targetId = session.sub;
 
+    const linksInput =
+      body.creatorTipLinks && typeof body.creatorTipLinks === "object"
+        ? (body.creatorTipLinks as Record<string, unknown>)
+        : null;
+    const prevLinks = existing.creatorTipLinks || {};
+
     const updated = await updateUserRecord(targetId, {
       countryCode: typeof body.countryCode === "string" ? body.countryCode.toUpperCase().slice(0, 4) : undefined,
-      creatorTipLinks:
-        body.creatorTipLinks && typeof body.creatorTipLinks === "object"
-          ? {
-              kofi: sanitizeHttpUrl(body.creatorTipLinks.kofi),
-              patreon: sanitizeHttpUrl(body.creatorTipLinks.patreon),
-              paypalMe: sanitizeHttpUrl(body.creatorTipLinks.paypalMe)
-            }
-          : undefined
+      creatorTipLinks: linksInput
+        ? {
+            kofi: "kofi" in linksInput ? sanitizeHttpUrl(linksInput.kofi) : prevLinks.kofi,
+            patreon: "patreon" in linksInput ? sanitizeHttpUrl(linksInput.patreon) : prevLinks.patreon,
+            paypalMe: "paypalMe" in linksInput ? sanitizeHttpUrl(linksInput.paypalMe) : prevLinks.paypalMe
+          }
+        : undefined
     });
 
     if (!updated) {

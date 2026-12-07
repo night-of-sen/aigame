@@ -108,25 +108,35 @@ export function AdminConsole({
   };
 
   const runAction = async (payload: Record<string, unknown>, message: string): Promise<boolean> => {
-    const res = await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (res.status === 401) {
-      window.location.reload();
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) {
+        window.location.reload();
+        return false;
+      }
+      const updated = await res.json().catch(() => ({}));
+      if (res.ok && updated.store) {
+        setData((prev) => ({
+          ...prev,
+          ...updated.store,
+          ...(Array.isArray(updated.countryPower) ? { countryPower: updated.countryPower } : {})
+        }));
+        setToast(message);
+        setTimeout(() => setToast(null), 4000);
+        return true;
+      }
+      setToast(`ERROR: ${updated.error || "Action failed"}`);
+      setTimeout(() => setToast(null), 4500);
+      return false;
+    } catch {
+      setToast("ERROR: Network request failed");
+      setTimeout(() => setToast(null), 4500);
       return false;
     }
-    const updated = await res.json();
-    if (res.ok) {
-      setData((prev) => ({ ...prev, ...updated.store }));
-      setToast(message);
-      setTimeout(() => setToast(null), 4000);
-      return true;
-    }
-    setToast(`ERROR: ${updated.error || "Action failed"}`);
-    setTimeout(() => setToast(null), 4500);
-    return false;
   };
 
   const pendingGames = data.games.filter((g) => g.status === "pending_review");
@@ -144,11 +154,18 @@ export function AdminConsole({
   });
 
   const exportCsv = () => {
+    const escapeCsvCell = (val: unknown): string => {
+      const s = String(val ?? "");
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const header = "OrderID,Payer,Country,Provider,Tier,AmountUSD,Status,CreatedAt";
-    const rows = data.sponsorOrders.map(
-      (o) => `${o.id},"${o.payerName}",${o.payerCountry},${o.provider},${o.tier},${o.amountUsd},${o.status},${o.createdAt}`
+    const rows = data.sponsorOrders.map((o) =>
+      [o.id, o.payerName, o.payerCountry, o.provider, o.tier, o.amountUsd, o.status, o.createdAt]
+        .map(escapeCsvCell)
+        .join(",")
     );
-    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -1161,8 +1178,8 @@ export function AdminConsole({
                       key={r.channel}
                       style={{
                         padding: "4px 10px",
-                        border: `1px solid ${r.status === "PUBLISHED" ? "var(--cyan)" : "var(--red)"}`,
-                        color: r.status === "PUBLISHED" ? "var(--cyan)" : "var(--red)"
+                        border: `1px solid ${r.status.startsWith("PUBLISHED") ? "var(--cyan)" : "var(--red)"}`,
+                        color: r.status.startsWith("PUBLISHED") ? "var(--cyan)" : "var(--red)"
                       }}
                     >
                       {r.channel}: {r.status}

@@ -7,7 +7,7 @@ import {
   S3Client
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { unzipSync } from "fflate";
+import { unzipSync, type UnzipFileInfo } from "fflate";
 import {
   SANDBOX_LIMITS,
   scanHtmlSubmission,
@@ -171,15 +171,19 @@ export interface ZipPublishResult {
  * Normalizes a single top-level directory inside a ZIP (e.g., `my-game/index.html` -> `index.html`)
  * and removes macOS `__MACOSX/` metadata files.
  */
-function normalizeExtractedEntries(raw: Record<string, Uint8Array>): Array<{ path: string; data: Uint8Array }> {
-  const cleaned: Array<{ path: string; data: Uint8Array }> = [];
+class ZipGuardError extends Error {}
+
+function normalizeExtractedEntries(
+  raw: Record<string, Uint8Array>
+): Array<{ path: string; rawPath: string; data: Uint8Array }> {
+  const cleaned: Array<{ path: string; rawPath: string; data: Uint8Array }> = [];
   for (const [rawPath, data] of Object.entries(raw)) {
     const normalized = rawPath.replace(/\\/g, "/").replace(/^\/+/, "");
     if (!normalized || normalized.endsWith("/")) continue;
     if (normalized.startsWith("__MACOSX/") || normalized.endsWith("/.DS_Store") || normalized === ".DS_Store") {
       continue;
     }
-    cleaned.push({ path: normalized, data });
+    cleaned.push({ path: normalized, rawPath: normalized, data });
   }
 
   // If every file shares a single common root folder and there is no root index.html, unwrap it
@@ -191,6 +195,7 @@ function normalizeExtractedEntries(raw: Record<string, Uint8Array>): Array<{ pat
       if (prefix !== "/") {
         return cleaned.map((e) => ({
           path: e.path.startsWith(prefix) ? e.path.slice(prefix.length) : e.path,
+          rawPath: e.rawPath,
           data: e.data
         }));
       }
@@ -226,10 +231,64 @@ export async function processAndPublishZipBundle(params: {
     };
   }
 
+  let entryCount = 0;
+  let projectedUncompressedBytes = 0;
+  const compressedSizeMap = new Map<string, number>();
+
   let rawFiles: Record<string, Uint8Array>;
   try {
-    rawFiles = unzipSync(params.zipBytes);
-  } catch {
+    rawFiles = unzipSync(params.zipBytes, {
+      filter(file: UnzipFileInfo) {
+        const normalized = file.name.replace(/\\/g, "/").replace(/^\/+/, "");
+        if (
+          !normalized ||
+          normalized.endsWith("/") ||
+          normalized.startsWith("__MACOSX/") ||
+          normalized.endsWith("/.DS_Store") ||
+          normalized === ".DS_Store"
+        ) {
+          return false;
+        }
+        entryCount += 1;
+        if (entryCount > SANDBOX_LIMITS.maxZipFiles) {
+          throw new ZipGuardError(`ZIP exceeds ${SANDBOX_LIMITS.maxZipFiles} file limit.`);
+        }
+        const rawUncompressed = Number.isFinite(file.originalSize) ? Math.max(0, file.originalSize) : 0;
+        const rawCompressed = Number.isFinite(file.size) ? Math.max(0, file.size) : 0;
+        if (rawUncompressed > SANDBOX_LIMITS.maxZipUncompressedBytes) {
+          throw new ZipGuardError("ZIP entry exceeds 250MB uncompressed limit.");
+        }
+        projectedUncompressedBytes += rawUncompressed;
+        if (projectedUncompressedBytes > SANDBOX_LIMITS.maxZipUncompressedBytes) {
+          throw new ZipGuardError("ZIP exceeds 250MB total uncompressed limit.");
+        }
+        if (
+          rawUncompressed > 64 * 1024 &&
+          (rawCompressed === 0 || rawUncompressed / rawCompressed > SANDBOX_LIMITS.maxCompressionRatio)
+        ) {
+          throw new ZipGuardError("ZIP compression ratio exceeds safety limit (possible ZIP bomb).");
+        }
+        compressedSizeMap.set(normalized, Math.max(1, rawCompressed));
+        return true;
+      }
+    });
+  } catch (err) {
+    if (err instanceof ZipGuardError) {
+      return {
+        ok: false,
+        error: err.message,
+        fileCount: entryCount,
+        totalBytes: projectedUncompressedBytes,
+        scanReport: {
+          verdict: "BLOCKED",
+          score: 0,
+          byteSize: params.zipBytes.byteLength,
+          findings: [{ severity: "critical", rule: "ZIP_BOMB_GUARD", message: err.message }],
+          externalHosts: [],
+          scannedAt: new Date().toISOString()
+        }
+      };
+    }
     return {
       ok: false,
       error: "Invalid or corrupted ZIP archive.",
@@ -250,7 +309,7 @@ export async function processAndPublishZipBundle(params: {
   const compressedPerEntry = Math.max(1, Math.floor(params.zipBytes.byteLength / Math.max(1, entries.length)));
   const manifest: ZipManifestEntry[] = entries.map((e) => ({
     path: e.path,
-    compressedBytes: compressedPerEntry,
+    compressedBytes: compressedSizeMap.get(e.rawPath) ?? compressedPerEntry,
     uncompressedBytes: e.data.byteLength
   }));
 

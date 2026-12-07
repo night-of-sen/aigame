@@ -25,7 +25,9 @@ export function DashboardView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [kofi, setKofi] = useState("");
   const [patreon, setPatreon] = useState("");
+  const [paypalMe, setPaypalMe] = useState("");
   const [country, setCountry] = useState("CN");
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -45,6 +47,7 @@ export function DashboardView({
         setMyInvite(isAuthed ? d.myInvite || null : null);
         setKofi(d.user?.creatorTipLinks?.kofi || "");
         setPatreon(d.user?.creatorTipLinks?.patreon || "");
+        setPaypalMe(d.user?.creatorTipLinks?.paypalMe || "");
         setCountry(d.user?.countryCode || "CN");
       })
       .catch(() => {
@@ -64,23 +67,31 @@ export function DashboardView({
   };
 
   const saveSettings = async () => {
+    if (saving) return;
+    setSaving(true);
     setSaved(false);
     setSaveError(null);
-    const res = await fetch("/api/user", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        countryCode: country,
-        creatorTipLinks: { kofi, patreon }
-      })
-    });
-    if (res.ok) {
-      const d = await res.json();
-      setUser(d.user);
-      setSaved(true);
-    } else {
-      const errData = await res.json().catch(() => ({}));
-      setSaveError(errData.error || "Authentication required.");
+    try {
+      const res = await fetch("/api/user", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          countryCode: country,
+          creatorTipLinks: { kofi, patreon, paypalMe }
+        })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setUser(d.user);
+        setSaved(true);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setSaveError(errData.error || "Authentication required.");
+      }
+    } catch {
+      setSaveError("Network error while saving settings.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -272,8 +283,14 @@ export function DashboardView({
             <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>PATREON URL (DIRECT TO PAYONEER)</div>
             <input className="sp-input" value={patreon} onChange={(e) => setPatreon(e.target.value)} />
           </label>
+          <label>
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>PAYPAL.ME URL (OPTIONAL · 0% CUT)</div>
+            <input className="sp-input" value={paypalMe} onChange={(e) => setPaypalMe(e.target.value)} placeholder="https://paypal.me/yourname" />
+          </label>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <button type="button" className="btn-volt" onClick={saveSettings}>SAVE SETTINGS</button>
+            <button type="button" className="btn-volt" onClick={saveSettings} disabled={saving}>
+              {saving ? "SAVING..." : "SAVE SETTINGS"}
+            </button>
             {saved && <span className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>SAVED TO STORE</span>}
             {saveError && <span className="font-mono" style={{ fontSize: 12, color: "var(--vermilion)" }}>{saveError}</span>}
           </div>

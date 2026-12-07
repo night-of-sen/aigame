@@ -67,7 +67,7 @@ export default async function TermsOfServicePage() {
               <li>
                 You retain ownership of the games you upload and grant SYNTHPLAY a non-exclusive, worldwide, royalty-free
                 license to host, sandbox, preview, and distribute your game on <code>synthplay.games</code> and{" "}
-                <code>synthplay-box.cloud</code>.
+                <code>play.synthplay.games</code>.
               </li>
               <li>
                 You must not upload malware, cryptominers, phishing forms, unauthorized credential harvesters,

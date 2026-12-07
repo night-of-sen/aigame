@@ -25,7 +25,7 @@ const PLATFORM_FAQS = [
   },
   {
     q: "How does SYNTHPLAY keep browser games safe for players?",
-    a: "Every community-submitted game is scanned before publication and executed inside an isolated cross-origin sandbox (*.synthplay-box.cloud) with strict Content Security Policy and iframe sandboxing, preventing game scripts from accessing player sessions or cookies on synthplay.games."
+    a: "Every community-submitted game is scanned before publication and executed inside an isolated cross-origin sandbox (play.synthplay.games) with strict Content Security Policy and iframe sandboxing, preventing game scripts from accessing player sessions or cookies on synthplay.games."
   },
   {
     q: "Do SYNTHPLAY games support mobile phones, iPads, leaderboards, and cloud saves?",

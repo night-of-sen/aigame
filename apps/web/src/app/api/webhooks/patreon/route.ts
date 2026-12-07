@@ -22,9 +22,16 @@ export async function POST(req: NextRequest) {
 
     const payload = JSON.parse(rawBody);
     const attrs = payload?.data?.attributes || {};
+    if (attrs.patron_status && attrs.patron_status !== "active_patron") {
+      return NextResponse.json({ received: true, ignored: attrs.patron_status });
+    }
     const pledgeCents = Number(attrs.currently_entitled_amount_cents ?? attrs.pledge_amount_cents ?? 500);
     const amountUsd = Math.max(1, Math.round(pledgeCents / 100));
-    const externalRef = `patreon:${payload?.data?.id || Date.now()}:${pledgeCents}`;
+    const chargeStamp =
+      (typeof attrs.last_charge_date === "string" && attrs.last_charge_date.slice(0, 7)) ||
+      new Date().toISOString().slice(0, 7);
+    const memberId = String(payload?.data?.id || Date.now());
+    const externalRef = `patreon:${memberId}:${chargeStamp}:${pledgeCents}`;
 
     const result = await fulfillPaidWebhookOrder({
       externalRef,

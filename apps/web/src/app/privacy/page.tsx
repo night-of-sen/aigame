@@ -90,7 +90,7 @@ export default async function PrivacyPolicyPage() {
             </h2>
             <p style={{ margin: 0 }}>
               User-uploaded HTML5 games run inside sandboxed iframes served from an isolated domain (
-              <code>synthplay-box.cloud</code>) so third-party game scripts cannot access your{" "}
+              <code>play.synthplay.games</code>) so third-party game scripts cannot access your{" "}
               <code>synthplay.games</code> session cookies. Optional third-party community support platforms (such as
               Ko-fi, Patreon, and PayPal), affiliate tool links, and advertising partners (such as Google AdSense, which
               may use cookies to serve relevant ads) operate under their own privacy policies.

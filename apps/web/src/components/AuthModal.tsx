@@ -40,6 +40,7 @@ export function AuthModal({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,12 +58,16 @@ export function AuthModal({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Authentication failed.");
+        setTurnstileToken("");
+        setTurnstileResetKey((k) => k + 1);
       } else {
         onSuccess(data.user);
         onClose();
       }
     } catch {
       setError("Network error while authenticating.");
+      setTurnstileToken("");
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -138,7 +143,7 @@ export function AuthModal({
             type="button"
             className={`country-btn ${mode === "login" ? "active" : ""}`}
             style={{ justifyContent: "center" }}
-            onClick={() => { setMode("login"); setError(null); }}
+            onClick={() => { setMode("login"); setError(null); setTurnstileToken(""); setTurnstileResetKey((k) => k + 1); }}
           >
             {t(locale, "authTabLogin")}
           </button>
@@ -146,7 +151,7 @@ export function AuthModal({
             type="button"
             className={`country-btn ${mode === "register" ? "active" : ""}`}
             style={{ justifyContent: "center" }}
-            onClick={() => { setMode("register"); setError(null); }}
+            onClick={() => { setMode("register"); setError(null); setTurnstileToken(""); setTurnstileResetKey((k) => k + 1); }}
           >
             {t(locale, "authTabRegister")}
           </button>
@@ -160,11 +165,11 @@ export function AuthModal({
             </div>
             <input
               className="sp-input"
-              type="email"
+              type={mode === "register" ? "email" : "text"}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={mode === "register" ? "you@example.com" : "you@example.com or username"}
             />
           </label>
 
@@ -188,7 +193,7 @@ export function AuthModal({
               <div style={{ fontSize: 11.5, color: "var(--ink-muted)", lineHeight: 1.45 }}>
                 {t(locale, "authAutoHint")}
               </div>
-              <TurnstileWidget onToken={setTurnstileToken} />
+              <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
             </>
           )}
 
