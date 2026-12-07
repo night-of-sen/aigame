@@ -756,6 +756,21 @@ async function ensurePgReady(): Promise<boolean> {
         await sql`INSERT INTO sp_meta (key, value_int) VALUES ('prep_archive_crashing_quakedrome_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
       }
 
+      const qaFaultyFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'qa_archive_faulty_games_v1'`;
+      if (qaFaultyFlag.length === 0) {
+        await sql`UPDATE sp_games SET status = 'draft' WHERE id IN ('gm-016', 'gm-018')`;
+        const seed = getDefaultStoreSnapshot();
+        const deepGarden = seed.games.find((g) => g.id === "gm-050");
+        if (deepGarden?.submissionMeta) {
+          await sql`
+            UPDATE sp_games
+            SET submission_meta = ${sql.json(deepGarden.submissionMeta as unknown as postgres.JSONValue)}
+            WHERE id = 'gm-050'
+          `;
+        }
+        await sql`INSERT INTO sp_meta (key, value_int) VALUES ('qa_archive_faulty_games_v1', 1) ON CONFLICT (key) DO UPDATE SET value_int = 1`;
+      }
+
       // Curation pass: upgrade gm-015 to 3D Volumetric Shell-Fur & archive low-visual prototype games to draft
       const curateFlag = await sql<{ value_int: number }[]>`SELECT value_int FROM sp_meta WHERE key = 'curate_3d_fur_and_archive_prototypes_v1'`;
       if (curateFlag.length === 0) {
@@ -829,6 +844,45 @@ export async function getStorageEngineInfo(): Promise<{ pg: boolean; redis: bool
   return { pg, redis: redisOk };
 }
 
+function mapGameRow(g: Record<string, unknown>): GameRecord {
+  return {
+    id: String(g.id),
+    slug: String(g.slug),
+    title: String(g.title),
+    titleZh: String(g.title_zh),
+    tagline: String(g.tagline),
+    taglineZh: String(g.tagline_zh),
+    translations: (g.translations && typeof g.translations === "object"
+      ? g.translations
+      : undefined) as Record<string, GameTranslationEntry> | undefined,
+    creatorId: String(g.creator_id),
+    creatorName: String(g.creator_name),
+    creatorCountryCode: String(g.creator_country_code),
+    playType: g.play_type as GameRecord["playType"],
+    category: String(g.category),
+    isAiCreated: Boolean(g.is_ai_created),
+    aiTools: Array.isArray(g.ai_tools) ? g.ai_tools.map(String) : [],
+    aiPromptNote: String(g.ai_prompt_note || ""),
+    coverImage: String(g.cover_image),
+    accentColor: String(g.accent_color || "#F3FF00"),
+    status: g.status as GameRecord["status"],
+    totalValidPlays: Number(g.total_valid_plays || 0),
+    plays24h: Number(g.plays_24h || 0),
+    rating: Number(g.rating || 4.8),
+    countryPlays: (g.country_plays || {}) as Record<string, number>,
+    sandboxHtml: g.sandbox_html ? String(g.sandbox_html) : undefined,
+    sandboxUrl: g.sandbox_url ? String(g.sandbox_url) : undefined,
+    securityScore: Number(g.security_score || 95),
+    securityVerdict: (g.security_verdict || "SAFE") as GameRecord["securityVerdict"],
+    creatorTipUrl: g.creator_tip_url ? String(g.creator_tip_url) : undefined,
+    submissionMeta:
+      g.submission_meta && typeof g.submission_meta === "object" && Object.keys(g.submission_meta as object).length > 0
+        ? (g.submission_meta as GameRecord["submissionMeta"])
+        : undefined,
+    publishedAt: new Date(String(g.published_at)).toISOString()
+  };
+}
+
 export async function loadFullStore(): Promise<SynthPlayStore> {
   const ok = await ensurePgReady();
   const sql = getSql();
@@ -866,42 +920,7 @@ export async function loadFullStore(): Promise<SynthPlayStore> {
       totalPlaysEarned: Number(u.total_plays_earned || 0),
       createdAt: new Date(u.created_at).toISOString()
     })),
-    games: gamesRows.map((g) => ({
-      id: String(g.id),
-      slug: String(g.slug),
-      title: String(g.title),
-      titleZh: String(g.title_zh),
-      tagline: String(g.tagline),
-      taglineZh: String(g.tagline_zh),
-      translations: (g.translations && typeof g.translations === "object"
-        ? g.translations
-        : undefined) as Record<string, GameTranslationEntry> | undefined,
-      creatorId: String(g.creator_id),
-      creatorName: String(g.creator_name),
-      creatorCountryCode: String(g.creator_country_code),
-      playType: g.play_type as GameRecord["playType"],
-      category: String(g.category),
-      isAiCreated: Boolean(g.is_ai_created),
-      aiTools: Array.isArray(g.ai_tools) ? g.ai_tools.map(String) : [],
-      aiPromptNote: String(g.ai_prompt_note || ""),
-      coverImage: String(g.cover_image),
-      accentColor: String(g.accent_color || "#F3FF00"),
-      status: g.status as GameRecord["status"],
-      totalValidPlays: Number(g.total_valid_plays || 0),
-      plays24h: Number(g.plays_24h || 0),
-      rating: Number(g.rating || 4.8),
-      countryPlays: (g.country_plays || {}) as Record<string, number>,
-      sandboxHtml: g.sandbox_html ? String(g.sandbox_html) : undefined,
-      sandboxUrl: g.sandbox_url ? String(g.sandbox_url) : undefined,
-      securityScore: Number(g.security_score || 95),
-      securityVerdict: (g.security_verdict || "SAFE") as GameRecord["securityVerdict"],
-      creatorTipUrl: g.creator_tip_url ? String(g.creator_tip_url) : undefined,
-      submissionMeta:
-        g.submission_meta && typeof g.submission_meta === "object" && Object.keys(g.submission_meta as object).length > 0
-          ? (g.submission_meta as GameRecord["submissionMeta"])
-          : undefined,
-      publishedAt: new Date(g.published_at).toISOString()
-    })),
+    games: gamesRows.map((g) => mapGameRow(g as unknown as Record<string, unknown>)),
     reviews: reviewsRows.map((r) => ({
       id: String(r.id),
       gameId: String(r.game_id),
@@ -1140,21 +1159,23 @@ export async function incrementGamePlay(gameId: string, playerCountry: string): 
     return g;
   }
 
-  const store = await loadFullStore();
-  const g = store.games.find((x) => x.id === gameId);
-  if (!g) return null;
-  const nextTotal = g.totalValidPlays + 1;
-  const next24h = g.plays24h + 1;
-  const nextCountryPlays = { ...g.countryPlays, [playerCountry]: (g.countryPlays[playerCountry] ?? 0) + 1 };
-  await sql`
+  const rows = await sql<Record<string, unknown>[]>`
     UPDATE sp_games
-    SET total_valid_plays = ${nextTotal},
-        plays_24h = ${next24h},
-        country_plays = ${sql.json(nextCountryPlays)}
+    SET total_valid_plays = total_valid_plays + 1,
+        plays_24h = plays_24h + 1,
+        country_plays = jsonb_set(
+          COALESCE(country_plays, '{}'::jsonb),
+          ARRAY[${playerCountry}],
+          to_jsonb(COALESCE((country_plays->>${playerCountry})::int, 0) + 1),
+          true
+        )
     WHERE id = ${gameId}
+    RETURNING *
   `;
-  await recordPlayInRedis(gameId, playerCountry, g.creatorCountryCode);
-  return { ...g, totalValidPlays: nextTotal, plays24h: next24h, countryPlays: nextCountryPlays };
+  if (rows.length === 0) return null;
+  const updated = mapGameRow(rows[0]);
+  await recordPlayInRedis(gameId, playerCountry, updated.creatorCountryCode);
+  return updated;
 }
 
 export async function addReviewRecord(review: ReviewRecord): Promise<ReviewRecord> {
@@ -1289,28 +1310,48 @@ export async function submitGameScore(record: ScoreRecord): Promise<{ saved: boo
   const ok = await ensurePgReady();
   const sql = getSql();
 
-  const redis = getRedis();
-  if (redis) {
+  const syncRedisScore = async () => {
+    const redis = getRedis();
+    if (!redis) return;
     try {
       if (redis.status === "wait") await redis.connect();
       await redis.zadd(`scores:game:${record.gameId}`, "GT", cleanScore, `${record.playerName}|${record.countryCode}`);
     } catch {
       // Best-effort cache sync
     }
-  }
+  };
 
   if (!ok || !sql) {
     const store = readStore();
     const list = store.scores || [];
-    const existing = list.find(
-      (s) => s.gameId === record.gameId && s.playerName.toLowerCase() === record.playerName.toLowerCase()
-    );
+    if (!record.userId) {
+      const ownedByRegisteredUser = store.users.some(
+        (u) => u.username.toLowerCase() === record.playerName.toLowerCase()
+      );
+      const existingOwnedRow = list.some(
+        (s) => s.gameId === record.gameId && Boolean(s.userId) && s.playerName.toLowerCase() === record.playerName.toLowerCase()
+      );
+      if (ownedByRegisteredUser || existingOwnedRow) {
+        return { saved: false, personalBest: 0 };
+      }
+    }
+
+    const existing = record.userId
+      ? list.find((s) => s.gameId === record.gameId && s.userId === record.userId)
+      : list.find(
+          (s) =>
+            s.gameId === record.gameId &&
+            !s.userId &&
+            s.playerName.toLowerCase() === record.playerName.toLowerCase()
+        );
     if (existing) {
       if (cleanScore > existing.score) {
         existing.score = cleanScore;
+        existing.countryCode = record.countryCode;
         existing.createdAt = record.createdAt;
         store.scores = list;
         writeStore(store);
+        await syncRedisScore();
         return { saved: true, personalBest: cleanScore };
       }
       return { saved: false, personalBest: existing.score };
@@ -1318,32 +1359,64 @@ export async function submitGameScore(record: ScoreRecord): Promise<{ saved: boo
     list.push({ ...record, score: cleanScore });
     store.scores = list;
     writeStore(store);
+    await syncRedisScore();
     return { saved: true, personalBest: cleanScore };
   }
 
-  const existing = await sql<{ id: string; score: string }[]>`
-    SELECT id, score::text AS score FROM sp_scores
-    WHERE game_id = ${record.gameId} AND LOWER(player_name) = LOWER(${record.playerName})
-    LIMIT 1
-  `;
-
-  if (existing.length > 0) {
-    const prev = Number(existing[0].score || 0);
-    if (cleanScore > prev) {
-      await sql`
-        UPDATE sp_scores
-        SET score = ${cleanScore}, country_code = ${record.countryCode}, created_at = ${record.createdAt}
-        WHERE id = ${existing[0].id}
-      `;
-      return { saved: true, personalBest: cleanScore };
+  if (record.userId) {
+    const existing = await sql<{ id: string; score: string }[]>`
+      SELECT id, score::text AS score FROM sp_scores
+      WHERE game_id = ${record.gameId} AND user_id = ${record.userId}
+      LIMIT 1
+    `;
+    if (existing.length > 0) {
+      const prev = Number(existing[0].score || 0);
+      if (cleanScore > prev) {
+        await sql`
+          UPDATE sp_scores
+          SET score = ${cleanScore}, player_name = ${record.playerName}, country_code = ${record.countryCode}, created_at = ${record.createdAt}
+          WHERE id = ${existing[0].id}
+        `;
+        await syncRedisScore();
+        return { saved: true, personalBest: cleanScore };
+      }
+      return { saved: false, personalBest: prev };
     }
-    return { saved: false, personalBest: prev };
+  } else {
+    const registeredOwners = await sql<{ id: string }[]>`
+      SELECT id FROM sp_users WHERE LOWER(username) = LOWER(${record.playerName}) LIMIT 1
+    `;
+    if (registeredOwners.length > 0) {
+      return { saved: false, personalBest: 0 };
+    }
+    const existing = await sql<{ id: string; score: string; user_id: string | null }[]>`
+      SELECT id, score::text AS score, user_id FROM sp_scores
+      WHERE game_id = ${record.gameId} AND LOWER(player_name) = LOWER(${record.playerName})
+      LIMIT 1
+    `;
+    if (existing.length > 0) {
+      if (existing[0].user_id) {
+        return { saved: false, personalBest: 0 };
+      }
+      const prev = Number(existing[0].score || 0);
+      if (cleanScore > prev) {
+        await sql`
+          UPDATE sp_scores
+          SET score = ${cleanScore}, country_code = ${record.countryCode}, created_at = ${record.createdAt}
+          WHERE id = ${existing[0].id}
+        `;
+        await syncRedisScore();
+        return { saved: true, personalBest: cleanScore };
+      }
+      return { saved: false, personalBest: prev };
+    }
   }
 
   await sql`
     INSERT INTO sp_scores (id, game_id, user_id, player_name, country_code, score, created_at)
     VALUES (${record.id}, ${record.gameId}, ${record.userId ?? null}, ${record.playerName}, ${record.countryCode}, ${cleanScore}, ${record.createdAt})
   `;
+  await syncRedisScore();
   return { saved: true, personalBest: cleanScore };
 }
 

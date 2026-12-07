@@ -24,7 +24,8 @@ export async function POST(req: NextRequest) {
       username: "Admin",
       email,
       role: "admin",
-      countryCode: "CN"
+      countryCode: "CN",
+      scope: "admin"
     });
 
     await appendAuditLog({

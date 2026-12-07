@@ -1,8 +1,16 @@
 import React from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getGameHighScores, loadFullStore } from "@synthplay/db";
+import {
+  ADMIN_SESSION_COOKIE,
+  USER_SESSION_COOKIE,
+  getGameHighScores,
+  loadFullStore,
+  verifySessionToken
+} from "@synthplay/db";
 import { detectServerLocale } from "@/lib/locale";
+import { safeJsonLd } from "@/lib/safeHtml";
 import { GameDetailClient } from "@/components/GameDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +25,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const store = await loadFullStore();
   const game = store.games.find((g) => g.slug === slug || g.id === slug);
-  if (!game) return { title: "Game Not Found" };
+  if (!game || game.status !== "published") {
+    return {
+      title: "Game Not Found",
+      robots: { index: false, follow: false }
+    };
+  }
 
   const canonical = `${BASE_URL}/games/${game.slug}`;
   const ogCardUrl = `${BASE_URL}/games/${game.slug}/opengraph-image`;
@@ -65,9 +78,26 @@ export default async function GameDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [store, initialLocale] = await Promise.all([loadFullStore(), detectServerLocale()]);
+  const [store, initialLocale, cookieStore] = await Promise.all([
+    loadFullStore(),
+    detectServerLocale(),
+    cookies()
+  ]);
   const game = store.games.find((g) => g.slug === slug || g.id === slug);
   if (!game) notFound();
+
+  if (game.status !== "published") {
+    const adminSession = verifySessionToken(cookieStore.get(ADMIN_SESSION_COOKIE)?.value, "admin");
+    const userSession = verifySessionToken(cookieStore.get(USER_SESSION_COOKIE)?.value, "user");
+    const isStaff = Boolean(
+      (adminSession && (adminSession.role === "admin" || adminSession.role === "moderator")) ||
+        (userSession && (userSession.role === "admin" || userSession.role === "moderator"))
+    );
+    const isOwner = Boolean(userSession && userSession.sub === game.creatorId);
+    if (!isStaff && !isOwner) {
+      notFound();
+    }
+  }
 
   const reviews = store.reviews.filter((r) => r.gameId === game.id);
   const canonical = `${BASE_URL}/games/${game.slug}`;
@@ -142,7 +172,7 @@ export default async function GameDetailPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <GameDetailClient
         game={game}

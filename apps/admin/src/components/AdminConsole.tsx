@@ -505,7 +505,14 @@ export function AdminConsole({
                       {resolvedInspectUrl ? (
                         <iframe
                           title={inspectGame.title}
-                          sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+                          sandbox={
+                            resolvedInspectUrl.startsWith("/arcade/") ||
+                            (resolvedInspectUrl.startsWith("https://") &&
+                              typeof window !== "undefined" &&
+                              !resolvedInspectUrl.startsWith(window.location.origin + "/"))
+                              ? "allow-scripts allow-same-origin allow-pointer-lock"
+                              : "allow-scripts allow-pointer-lock"
+                          }
                           allow="fullscreen; pointer-lock; autoplay"
                           src={resolvedInspectUrl}
                           style={{ width: "100%", height: 340, border: "1px solid var(--line-strong)", background: "#000" }}

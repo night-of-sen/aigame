@@ -15,8 +15,16 @@ import {
   type CreatorSubmissionMeta,
   type GameStatus,
   type GameTranslationEntry,
+  type SynthPlayStore,
   type UserStatus
 } from "@synthplay/db";
+
+function sanitizeStoreForAdmin(store: SynthPlayStore): SynthPlayStore {
+  return {
+    ...store,
+    users: store.users.map(({ passwordHash: _omit, ...u }) => u)
+  };
+}
 
 function clampScore(val: unknown, max: number, fallback = 0): number {
   const n = Number(val);
@@ -26,7 +34,7 @@ function clampScore(val: unknown, max: number, fallback = 0): number {
 
 function requireAdmin(req: NextRequest) {
   const token = req.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  const session = verifySessionToken(token);
+  const session = verifySessionToken(token, "admin");
   if (!session || (session.role !== "admin" && session.role !== "moderator")) {
     return null;
   }
@@ -40,7 +48,7 @@ export async function GET(req: NextRequest) {
   }
   const [store, invites] = await Promise.all([loadFullStore(), listAllInvites()]);
   return NextResponse.json({
-    ...store,
+    ...sanitizeStoreForAdmin(store),
     invites,
     countryPower: computeCountryPowerRankings(store.games)
   });
@@ -60,7 +68,7 @@ export async function POST(req: NextRequest) {
       const updated = await updateGameStatus(String(body.gameId || ""), body.status as GameStatus);
       if (!updated) return NextResponse.json({ error: "Game not found" }, { status: 404 });
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: `GAME_${String(body.status).toUpperCase()}`,
         target: `${updated.id} (${updated.title})`,
@@ -68,7 +76,7 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store });
+      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
     }
 
     if (action === "REVIEW_GAME") {
@@ -154,7 +162,7 @@ export async function POST(req: NextRequest) {
       const poolLabel = verdict === "approved" ? (featuredInPool ? "POOL" : "NO_POOL(<60)") : nextStatus.toUpperCase();
       const reasonSummary = redlineClause || rejectionReason || (notes ? `Notes: ${notes}` : "Playtest passed");
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: `GAME_REVIEW_${verdict.toUpperCase()}`,
         target: `${updated.id} (${updated.title})`,
@@ -163,7 +171,7 @@ export async function POST(req: NextRequest) {
       });
 
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store });
+      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
     }
 
     if (action === "UPDATE_USER") {
@@ -174,7 +182,7 @@ export async function POST(req: NextRequest) {
       });
       if (!updated) return NextResponse.json({ error: "User not found" }, { status: 404 });
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: "USER_UPDATED",
         target: `${updated.id} (@${updated.username})`,
@@ -182,14 +190,14 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store });
+      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
     }
 
     if (action === "TOGGLE_SPONSOR_SLOT") {
       const updated = await toggleSponsorSlotRecord(String(body.slotId || ""));
       if (!updated) return NextResponse.json({ error: "Slot not found" }, { status: 404 });
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: updated.isActive ? "SPONSOR_SLOT_ENABLED" : "SPONSOR_SLOT_PAUSED",
         target: `${updated.id} (${updated.brandName})`,
@@ -197,7 +205,7 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const store = await loadFullStore();
-      return NextResponse.json({ ok: true, store });
+      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(store) });
     }
 
     if (action === "AI_TRANSLATE_GAME") {
@@ -263,7 +271,7 @@ export async function POST(req: NextRequest) {
       const parsed = JSON.parse(cleaned) as Record<string, GameTranslationEntry>;
       await updateGameTranslations(game.id, parsed);
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: "AI_TRANSLATED_GAME",
         target: `${game.id} (${game.title})`,
@@ -272,7 +280,7 @@ export async function POST(req: NextRequest) {
       });
 
       const nextStore = await loadFullStore();
-      return NextResponse.json({ ok: true, store: nextStore });
+      return NextResponse.json({ ok: true, store: sanitizeStoreForAdmin(nextStore) });
     }
 
     if (action === "GENERATE_LAUNCH_KIT") {
@@ -282,7 +290,7 @@ export async function POST(req: NextRequest) {
       const game = store.games.find((g) => g.id === gameId) || store.games.find((g) => g.status === "published");
       if (!game) return NextResponse.json({ error: "No published game found" }, { status: 404 });
       const kit = await generateLaunchKitForGame(game);
-      return NextResponse.json({ ok: true, kit, gameId: game.id, store });
+      return NextResponse.json({ ok: true, kit, gameId: game.id, store: sanitizeStoreForAdmin(store) });
     }
 
     if (action === "PUBLISH_GROWTH_NOW") {
@@ -294,7 +302,7 @@ export async function POST(req: NextRequest) {
       const kit = body.kit || (await generateLaunchKitForGame(game));
       const results = await publishToArmedChannels(game, kit);
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: "AUTO_GROWTH_PUBLISHED",
         target: `${game.id} (${game.title})`,
@@ -302,13 +310,13 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const nextStore = await loadFullStore();
-      return NextResponse.json({ ok: true, results, kit, store: nextStore });
+      return NextResponse.json({ ok: true, results, kit, store: sanitizeStoreForAdmin(nextStore) });
     }
 
     if (action === "MINT_INVITE") {
       const invite = await mintAdminInvite(session.sub, session.email);
       await appendAuditLog({
-        id: `aud-${Date.now().toString(36)}`,
+        id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         actor: session.email,
         action: "ADMIN_INVITE_MINTED",
         target: invite.code,
@@ -316,7 +324,7 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString()
       });
       const [nextStore, invites] = await Promise.all([loadFullStore(), listAllInvites()]);
-      return NextResponse.json({ ok: true, invite, store: { ...nextStore, invites } });
+      return NextResponse.json({ ok: true, invite, store: { ...sanitizeStoreForAdmin(nextStore), invites } });
     }
 
     return NextResponse.json({ error: "Unsupported admin action" }, { status: 400 });

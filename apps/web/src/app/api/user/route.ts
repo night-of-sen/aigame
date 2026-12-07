@@ -16,7 +16,7 @@ function sanitizeHttpUrl(v: unknown): string | undefined {
 }
 
 export async function GET(req: NextRequest) {
-  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
   const store = await loadFullStore();
 
   if (!session) {
@@ -31,8 +31,8 @@ export async function GET(req: NextRequest) {
   }
 
   const currentUser = store.users.find((u) => u.id === session.sub) ?? null;
-  if (!currentUser) {
-    return NextResponse.json({
+  if (!currentUser || currentUser.status === "banned") {
+    const res = NextResponse.json({
       authenticated: false,
       user: null,
       myGames: [],
@@ -40,6 +40,8 @@ export async function GET(req: NextRequest) {
       myInvite: null,
       totalPlatformGames: store.games.length
     });
+    res.cookies.set(USER_SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+    return res;
   }
 
   const myGames = store.games.filter((g) => g.creatorId === currentUser.id);
@@ -72,9 +74,20 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
     if (!session) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
+    const store = await loadFullStore();
+    const existing = store.users.find((u) => u.id === session.sub);
+    if (!existing) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+    if (existing.status === "banned") {
+      const res = NextResponse.json({ error: "This account has been suspended." }, { status: 403 });
+      res.cookies.set(USER_SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+      return res;
     }
 
     const body = await req.json();

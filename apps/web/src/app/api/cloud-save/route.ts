@@ -2,14 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   USER_SESSION_COOKIE,
   loadCloudGameState,
+  loadFullStore,
   saveCloudGameState,
   verifySessionToken
 } from "@synthplay/db";
 
 export async function GET(req: NextRequest) {
-  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
   if (!session) {
     return NextResponse.json({ error: "Sign in to load cloud saves." }, { status: 401 });
+  }
+  const store = await loadFullStore();
+  const userRecord = store.users.find((u) => u.id === session.sub);
+  if (!userRecord || userRecord.status === "banned") {
+    return NextResponse.json({ error: "Your account is currently suspended." }, { status: 403 });
   }
   const gameId = (new URL(req.url).searchParams.get("gameId") || "").trim();
   if (!gameId) {
@@ -20,11 +26,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+  const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
   if (!session) {
     return NextResponse.json({ error: "Sign in to save game state to cloud." }, { status: 401 });
   }
   try {
+    const store = await loadFullStore();
+    const userRecord = store.users.find((u) => u.id === session.sub);
+    if (!userRecord || userRecord.status === "banned") {
+      return NextResponse.json({ error: "Your account is currently suspended." }, { status: 403 });
+    }
     const body = await req.json();
     const gameId = String(body.gameId || "").trim();
     const payload = body.payload;

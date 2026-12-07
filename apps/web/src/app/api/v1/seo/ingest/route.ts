@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { upsertSeoArticle, type SeoArticleStatus } from "@synthplay/db";
+import { sanitizeHttpUrl, sanitizeSeoHtml } from "@/lib/safeHtml";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
   const status: SeoArticleStatus = rawStatus;
 
   const featured = body.featured_image && typeof body.featured_image === "object" ? body.featured_image : null;
-  const featuredImageUrl = featured && typeof featured.url === "string" && featured.url.trim() ? featured.url.trim() : null;
+  const featuredImageUrl = sanitizeHttpUrl(featured?.url) ?? null;
   const featuredImageAlt = featured && typeof featured.alt === "string" && featured.alt.trim() ? featured.alt.trim() : null;
   const featuredImageCredit = featured && typeof featured.credit === "string" && featured.credit.trim() ? featured.credit.trim() : null;
 
@@ -108,7 +109,7 @@ export async function POST(req: Request) {
       featuredImageUrl,
       featuredImageAlt,
       featuredImageCredit,
-      contentHtml: typeof body.content_html === "string" ? body.content_html : "",
+      contentHtml: sanitizeSeoHtml(typeof body.content_html === "string" ? body.content_html : ""),
       faqJson,
       tagsJson,
       publishedAt: typeof body.published_at === "string" && body.published_at.trim() ? body.published_at.trim() : null

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   USER_SESSION_COOKIE,
   getGameHighScores,
+  loadFullStore,
   submitGameScore,
   verifySessionToken
 } from "@synthplay/db";
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+    const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value, "user");
     const body = await req.json();
     const gameId = String(body.gameId || "").trim();
     const score = Number(body.score || 0);
@@ -27,11 +28,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Valid gameId and positive score required." }, { status: 400 });
     }
 
+    let authedCountry: string | undefined;
+    let authedUsername: string | undefined;
+    if (session) {
+      const store = await loadFullStore();
+      const userRecord = store.users.find((u) => u.id === session.sub);
+      if (!userRecord || userRecord.status === "banned") {
+        return NextResponse.json({ error: "Your account is currently suspended." }, { status: 403 });
+      }
+      authedCountry = userRecord.countryCode;
+      authedUsername = userRecord.username;
+    }
+
     const cfCountry = (req.headers.get("cf-ipcountry") || "").toUpperCase();
     const countryCode =
+      authedCountry ||
       session?.countryCode ||
       (/^[A-Z]{2}$/.test(cfCountry) && cfCountry !== "XX" ? cfCountry : String(body.countryCode || "US").toUpperCase().slice(0, 4));
     const playerName =
+      authedUsername ||
       session?.username ||
       String(body.playerName || `GUEST-${countryCode}-${Math.floor(100 + Math.random() * 899)}`)
         .trim()
@@ -43,7 +58,7 @@ export async function POST(req: NextRequest) {
       userId: session?.sub,
       playerName,
       countryCode,
-      score,
+      score: Math.min(999_999_999, Math.round(score)),
       createdAt: new Date().toISOString()
     });
 

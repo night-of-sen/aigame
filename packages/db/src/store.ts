@@ -1091,6 +1091,19 @@ const DEFAULT_STORE: SynthPlayStore = {
       coverImage: "/games/deep-garden.jpg", accentColor: "#5EEAD4", status: "published",
       totalValidPlays: 0, plays24h: 0, rating: 5, countryPlays: {},
       sandboxUrl: "/arcade/deep-garden/index.html", securityScore: 100, securityVerdict: "SAFE",
+      submissionMeta: {
+        howToPlay: "Desktop Chrome/Edge with WebGPU recommended; hold mouse or touch to swim through the kelp forest.",
+        supportedDevices: "desktop",
+        reviewChecklist: {
+          canStart: true,
+          canFinish: true,
+          mobilePlayable: false,
+          originalityScore: 55,
+          verdict: "approved",
+          featuredInPool: false,
+          notes: "Requires hardware WebGPU adapter; kept out of general newcomer discovery pool."
+        }
+      },
       publishedAt: "2026-12-03T07:42:00Z"
     },
     {
@@ -1879,7 +1892,7 @@ const DEFAULT_STORE: SynthPlayStore = {
       aiPromptNote: "Adapted from MIT open-source Voxel Musou with SYNTHPLAY mobile dual-thumb controls and live KO score integration.",
       coverImage: "/games/voxel-musou.jpg",
       accentColor: "#F2C14E",
-      status: "published",
+      status: "draft",
       totalValidPlays: 0,
       plays24h: 0,
       rating: 5.0,
@@ -1949,7 +1962,7 @@ const DEFAULT_STORE: SynthPlayStore = {
       aiPromptNote: "MIT open-source Sky Isles 3D floating island exploration adventure with native mobile joystick & SYNTHPLAY score bridge.",
       coverImage: "/games/sky-isles-3d.jpg",
       accentColor: "#C4B5FD",
-      status: "published",
+      status: "draft",
       totalValidPlays: 0,
       plays24h: 0,
       rating: 5.0,

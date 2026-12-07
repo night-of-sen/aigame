@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { detectServerLocale } from "@/lib/locale";
+import { safeJsonLd } from "@/lib/safeHtml";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import type { Metadata } from "next";
@@ -94,7 +95,7 @@ export default async function CreatorProfilePage({
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <SubpageHeader initialLocale={locale} links={[{ href: "/", labelKey: "browseAllGames", variant: "volt" }]} />

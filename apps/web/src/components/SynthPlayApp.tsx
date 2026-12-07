@@ -232,7 +232,12 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
     }
   }, [catalogFilter, country]);
 
+  const hasMountedRef = useRef(false);
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     refreshData(country);
   }, [country, catalogFilter, refreshData]);
 
