@@ -552,7 +552,12 @@ export function SynthPlayApp({ initial }: { initial: InitialData }) {
       )}
 
       {view === "dashboard" && (
-        <DashboardView locale={locale} onPlayGame={launchGame} />
+        <DashboardView
+          locale={locale}
+          onPlayGame={launchGame}
+          currentUser={currentUser}
+          onRequestSignIn={() => setAuthModalOpen(true)}
+        />
       )}
 
       {view === "sponsor" && (

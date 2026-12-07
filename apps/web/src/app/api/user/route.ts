@@ -8,42 +8,60 @@ import {
   verifySessionToken
 } from "@synthplay/db";
 
+function sanitizeHttpUrl(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const trimmed = v.trim().slice(0, 200);
+  if (!trimmed) return undefined;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : undefined;
+}
+
 export async function GET(req: NextRequest) {
   const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
   const store = await loadFullStore();
-  const currentUser = session
-    ? store.users.find((u) => u.id === session.sub) ?? null
-    : store.users.find((u) => u.id === "usr-002") ?? store.users[0];
 
-  const myGames = currentUser ? store.games.filter((g) => g.creatorId === currentUser.id) : [];
-  const safeUser = currentUser
-    ? (() => {
-        const { passwordHash: _omit, ...rest } = currentUser;
-        return rest;
-      })()
-    : null;
+  if (!session) {
+    return NextResponse.json({
+      authenticated: false,
+      user: null,
+      myGames: [],
+      trafficStats: null,
+      myInvite: null,
+      totalPlatformGames: store.games.length
+    });
+  }
 
-  const trafficStats = currentUser
-    ? await getCreatorTrafficStats(
-        currentUser.username,
-        myGames.map((g) => g.id)
-      )
-    : null;
+  const currentUser = store.users.find((u) => u.id === session.sub) ?? null;
+  if (!currentUser) {
+    return NextResponse.json({
+      authenticated: false,
+      user: null,
+      myGames: [],
+      trafficStats: null,
+      myInvite: null,
+      totalPlatformGames: store.games.length
+    });
+  }
+
+  const myGames = store.games.filter((g) => g.creatorId === currentUser.id);
+  const { passwordHash: _omit, ...safeUser } = currentUser;
+
+  const trafficStats = await getCreatorTrafficStats(
+    currentUser.username,
+    myGames.map((g) => g.id)
+  );
 
   const inviteEligible = Boolean(
-    session &&
-      currentUser &&
-      (currentUser.isVerifiedCreator ||
-        currentUser.role === "admin" ||
-        currentUser.role === "moderator" ||
-        myGames.some((g) => g.status === "published"))
+    currentUser.isVerifiedCreator ||
+      currentUser.role === "admin" ||
+      currentUser.role === "moderator" ||
+      myGames.some((g) => g.status === "published")
   );
-  const myInvite = inviteEligible && currentUser
+  const myInvite = inviteEligible
     ? await getOrCreateCreatorInvite(currentUser.id, currentUser.username)
     : null;
 
   return NextResponse.json({
-    authenticated: Boolean(session),
+    authenticated: true,
     user: safeUser,
     myGames,
     trafficStats,
@@ -55,17 +73,21 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = verifySessionToken(req.cookies.get(USER_SESSION_COOKIE)?.value);
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
     const body = await req.json();
-    const targetId = session?.sub || "usr-002";
+    const targetId = session.sub;
 
     const updated = await updateUserRecord(targetId, {
       countryCode: typeof body.countryCode === "string" ? body.countryCode.toUpperCase().slice(0, 4) : undefined,
       creatorTipLinks:
         body.creatorTipLinks && typeof body.creatorTipLinks === "object"
           ? {
-              kofi: body.creatorTipLinks.kofi || undefined,
-              patreon: body.creatorTipLinks.patreon || undefined,
-              paypalMe: body.creatorTipLinks.paypalMe || undefined
+              kofi: sanitizeHttpUrl(body.creatorTipLinks.kofi),
+              patreon: sanitizeHttpUrl(body.creatorTipLinks.patreon),
+              paypalMe: sanitizeHttpUrl(body.creatorTipLinks.paypalMe)
             }
           : undefined
     });
