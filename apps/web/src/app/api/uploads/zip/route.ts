@@ -16,6 +16,11 @@ import {
 } from "@/lib/r2Storage";
 import { translateGameMetadata } from "@/lib/aiTranslate";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import {
+  checkWeeklySubmissionQuota,
+  computeContentHash,
+  validateSubmissionMetadata
+} from "@/lib/submissionGuard";
 
 export async function POST(req: NextRequest) {
   let quarantineKeyToClean: string | null = null;
@@ -38,6 +43,15 @@ export async function POST(req: NextRequest) {
     let creatorTipUrl = "";
     let turnstileToken = "";
     let coverDataUrl = "";
+    let howToPlay = "";
+    let supportedDevices = "both";
+    let evidenceUrl = "";
+    let adaptationNote = "";
+    let aiCode: unknown = "assisted";
+    let aiArt: unknown = "assisted";
+    let aiAudio: unknown = "none";
+    let aiWriting: unknown = "none";
+    let screenshots: string[] = [];
 
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
@@ -60,6 +74,21 @@ export async function POST(req: NextRequest) {
       creatorTipUrl = String(form.get("creatorTipUrl") || "").trim();
       turnstileToken = String(form.get("turnstileToken") || "").trim();
       coverDataUrl = String(form.get("coverDataUrl") || "").trim();
+      howToPlay = String(form.get("howToPlay") || "").trim();
+      supportedDevices = String(form.get("supportedDevices") || "both").trim();
+      evidenceUrl = String(form.get("evidenceUrl") || "").trim();
+      adaptationNote = String(form.get("adaptationNote") || aiPromptNote).trim();
+      aiCode = form.get("aiCode") || "assisted";
+      aiArt = form.get("aiArt") || "assisted";
+      aiAudio = form.get("aiAudio") || "none";
+      aiWriting = form.get("aiWriting") || "none";
+      const rawShots = String(form.get("screenshotsJson") || "").trim();
+      if (rawShots) {
+        try {
+          const parsed = JSON.parse(rawShots);
+          if (Array.isArray(parsed)) screenshots = parsed.map(String);
+        } catch {}
+      }
     } else {
       const body = await req.json();
       const quarantineKey = String(body.quarantineKey || "").trim();
@@ -75,6 +104,15 @@ export async function POST(req: NextRequest) {
       creatorTipUrl = String(body.creatorTipUrl || "").trim();
       turnstileToken = String(body.turnstileToken || "").trim();
       coverDataUrl = String(body.coverDataUrl || "").trim();
+      howToPlay = String(body.howToPlay || "").trim();
+      supportedDevices = String(body.supportedDevices || "both").trim();
+      evidenceUrl = String(body.evidenceUrl || "").trim();
+      adaptationNote = String(body.adaptationNote || aiPromptNote).trim();
+      aiCode = body.aiCode ?? "assisted";
+      aiArt = body.aiArt ?? "assisted";
+      aiAudio = body.aiAudio ?? "none";
+      aiWriting = body.aiWriting ?? "none";
+      screenshots = Array.isArray(body.screenshots) ? body.screenshots.map(String) : [];
       zipBytes = await downloadQuarantineObject(quarantineKey);
     }
 
@@ -90,6 +128,41 @@ export async function POST(req: NextRequest) {
     const userRecord = store.users.find((u) => u.id === session.sub);
     if (userRecord && (userRecord.status === "banned" || userRecord.status === "muted")) {
       return NextResponse.json({ error: "Your account is currently restricted from publishing games." }, { status: 403 });
+    }
+
+    const quota = checkWeeklySubmissionQuota({
+      creatorId: session.sub,
+      userRecord,
+      sessionRole: session.role,
+      allGames: store.games
+    });
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.reason, quota }, { status: 429 });
+    }
+
+    const isStaff = Boolean(
+      userRecord?.role === "admin" ||
+        userRecord?.role === "moderator" ||
+        session.role === "admin" ||
+        session.role === "moderator"
+    );
+    const contentHash = computeContentHash(zipBytes);
+    const metaCheck = validateSubmissionMetadata({
+      isStaff,
+      howToPlay,
+      supportedDevices,
+      evidenceUrl,
+      adaptationNote,
+      aiCode,
+      aiArt,
+      aiAudio,
+      aiWriting,
+      screenshots,
+      contentHash,
+      allGames: store.games
+    });
+    if (!metaCheck.ok) {
+      return NextResponse.json({ error: metaCheck.error }, { status: 400 });
     }
 
     const creatorName = userRecord?.username || session.username;
@@ -114,7 +187,7 @@ export async function POST(req: NextRequest) {
     }
 
     const [i18nRes, uploadedCover] = await Promise.all([
-      translateGameMetadata({ title: title.toUpperCase(), tagline, aiPromptNote }),
+      translateGameMetadata({ title: title.toUpperCase(), tagline, aiPromptNote: adaptationNote || aiPromptNote }),
       saveGameCoverImage(id, coverDataUrl || undefined)
     ]);
 
@@ -122,13 +195,7 @@ export async function POST(req: NextRequest) {
     const accentPalette = ["#F3FF00", "#FF2A3C", "#00F0D4"];
     const accentColor = accentPalette[store.games.length % accentPalette.length];
 
-    const isTrustedCreator = Boolean(
-      userRecord?.isVerifiedCreator ||
-        userRecord?.role === "admin" ||
-        userRecord?.role === "moderator" ||
-        session.role === "admin" ||
-        session.role === "moderator"
-    );
+    const isTrustedCreator = Boolean(userRecord?.isVerifiedCreator || isStaff);
     const shouldAutoPublish = isTrustedCreator && publishRes.scanReport.verdict === "SAFE";
 
     const newGame: GameRecord = {
@@ -146,7 +213,7 @@ export async function POST(req: NextRequest) {
       category,
       isAiCreated: true,
       aiTools,
-      aiPromptNote,
+      aiPromptNote: adaptationNote || aiPromptNote,
       coverImage,
       accentColor,
       status: shouldAutoPublish ? "published" : "pending_review",
@@ -158,6 +225,7 @@ export async function POST(req: NextRequest) {
       securityScore: publishRes.scanReport.score,
       securityVerdict: publishRes.scanReport.verdict,
       creatorTipUrl: creatorTipUrl || undefined,
+      submissionMeta: metaCheck.meta,
       publishedAt: new Date().toISOString()
     };
 

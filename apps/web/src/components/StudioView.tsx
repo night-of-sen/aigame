@@ -145,6 +145,16 @@ export function StudioView({
   const [tipUrl, setTipUrl] = useState("");
   const [showMoreOptions, setShowMoreOptions] = useState(false);
 
+  // W1 Creator Platform: AI Disclosure & Originality Evidence
+  const [aiCode, setAiCode] = useState<"none" | "assisted" | "primary">("assisted");
+  const [aiArt, setAiArt] = useState<"none" | "assisted" | "primary">("assisted");
+  const [aiAudio, setAiAudio] = useState<"none" | "assisted" | "primary">("none");
+  const [aiWriting, setAiWriting] = useState<"none" | "assisted" | "primary">("none");
+  const [adaptationNote, setAdaptationNote] = useState("");
+  const [evidenceUrl, setEvidenceUrl] = useState("");
+  const [howToPlay, setHowToPlay] = useState("");
+  const [supportedDevices, setSupportedDevices] = useState<"both" | "desktop" | "mobile">("both");
+
   const [sandboxHtml, setSandboxHtml] = useState("");
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [droppedFileName, setDroppedFileName] = useState<string | null>(null);
@@ -325,6 +335,14 @@ export function StudioView({
               aiTools: aiTools.split(",").map((s) => s.trim()).filter(Boolean),
               creatorTipUrl: tipUrl.trim() || undefined,
               coverDataUrl: coverDataUrl || undefined,
+              howToPlay: howToPlay.trim() || undefined,
+              supportedDevices,
+              evidenceUrl: evidenceUrl.trim() || undefined,
+              adaptationNote: adaptationNote.trim() || undefined,
+              aiCode,
+              aiArt,
+              aiAudio,
+              aiWriting,
               turnstileToken
             })
           });
@@ -338,6 +356,14 @@ export function StudioView({
           formData.append("aiTools", aiTools);
           if (tipUrl.trim()) formData.append("creatorTipUrl", tipUrl.trim());
           if (coverDataUrl) formData.append("coverDataUrl", coverDataUrl);
+          if (howToPlay.trim()) formData.append("howToPlay", howToPlay.trim());
+          formData.append("supportedDevices", supportedDevices);
+          if (evidenceUrl.trim()) formData.append("evidenceUrl", evidenceUrl.trim());
+          if (adaptationNote.trim()) formData.append("adaptationNote", adaptationNote.trim());
+          formData.append("aiCode", aiCode);
+          formData.append("aiArt", aiArt);
+          formData.append("aiAudio", aiAudio);
+          formData.append("aiWriting", aiWriting);
           if (turnstileToken) formData.append("turnstileToken", turnstileToken);
 
           uploadRes = await fetch("/api/uploads/zip", {
@@ -378,6 +404,14 @@ export function StudioView({
           creatorTipUrl: tipUrl.trim() || undefined,
           sandboxHtml,
           coverDataUrl: coverDataUrl || undefined,
+          howToPlay: howToPlay.trim() || undefined,
+          supportedDevices,
+          evidenceUrl: evidenceUrl.trim() || undefined,
+          adaptationNote: adaptationNote.trim() || undefined,
+          aiCode,
+          aiArt,
+          aiAudio,
+          aiWriting,
           turnstileToken
         })
       });
@@ -885,6 +919,122 @@ export function StudioView({
             </div>
           </div>
 
+          {/* W1 CREATOR PLATFORM: AI DISCLOSURE & ORIGINALITY EVIDENCE */}
+          <div
+            style={{
+              padding: 16,
+              background: "#0a0c11",
+              border: "1px solid var(--hairline-strong)",
+              borderRadius: 8,
+              display: "grid",
+              gap: 14
+            }}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.08em" }}>
+                ORIGINALITY &amp; AI DISCLOSURE (REQUIRED · NEW CREATOR QUOTA: 2/WEEK)
+              </div>
+              <span className="font-mono" style={{ fontSize: 10, color: "var(--cyan)" }}>
+                AI-ASSISTED GAMES WELCOME · NO RE-SKINS
+              </span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+              {(
+                [
+                  { label: "CODE", val: aiCode, set: setAiCode },
+                  { label: "ART / VISUALS", val: aiArt, set: setAiArt },
+                  { label: "AUDIO / MUSIC", val: aiAudio, set: setAiAudio },
+                  { label: "WRITING / STORY", val: aiWriting, set: setAiWriting }
+                ] as const
+              ).map((item) => (
+                <label key={item.label}>
+                  <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)", marginBottom: 4 }}>
+                    AI IN {item.label}
+                  </div>
+                  <select
+                    className="sp-select"
+                    value={item.val}
+                    onChange={(e) => item.set(e.target.value as "none" | "assisted" | "primary")}
+                  >
+                    <option value="none">No AI (Handmade)</option>
+                    <option value="assisted">AI Assisted</option>
+                    <option value="primary">AI Primary</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            <label>
+              <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
+                ORIGINAL ADAPTATION NOTE (WHAT DID YOU DESIGN OR MODIFY? · MIN 10 CHARS)
+              </div>
+              <input
+                className="sp-input"
+                value={adaptationNote}
+                onChange={(e) => setAdaptationNote(e.target.value)}
+                placeholder="e.g. Designed custom level progression, physics tuning, and hand-painted boss sprites..."
+                required={!isTrustedCreator}
+              />
+            </label>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <label>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
+                  CREATION EVIDENCE URL (DEVLOG / GITHUB / 1-MIN VIDEO)
+                </div>
+                <input
+                  className="sp-input"
+                  type="url"
+                  value={evidenceUrl}
+                  onChange={(e) => setEvidenceUrl(e.target.value)}
+                  placeholder="https://github.com/you/game or https://x.com/..."
+                  required={!isTrustedCreator}
+                />
+              </label>
+              <label>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
+                  SUPPORTED DEVICES
+                </div>
+                <select
+                  className="sp-select"
+                  value={supportedDevices}
+                  onChange={(e) => setSupportedDevices(e.target.value as "both" | "desktop" | "mobile")}
+                >
+                  <option value="both">Desktop &amp; Mobile</option>
+                  <option value="desktop">Desktop Only (Keyboard / Mouse)</option>
+                  <option value="mobile">Mobile Touch First</option>
+                </select>
+              </label>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <label>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
+                  HOW TO PLAY &amp; WIN CONDITION (OPTIONAL)
+                </div>
+                <input
+                  className="sp-input"
+                  value={howToPlay}
+                  onChange={(e) => setHowToPlay(e.target.value)}
+                  placeholder="WASD / Tap to move; survive 60s or clear all waves to win."
+                />
+              </label>
+              <label>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 6 }}>
+                  YOUR DIRECT TIP LINK (0% PLATFORM CUT · KO-FI / PATREON)
+                </div>
+                <input
+                  className="sp-input"
+                  type="url"
+                  value={tipUrl}
+                  onChange={(e) => setTipUrl(e.target.value)}
+                  placeholder="https://ko-fi.com/yourname or https://patreon.com/..."
+                />
+              </label>
+            </div>
+          </div>
+
           {/* COLLAPSIBLE MORE OPTIONS */}
           <div>
             <button
@@ -901,7 +1051,7 @@ export function StudioView({
                 letterSpacing: "0.06em"
               }}
             >
-              {showMoreOptions ? "▾ HIDE OPTIONAL DETAILS" : "▸ MORE OPTIONS (OPTIONAL: TAGLINE, AI TOOLS, 0% TIP LINK)"}
+              {showMoreOptions ? "▾ HIDE OPTIONAL DETAILS" : "▸ MORE OPTIONS (OPTIONAL: ONE-LINE SUMMARY, ENGINE TAGS)"}
             </button>
 
             {showMoreOptions && (
@@ -938,17 +1088,6 @@ export function StudioView({
                     placeholder="Claude, Cursor, Canvas2D"
                   />
                 </label>
-                <label>
-                  <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                    YOUR TIP LINK (0% PLATFORM CUT)
-                  </div>
-                  <input
-                    className="sp-input"
-                    value={tipUrl}
-                    onChange={(e) => setTipUrl(e.target.value)}
-                    placeholder="https://ko-fi.com/yourname or https://patreon.com/..."
-                  />
-                </label>
               </div>
             )}
           </div>
@@ -968,7 +1107,7 @@ export function StudioView({
             <div>
               <TurnstileWidget onToken={setTurnstileToken} />
               <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-                Auto-scanned for zip-bombs, crypto miners &amp; cookie theft · Isolated on <code>*.synthplay-box.cloud</code>
+                Instant static security &amp; duplicate scan (&lt;2s) · Isolated on <code>play.synthplay.games</code>
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import {
 } from "@synthplay/db";
 import { detectServerLocale } from "@/lib/locale";
 import { SubpageHeader } from "@/components/SubpageHeader";
+import { AiToolsShelf } from "@/components/AiToolsShelf";
 import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
 import { GUIDE_ARTICLES, getGuideBySlug } from "@/lib/guides";
 
@@ -196,6 +197,10 @@ export default async function GuideArticlePage({
               dangerouslySetInnerHTML={{ __html: seoArticle.contentHtml }}
             />
           </article>
+
+          <div style={{ marginTop: 28 }}>
+            <AiToolsShelf locale={locale} />
+          </div>
 
           {(moreSeo.length > 0 || fallbackMore.length > 0) && (
             <section style={{ marginTop: 36 }}>

@@ -12,6 +12,11 @@ import { scanHtmlSubmission, wrapSingleHtmlForSandbox } from "@synthplay/sandbox
 import { translateGameMetadata } from "@/lib/aiTranslate";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { pickCategoryCoverFallback, saveGameCoverImage } from "@/lib/r2Storage";
+import {
+  checkWeeklySubmissionQuota,
+  computeContentHash,
+  validateSubmissionMetadata
+} from "@/lib/submissionGuard";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -69,6 +74,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Your account is currently restricted from publishing games." }, { status: 403 });
     }
 
+    const quota = checkWeeklySubmissionQuota({
+      creatorId: session.sub,
+      userRecord,
+      sessionRole: session.role,
+      allGames: store.games
+    });
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.reason, quota }, { status: 429 });
+    }
+
     const title = String(body.title || "").trim();
     const titleZh = String(body.titleZh || title).trim();
     const tagline = String(body.tagline || "Free playable community HTML5 & AI browser game.").trim();
@@ -79,6 +94,7 @@ export async function POST(req: NextRequest) {
     const category = String(body.category || "ARCADE").toUpperCase();
     const aiTools = Array.isArray(body.aiTools) && body.aiTools.length > 0 ? body.aiTools.map(String) : ["HTML5", "AI Assisted"];
     const aiPromptNote = String(body.aiPromptNote || "").trim();
+    const adaptationNote = String(body.adaptationNote || aiPromptNote).trim();
     const rawHtml = typeof body.sandboxHtml === "string" ? body.sandboxHtml : "";
     const creatorTipUrl = typeof body.creatorTipUrl === "string" ? body.creatorTipUrl.trim() : "";
 
@@ -87,6 +103,31 @@ export async function POST(req: NextRequest) {
     }
     if (playType === "single_html" && rawHtml.trim().length < 40) {
       return NextResponse.json({ error: "Please drop a valid .html game file or paste your HTML5 game code." }, { status: 400 });
+    }
+
+    const isStaff = Boolean(
+      userRecord?.role === "admin" ||
+        userRecord?.role === "moderator" ||
+        session.role === "admin" ||
+        session.role === "moderator"
+    );
+    const contentHash = computeContentHash(rawHtml || `${title}:${tagline}`);
+    const metaCheck = validateSubmissionMetadata({
+      isStaff,
+      howToPlay: body.howToPlay,
+      supportedDevices: body.supportedDevices,
+      evidenceUrl: body.evidenceUrl,
+      adaptationNote,
+      aiCode: body.aiCode,
+      aiArt: body.aiArt,
+      aiAudio: body.aiAudio,
+      aiWriting: body.aiWriting,
+      screenshots: Array.isArray(body.screenshots) ? body.screenshots : [],
+      contentHash,
+      allGames: store.games
+    });
+    if (!metaCheck.ok) {
+      return NextResponse.json({ error: metaCheck.error }, { status: 400 });
     }
 
     const scanReport = rawHtml
@@ -122,19 +163,10 @@ export async function POST(req: NextRequest) {
     const i18nRes = await translateGameMetadata({
       title: title.toUpperCase(),
       tagline,
-      aiPromptNote
+      aiPromptNote: adaptationNote || aiPromptNote
     });
 
-    // Strategy 1 Tiered Trust:
-    // - Verified Creators & Admins/Moderators auto-publish immediately when security scan is SAFE.
-    // - New/unverified creators route cleanly into Admin Review Queue (protecting AdSense compliance).
-    const isTrustedCreator = Boolean(
-      userRecord?.isVerifiedCreator ||
-        userRecord?.role === "admin" ||
-        userRecord?.role === "moderator" ||
-        session.role === "admin" ||
-        session.role === "moderator"
-    );
+    const isTrustedCreator = Boolean(userRecord?.isVerifiedCreator || isStaff);
     const shouldAutoPublish = isTrustedCreator && scanReport.verdict === "SAFE";
 
     const newGame: GameRecord = {
@@ -152,7 +184,7 @@ export async function POST(req: NextRequest) {
       category,
       isAiCreated: true,
       aiTools,
-      aiPromptNote,
+      aiPromptNote: adaptationNote || aiPromptNote,
       coverImage,
       accentColor,
       status: shouldAutoPublish ? "published" : "pending_review",
@@ -164,6 +196,7 @@ export async function POST(req: NextRequest) {
       securityScore: scanReport.score,
       securityVerdict: scanReport.verdict,
       creatorTipUrl: creatorTipUrl || undefined,
+      submissionMeta: metaCheck.meta,
       publishedAt: new Date().toISOString()
     };
 

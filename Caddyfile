@@ -57,3 +57,27 @@ admin.synthplay.games {
         X-Robots-Tag "noindex, nofollow"
     }
 }
+
+# Isolated Origin Sandbox for Creator-Submitted Games (No Main-Site Cookies)
+play.synthplay.games {
+    encode zstd gzip
+
+    @sandboxOnly {
+        path /api/sandbox/* /arcade/*
+    }
+    handle @sandboxOnly {
+        reverse_proxy web:3000
+        header {
+            defer
+            -X-Frame-Options
+            -Set-Cookie
+            Content-Security-Policy "frame-ancestors *"
+            Cache-Control "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+            X-Content-Type-Options "nosniff"
+            X-Robots-Tag "noindex, nofollow"
+        }
+    }
+    handle {
+        respond "SYNTHPLAY Sandbox Origin — Game assets only." 404
+    }
+}
