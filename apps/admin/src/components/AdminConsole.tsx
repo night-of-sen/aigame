@@ -22,6 +22,23 @@ export interface AdminIntegrationsStatus {
   turnstile?: boolean;
 }
 
+const REVISION_REASONS = [
+  "White screen / JS error on load",
+  "Missing win/end condition or stuck loop",
+  "Unplayable on mobile touch screen",
+  "Asset load too heavy (>10MB first screen)",
+  "Insufficient original adaptation (template-like)",
+  "Creation-process evidence missing or invalid"
+];
+
+const REDLINE_CLAUSES = [
+  "Redline 1: Bulk template spam / flooding",
+  "Redline 2: IP/copyright infringement or clone",
+  "Redline 3: Play/rating manipulation",
+  "Redline 4: Prohibited content or malicious script",
+  "Redline 5: Undisclosed AI impersonating handmade"
+];
+
 export function AdminConsole({
   initial,
   adminEmail,
@@ -41,18 +58,55 @@ export function AdminConsole({
   const [tab, setTab] = useState<"overview" | "games" | "users" | "sponsors" | "finance" | "i18n" | "growth">("overview");
   const [userSearch, setUserSearch] = useState("");
   const [inspectGame, setInspectGame] = useState<GameRecord | null>(null);
+  const [queueFilter, setQueueFilter] = useState<"pending" | "creator" | "all">(
+    initial.games.some((g) => g.status === "pending_review") ? "pending" : "all"
+  );
+  const [rvCanStart, setRvCanStart] = useState(true);
+  const [rvCanFinish, setRvCanFinish] = useState(true);
+  const [rvMobilePlayable, setRvMobilePlayable] = useState(true);
+  const [rvNotes, setRvNotes] = useState("");
+  const [rvGameplay, setRvGameplay] = useState(28);
+  const [rvAdaptation, setRvAdaptation] = useState(20);
+  const [rvArtAudio, setRvArtAudio] = useState(14);
+  const [rvPolish, setRvPolish] = useState(8);
+  const [rvReason, setRvReason] = useState("");
+  const [rvRedline, setRvRedline] = useState("");
+  const [rvBusy, setRvBusy] = useState(false);
+
   const [toast, setToast] = useState<string | null>(null);
   const [growthGameId, setGrowthGameId] = useState<string>(initial.games.find((g) => g.status === "published")?.id || "");
   const [launchKit, setLaunchKit] = useState<GeneratedLaunchKit | null>(null);
   const [growthBusy, setGrowthBusy] = useState(false);
   const [publishResults, setPublishResults] = useState<Array<{ channel: string; status: string }>>([]);
 
+  const mainDomain = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
+  const resolveAdminSandboxUrl = (url?: string) => {
+    if (!url) return undefined;
+    if (url.startsWith("https://") || url.startsWith("http://")) return url;
+    return `${mainDomain}${url.startsWith("/") ? "" : "/"}${url}`;
+  };
+
+  const openReviewWorkbench = (g: GameRecord) => {
+    const rc = g.submissionMeta?.reviewChecklist;
+    setInspectGame(g);
+    setRvCanStart(rc?.canStart ?? true);
+    setRvCanFinish(rc?.canFinish ?? true);
+    setRvMobilePlayable(rc?.mobilePlayable ?? true);
+    setRvNotes(rc?.notes ?? "");
+    setRvGameplay(typeof rc?.gameplayScore === "number" ? rc.gameplayScore : 28);
+    setRvAdaptation(typeof rc?.adaptationScore === "number" ? rc.adaptationScore : 20);
+    setRvArtAudio(typeof rc?.artAudioScore === "number" ? rc.artAudioScore : 14);
+    setRvPolish(typeof rc?.polishScore === "number" ? rc.polishScore : 8);
+    setRvReason(rc?.rejectionReason ?? "");
+    setRvRedline(rc?.redlineClause ?? "");
+  };
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.reload();
   };
 
-  const runAction = async (payload: Record<string, unknown>, message: string) => {
+  const runAction = async (payload: Record<string, unknown>, message: string): Promise<boolean> => {
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -60,16 +114,18 @@ export function AdminConsole({
     });
     if (res.status === 401) {
       window.location.reload();
-      return;
+      return false;
     }
     const updated = await res.json();
     if (res.ok) {
       setData((prev) => ({ ...prev, ...updated.store }));
       setToast(message);
-    } else {
-      setToast(`ERROR: ${updated.error || "Action failed"}`);
+      setTimeout(() => setToast(null), 4000);
+      return true;
     }
-    setTimeout(() => setToast(null), 4000);
+    setToast(`ERROR: ${updated.error || "Action failed"}`);
+    setTimeout(() => setToast(null), 4500);
+    return false;
   };
 
   const pendingGames = data.games.filter((g) => g.status === "pending_review");
@@ -253,95 +309,445 @@ export function AdminConsole({
           </div>
         )}
 
-        {/* TAB 2: GAME REVIEW & SANDBOX QUEUE */}
-        {tab === "games" && (
-          <div style={{ display: "grid", gap: 18 }}>
-            <h1 className="font-display" style={{ margin: 0, fontSize: 24 }}>GAME MODERATION &amp; SANDBOX REVIEW</h1>
-            <div className="ops-card" style={{ padding: 0 }}>
-              <table className="ops-table">
-                <thead>
-                  <tr>
-                    <th>TITLE / CREATOR</th>
-                    <th>COUNTRY / TYPE</th>
-                    <th>SECURITY SCORE</th>
-                    <th>STATUS</th>
-                    <th>PLAYS</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.games.map((g) => (
-                    <tr key={g.id}>
-                      <td>
-                        <div className="font-display" style={{ fontWeight: 700 }}>{g.title}</div>
-                        <div className="font-mono" style={{ fontSize: 11, color: "var(--muted)" }}>by {g.creatorName} · {g.aiTools.join(", ")}</div>
-                      </td>
-                      <td className="font-mono" style={{ fontSize: 12 }}>[{g.creatorCountryCode}] {g.playType}</td>
-                      <td className="font-mono" style={{ fontSize: 12, color: g.securityScore >= 90 ? "var(--cyan)" : "var(--amber)" }}>
-                        {g.securityScore}/100 ({g.securityVerdict})
-                      </td>
-                      <td className="font-mono" style={{ fontSize: 11 }}>
-                        <span style={{
-                          padding: "3px 7px",
-                          background: g.status === "published" ? "rgba(0,240,212,0.14)" : g.status === "pending_review" ? "rgba(255,159,28,0.2)" : "rgba(255,42,60,0.2)",
-                          color: g.status === "published" ? "var(--cyan)" : g.status === "pending_review" ? "var(--amber)" : "#ff8b94"
-                        }}>
-                          {g.status.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="font-mono">{g.totalValidPlays.toLocaleString()}</td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          {(g.sandboxHtml || g.sandboxUrl) && (
-                            <button className="ops-btn ops-btn-cyan" onClick={() => setInspectGame(g)}>SANDBOX TEST</button>
-                          )}
-                          <button
-                            className="ops-btn ops-btn-volt"
-                            onClick={() => runAction({ action: "MODERATE_GAME", gameId: g.id, status: "published" }, `Approved ${g.title} to Storefront!`)}
-                          >
-                            APPROVE
-                          </button>
-                          <button
-                            className="ops-btn ops-btn-red"
-                            onClick={() => runAction({ action: "MODERATE_GAME", gameId: g.id, status: "suspended" }, `Suspended ${g.title}.`)}
-                          >
-                            SUSPEND
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        {/* TAB 2: GAME REVIEW & PLAYTEST WORKBENCH */}
+        {tab === "games" && (() => {
+          const creatorSubmissions = data.games.filter((g) => g.submissionMeta?.sourceType === "creator_submission");
+          const filteredGames = (
+            queueFilter === "pending"
+              ? pendingGames
+              : queueFilter === "creator"
+                ? creatorSubmissions
+                : data.games
+          ).slice().sort((a, b) => {
+            if (a.status === "pending_review" && b.status !== "pending_review") return -1;
+            if (b.status === "pending_review" && a.status !== "pending_review") return 1;
+            return 0;
+          });
 
-            {inspectGame && (
-              <div className="ops-card" style={{ borderColor: "var(--cyan)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-                  <span className="font-mono" style={{ color: "var(--cyan)", fontSize: 12 }}>
-                    ISOLATED SANDBOX INSPECTOR: {inspectGame.title} ({inspectGame.sandboxUrl ? inspectGame.sandboxUrl : 'sandbox="allow-scripts"'})
-                  </span>
-                  <button className="ops-btn" onClick={() => setInspectGame(null)}>CLOSE</button>
+          const totalOriginality = rvGameplay + rvAdaptation + rvArtAudio + rvPolish;
+          const gateTier =
+            totalOriginality >= 60
+              ? { label: "ELIGIBLE FOR DISCOVERY POOL (>=60)", color: "var(--cyan)" }
+              : totalOriginality >= 40
+                ? { label: "PUBLISHABLE · EXCLUDED FROM POOL (40-59)", color: "var(--amber)" }
+                : { label: "BELOW THRESHOLD (<40) — RETURN OR REJECT", color: "var(--red)" };
+
+          const resolvedInspectUrl = inspectGame ? resolveAdminSandboxUrl(inspectGame.sandboxUrl) : undefined;
+
+          const handleSubmitReview = async (verdict: "approved" | "returned" | "rejected") => {
+            if (!inspectGame || rvBusy) return;
+            setRvBusy(true);
+            try {
+              const ok = await runAction(
+                {
+                  action: "REVIEW_GAME",
+                  gameId: inspectGame.id,
+                  verdict,
+                  canStart: rvCanStart,
+                  canFinish: rvCanFinish,
+                  mobilePlayable: rvMobilePlayable,
+                  notes: rvNotes,
+                  gameplayScore: rvGameplay,
+                  adaptationScore: rvAdaptation,
+                  artAudioScore: rvArtAudio,
+                  polishScore: rvPolish,
+                  rejectionReason: rvReason,
+                  redlineClause: rvRedline,
+                  controlGameSlug: "pebble-miner"
+                },
+                verdict === "approved"
+                  ? `Approved ${inspectGame.title} (${totalOriginality}/100 · ${totalOriginality >= 60 ? "Discovery Pool" : "Published Only"})`
+                  : verdict === "returned"
+                    ? `Returned ${inspectGame.title} for revision.`
+                    : `Rejected ${inspectGame.title} under redline rules.`
+              );
+              if (ok) {
+                setInspectGame(null);
+              }
+            } finally {
+              setRvBusy(false);
+            }
+          };
+
+          return (
+            <div style={{ display: "grid", gap: 18 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <h1 className="font-display" style={{ margin: 0, fontSize: 24 }}>
+                  W2 REVIEW WORKBENCH &amp; PLAYTEST QUEUE
+                </h1>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className={`ops-btn ${queueFilter === "pending" ? "ops-btn-volt" : ""}`}
+                    onClick={() => setQueueFilter("pending")}
+                  >
+                    PENDING REVIEW ({pendingGames.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ops-btn ${queueFilter === "creator" ? "ops-btn-cyan" : ""}`}
+                    onClick={() => setQueueFilter("creator")}
+                  >
+                    CREATOR SUBMISSIONS ({creatorSubmissions.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ops-btn ${queueFilter === "all" ? "ops-btn-volt" : ""}`}
+                    onClick={() => setQueueFilter("all")}
+                  >
+                    ALL GAMES ({data.games.length})
+                  </button>
                 </div>
-                {inspectGame.sandboxUrl ? (
-                  <iframe
-                    title={inspectGame.title}
-                    sandbox={inspectGame.sandboxUrl.startsWith("https://") ? "allow-scripts allow-same-origin" : "allow-scripts"}
-                    src={inspectGame.sandboxUrl}
-                    style={{ width: "100%", height: 340, border: "1px solid var(--line-strong)", background: "#000" }}
-                  />
-                ) : (
-                  <iframe
-                    title={inspectGame.title}
-                    sandbox="allow-scripts"
-                    srcDoc={inspectGame.sandboxHtml}
-                    style={{ width: "100%", height: 340, border: "1px solid var(--line-strong)", background: "#000" }}
-                  />
-                )}
               </div>
-            )}
-          </div>
-        )}
+
+              {inspectGame && (
+                <div className="ops-card" style={{ borderColor: "var(--cyan)", display: "grid", gap: 16 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>
+                    <div>
+                      <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>
+                        W2 PLAYTEST &amp; ORIGINALITY WORKBENCH · @{inspectGame.creatorName} [{inspectGame.creatorCountryCode}]
+                      </div>
+                      <div className="font-display" style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
+                        {inspectGame.title} ({inspectGame.id})
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <a
+                        href={`${mainDomain}/games/pebble-miner`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ops-btn"
+                        style={{ textDecoration: "none", color: "var(--volt)" }}
+                      >
+                        OPEN CONTROL GAME (PEBBLE MINER) ↗
+                      </a>
+                      <a
+                        href={resolvedInspectUrl || `${mainDomain}/games/${inspectGame.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ops-btn ops-btn-cyan"
+                        style={{ textDecoration: "none" }}
+                      >
+                        OPEN GAME TAB ↗
+                      </a>
+                      <button type="button" className="ops-btn" onClick={() => setInspectGame(null)}>CLOSE</button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 18 }}>
+                    {/* Left Panel: Submission Dossier + Live Sandbox Playtest */}
+                    <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
+                      <div style={{ padding: 12, background: "#07090d", border: "1px solid var(--line)", display: "grid", gap: 8, fontSize: 12 }}>
+                        <div className="font-mono" style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 11 }}>
+                          <span style={{ color: inspectGame.securityScore >= 90 ? "var(--cyan)" : "var(--amber)" }}>
+                            SCAN: {inspectGame.securityScore}/100 ({inspectGame.securityVerdict})
+                          </span>
+                          <span style={{ color: "var(--muted)" }}>·</span>
+                          <span>TYPE: {inspectGame.playType.toUpperCase()}</span>
+                          {inspectGame.submissionMeta?.supportedDevices && (
+                            <>
+                              <span style={{ color: "var(--muted)" }}>·</span>
+                              <span style={{ color: "var(--volt)" }}>DEVICES: {inspectGame.submissionMeta.supportedDevices.toUpperCase()}</span>
+                            </>
+                          )}
+                        </div>
+
+                        {inspectGame.submissionMeta?.aiDisclosure && (
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }} className="font-mono">
+                            {(
+                              [
+                                ["CODE", inspectGame.submissionMeta.aiDisclosure.code],
+                                ["ART", inspectGame.submissionMeta.aiDisclosure.art],
+                                ["AUDIO", inspectGame.submissionMeta.aiDisclosure.audio],
+                                ["TEXT", inspectGame.submissionMeta.aiDisclosure.writing]
+                              ] as const
+                            ).map(([k, v]) => (
+                              <div key={k} style={{ padding: "5px 6px", background: "var(--panel)", border: "1px solid var(--line)", fontSize: 10 }}>
+                                <div style={{ color: "var(--muted)" }}>{k}</div>
+                                <div style={{ color: v === "none" ? "var(--cyan)" : "var(--ink)", fontWeight: 700 }}>{v.toUpperCase()}</div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div>
+                          <span className="font-mono" style={{ fontSize: 10, color: "var(--muted)" }}>ADAPTATION NOTE: </span>
+                          <span>{inspectGame.submissionMeta?.aiDisclosure?.adaptationNote || inspectGame.aiPromptNote || "—"}</span>
+                        </div>
+                        {inspectGame.submissionMeta?.howToPlay && (
+                          <div>
+                            <span className="font-mono" style={{ fontSize: 10, color: "var(--muted)" }}>HOW TO PLAY: </span>
+                            <span>{inspectGame.submissionMeta.howToPlay}</span>
+                          </div>
+                        )}
+                        <div className="font-mono" style={{ fontSize: 11, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                          {inspectGame.submissionMeta?.evidenceUrl ? (
+                            <a
+                              href={inspectGame.submissionMeta.evidenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: "var(--cyan)" }}
+                            >
+                              CREATION EVIDENCE ↗
+                            </a>
+                          ) : (
+                            <span style={{ color: "var(--muted)" }}>NO EVIDENCE URL</span>
+                          )}
+                          {inspectGame.submissionMeta?.contentHash && (
+                            <span style={{ color: "var(--muted)" }}>
+                              SHA256: {inspectGame.submissionMeta.contentHash.slice(0, 12)}…
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {resolvedInspectUrl ? (
+                        <iframe
+                          title={inspectGame.title}
+                          sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+                          allow="fullscreen; pointer-lock; autoplay"
+                          src={resolvedInspectUrl}
+                          style={{ width: "100%", height: 340, border: "1px solid var(--line-strong)", background: "#000" }}
+                        />
+                      ) : inspectGame.sandboxHtml ? (
+                        <iframe
+                          title={inspectGame.title}
+                          sandbox="allow-scripts allow-pointer-lock"
+                          allow="fullscreen; pointer-lock; autoplay"
+                          srcDoc={inspectGame.sandboxHtml}
+                          style={{ width: "100%", height: 340, border: "1px solid var(--line-strong)", background: "#000" }}
+                        />
+                      ) : (
+                        <div className="font-mono" style={{ padding: 24, border: "1px dashed var(--line-strong)", color: "var(--muted)", textAlign: "center" }}>
+                          No sandbox HTML/URL attached.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right Panel: 4-Item Playtest + 0-100 Rubric + Quick Reason Library + Verdicts */}
+                    <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
+                      <div style={{ padding: 12, background: "#07090d", border: "1px solid var(--line)", display: "grid", gap: 10 }}>
+                        <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)" }}>
+                          1. PLAYTEST VERIFICATION CHECKLIST (PRD SECTION 6)
+                        </div>
+                        <div className="font-mono" style={{ display: "flex", flexWrap: "wrap", gap: 14, fontSize: 12 }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                            <input type="checkbox" checked={rvCanStart} onChange={(e) => setRvCanStart(e.target.checked)} />
+                            <span>CAN START</span>
+                          </label>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                            <input type="checkbox" checked={rvCanFinish} onChange={(e) => setRvCanFinish(e.target.checked)} />
+                            <span>CAN FINISH / WIN-LOSE</span>
+                          </label>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                            <input type="checkbox" checked={rvMobilePlayable} onChange={(e) => setRvMobilePlayable(e.target.checked)} />
+                            <span>MOBILE PLAYABLE</span>
+                          </label>
+                        </div>
+                        <textarea
+                          className="ops-input"
+                          rows={2}
+                          placeholder="Playtest notes (controls tested, stuck points, device observations)..."
+                          value={rvNotes}
+                          onChange={(e) => setRvNotes(e.target.value)}
+                        />
+                      </div>
+
+                      <div style={{ padding: 12, background: "#07090d", border: "1px solid var(--line)", display: "grid", gap: 10 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <span className="font-mono" style={{ fontSize: 11, color: "var(--volt)" }}>
+                            2. ORIGINALITY RUBRIC (0-100)
+                          </span>
+                          <span className="font-mono" style={{ fontSize: 14, fontWeight: 700, color: gateTier.color }}>
+                            {totalOriginality} / 100
+                          </span>
+                        </div>
+                        <div className="font-mono" style={{ fontSize: 11, color: gateTier.color }}>
+                          {gateTier.label}
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }} className="font-mono">
+                          <label style={{ fontSize: 11 }}>
+                            GAMEPLAY NOVELTY ({rvGameplay}/40)
+                            <input type="range" min={0} max={40} value={rvGameplay} onChange={(e) => setRvGameplay(Number(e.target.value))} style={{ width: "100%" }} />
+                          </label>
+                          <label style={{ fontSize: 11 }}>
+                            LEVEL / ADAPTATION ({rvAdaptation}/30)
+                            <input type="range" min={0} max={30} value={rvAdaptation} onChange={(e) => setRvAdaptation(Number(e.target.value))} style={{ width: "100%" }} />
+                          </label>
+                          <label style={{ fontSize: 11 }}>
+                            ART &amp; AUDIO ({rvArtAudio}/20)
+                            <input type="range" min={0} max={20} value={rvArtAudio} onChange={(e) => setRvArtAudio(Number(e.target.value))} style={{ width: "100%" }} />
+                          </label>
+                          <label style={{ fontSize: 11 }}>
+                            COMPLETENESS ({rvPolish}/10)
+                            <input type="range" min={0} max={10} value={rvPolish} onChange={(e) => setRvPolish(Number(e.target.value))} style={{ width: "100%" }} />
+                          </label>
+                        </div>
+                      </div>
+
+                      <div style={{ padding: 12, background: "#07090d", border: "1px solid var(--line)", display: "grid", gap: 8 }}>
+                        <div className="font-mono" style={{ fontSize: 11, color: "var(--amber)" }}>
+                          3. REVISION &amp; REDLINE REASON LIBRARY
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {REVISION_REASONS.map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              className="ops-btn"
+                              style={{ fontSize: 10, padding: "4px 8px", borderColor: rvReason === r ? "var(--amber)" : undefined }}
+                              onClick={() => { setRvReason(r); setRvRedline(""); }}
+                            >
+                              {r}
+                            </button>
+                          ))}
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {REDLINE_CLAUSES.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              className="ops-btn ops-btn-red"
+                              style={{ fontSize: 10, padding: "4px 8px", outline: rvRedline === c ? "1px solid #fff" : undefined }}
+                              onClick={() => { setRvRedline(c); setRvReason(c); }}
+                            >
+                              {c}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          className="ops-input"
+                          placeholder="Custom revision instructions or rejection reason (required for Return/Reject)..."
+                          value={rvReason}
+                          onChange={(e) => setRvReason(e.target.value)}
+                        />
+                      </div>
+
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <button
+                          type="button"
+                          className="ops-btn ops-btn-volt"
+                          disabled={rvBusy}
+                          onClick={() => void handleSubmitReview("approved")}
+                        >
+                          APPROVE &amp; PUBLISH
+                        </button>
+                        <button
+                          type="button"
+                          className="ops-btn"
+                          style={{ borderColor: "var(--amber)", color: "var(--amber)" }}
+                          disabled={rvBusy}
+                          onClick={() => void handleSubmitReview("returned")}
+                        >
+                          RETURN FOR REVISION
+                        </button>
+                        <button
+                          type="button"
+                          className="ops-btn ops-btn-red"
+                          disabled={rvBusy}
+                          onClick={() => void handleSubmitReview("rejected")}
+                        >
+                          REJECT (REDLINE)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="ops-card" style={{ padding: 0 }}>
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>TITLE / CREATOR</th>
+                      <th>SOURCE / TYPE</th>
+                      <th>SCAN &amp; ORIGINALITY</th>
+                      <th>STATUS / POOL</th>
+                      <th>PLAYS</th>
+                      <th>ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredGames.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="font-mono" style={{ textAlign: "center", padding: 28, color: "var(--muted)" }}>
+                          No games matching this queue filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredGames.map((g) => {
+                        const rc = g.submissionMeta?.reviewChecklist;
+                        const isCreatorSub = g.submissionMeta?.sourceType === "creator_submission";
+                        return (
+                          <tr key={g.id}>
+                            <td>
+                              <div className="font-display" style={{ fontWeight: 700 }}>{g.title}</div>
+                              <div className="font-mono" style={{ fontSize: 11, color: "var(--muted)" }}>by @{g.creatorName} · {g.aiTools.join(", ")}</div>
+                            </td>
+                            <td className="font-mono" style={{ fontSize: 11 }}>
+                              <span style={{ padding: "2px 6px", marginRight: 6, border: `1px solid ${isCreatorSub ? "var(--cyan)" : "var(--line-strong)"}`, color: isCreatorSub ? "var(--cyan)" : "var(--muted)" }}>
+                                {isCreatorSub ? "CREATOR" : "CURATED"}
+                              </span>
+                              <span>[{g.creatorCountryCode}] {g.playType}</span>
+                            </td>
+                            <td className="font-mono" style={{ fontSize: 11 }}>
+                              <div style={{ color: g.securityScore >= 90 ? "var(--cyan)" : "var(--amber)" }}>
+                                SCAN: {g.securityScore}/100
+                              </div>
+                              <div style={{ color: typeof rc?.originalityScore === "number" ? (rc.originalityScore >= 60 ? "var(--volt)" : "var(--amber)") : "var(--muted)" }}>
+                                {typeof rc?.originalityScore === "number" ? `ORG: ${rc.originalityScore}/100` : "ORG: UNSCORED"}
+                              </div>
+                            </td>
+                            <td className="font-mono" style={{ fontSize: 11 }}>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                <span style={{
+                                  padding: "3px 7px",
+                                  background: g.status === "published" ? "rgba(0,240,212,0.14)" : g.status === "pending_review" ? "rgba(255,159,28,0.2)" : "rgba(255,42,60,0.2)",
+                                  color: g.status === "published" ? "var(--cyan)" : g.status === "pending_review" ? "var(--amber)" : "#ff8b94"
+                                }}>
+                                  {g.status.toUpperCase()}
+                                </span>
+                                {rc?.reviewedAt && (
+                                  <span style={{
+                                    padding: "3px 6px",
+                                    border: `1px solid ${rc.featuredInPool ? "var(--volt)" : "var(--line-strong)"}`,
+                                    color: rc.featuredInPool ? "var(--volt)" : "var(--muted)"
+                                  }}>
+                                    {rc.featuredInPool ? "POOL" : "EXCLUDED"}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="font-mono">{g.totalValidPlays.toLocaleString()}</td>
+                            <td>
+                              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                <button className="ops-btn ops-btn-cyan" onClick={() => openReviewWorkbench(g)}>
+                                  REVIEW / PLAYTEST
+                                </button>
+                                <button
+                                  className="ops-btn ops-btn-volt"
+                                  onClick={() => runAction({ action: "MODERATE_GAME", gameId: g.id, status: "published" }, `Approved ${g.title} to Storefront!`)}
+                                >
+                                  QUICK APPROVE
+                                </button>
+                                <button
+                                  className="ops-btn ops-btn-red"
+                                  onClick={() => runAction({ action: "MODERATE_GAME", gameId: g.id, status: "suspended" }, `Suspended ${g.title}.`)}
+                                >
+                                  SUSPEND
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* TAB 3: USER GOVERNANCE */}
         {tab === "users" && (

@@ -4,15 +4,23 @@ import {
   appendAuditLog,
   computeCountryPowerRankings,
   loadFullStore,
+  submitGameReview,
   toggleSponsorSlotRecord,
   updateGameStatus,
   updateGameTranslations,
   updateUserRecord,
   verifySessionToken,
+  type CreatorSubmissionMeta,
   type GameStatus,
   type GameTranslationEntry,
   type UserStatus
 } from "@synthplay/db";
+
+function clampScore(val: unknown, max: number, fallback = 0): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(max, Math.round(n)));
+}
 
 function requireAdmin(req: NextRequest) {
   const token = req.cookies.get(ADMIN_SESSION_COOKIE)?.value;
@@ -56,6 +64,101 @@ export async function POST(req: NextRequest) {
         detail: String(body.reason || "Updated via Admin Console"),
         createdAt: new Date().toISOString()
       });
+      const store = await loadFullStore();
+      return NextResponse.json({ ok: true, store });
+    }
+
+    if (action === "REVIEW_GAME") {
+      const gameId = String(body.gameId || "").trim();
+      const verdict = String(body.verdict || "").trim() as "approved" | "returned" | "rejected";
+      if (!gameId || !["approved", "returned", "rejected"].includes(verdict)) {
+        return NextResponse.json({ error: "Missing valid gameId or review verdict." }, { status: 400 });
+      }
+
+      const canStart = Boolean(body.canStart);
+      const canFinish = Boolean(body.canFinish);
+      const mobilePlayable = Boolean(body.mobilePlayable);
+      const notes = String(body.notes || "").trim();
+      const rejectionReason = String(body.rejectionReason || "").trim();
+      const redlineClause = String(body.redlineClause || "").trim();
+      const controlGameSlug = String(body.controlGameSlug || "pebble-miner").trim();
+
+      const gameplayScore = clampScore(body.gameplayScore, 40, 25);
+      const adaptationScore = clampScore(body.adaptationScore, 30, 18);
+      const artAudioScore = clampScore(body.artAudioScore, 20, 12);
+      const polishScore = clampScore(body.polishScore, 10, 7);
+      const originalityScore = gameplayScore + adaptationScore + artAudioScore + polishScore;
+
+      if (verdict === "approved") {
+        if (!canStart) {
+          return NextResponse.json(
+            { error: "Cannot approve a game that fails to start during playtest." },
+            { status: 400 }
+          );
+        }
+        if (originalityScore < 40) {
+          return NextResponse.json(
+            {
+              error: `Originality score (${originalityScore}/100) is below the 40-point minimum threshold. Return for revision or reject.`
+            },
+            { status: 400 }
+          );
+        }
+      } else if (verdict === "returned") {
+        if (!rejectionReason) {
+          return NextResponse.json(
+            { error: "Please select or enter a specific revision reason before returning a submission." },
+            { status: 400 }
+          );
+        }
+      } else if (verdict === "rejected") {
+        if (!redlineClause && !rejectionReason) {
+          return NextResponse.json(
+            { error: "Please specify the redline clause or rejection reason." },
+            { status: 400 }
+          );
+        }
+      }
+
+      const nextStatus: GameStatus =
+        verdict === "approved" ? "published" : verdict === "returned" ? "draft" : "rejected";
+      const featuredInPool = verdict === "approved" && originalityScore >= 60;
+
+      const checklist: NonNullable<CreatorSubmissionMeta["reviewChecklist"]> = {
+        canStart,
+        canFinish,
+        mobilePlayable,
+        notes: notes || undefined,
+        gameplayScore,
+        adaptationScore,
+        artAudioScore,
+        polishScore,
+        originalityScore,
+        verdict,
+        featuredInPool,
+        redlineClause: redlineClause || undefined,
+        controlGameSlug,
+        rejectionReason: verdict === "approved" ? undefined : rejectionReason || redlineClause,
+        reviewer: session.email,
+        reviewedAt: new Date().toISOString()
+      };
+
+      const updated = await submitGameReview(gameId, nextStatus, checklist);
+      if (!updated) {
+        return NextResponse.json({ error: "Game not found" }, { status: 404 });
+      }
+
+      const poolLabel = verdict === "approved" ? (featuredInPool ? "POOL" : "NO_POOL(<60)") : nextStatus.toUpperCase();
+      const reasonSummary = redlineClause || rejectionReason || (notes ? `Notes: ${notes}` : "Playtest passed");
+      await appendAuditLog({
+        id: `aud-${Date.now().toString(36)}`,
+        actor: session.email,
+        action: `GAME_REVIEW_${verdict.toUpperCase()}`,
+        target: `${updated.id} (${updated.title})`,
+        detail: `Score: ${originalityScore}/100 (${poolLabel}) | Start:${canStart} End:${canFinish} Mobile:${mobilePlayable} | ${reasonSummary}`,
+        createdAt: new Date().toISOString()
+      });
+
       const store = await loadFullStore();
       return NextResponse.json({ ok: true, store });
     }

@@ -7,6 +7,7 @@ import {
   writeStore,
   type AuditLogRecord,
   type CloudSaveRecord,
+  type CreatorSubmissionMeta,
   type GameRecord,
   type GameTranslationEntry,
   type ReviewRecord,
@@ -1038,6 +1039,59 @@ export async function updateGameStatus(gameId: string, status: GameRecord["statu
   if (!g) return null;
   await sql`UPDATE sp_games SET status = ${status} WHERE id = ${gameId}`;
   return { ...g, status };
+}
+
+export async function submitGameReview(
+  gameId: string,
+  status: GameRecord["status"],
+  reviewChecklist: NonNullable<CreatorSubmissionMeta["reviewChecklist"]>
+): Promise<GameRecord | null> {
+  const ok = await ensurePgReady();
+  const sql = getSql();
+  if (!ok || !sql) {
+    const store = readStore();
+    const g = store.games.find((x) => x.id === gameId);
+    if (!g) return null;
+    g.status = status;
+    const nextMeta: CreatorSubmissionMeta = {
+      ...(g.submissionMeta || {}),
+      reviewChecklist: {
+        ...(g.submissionMeta?.reviewChecklist || {}),
+        ...reviewChecklist
+      }
+    };
+    g.submissionMeta = nextMeta;
+    writeStore(store);
+    return g;
+  }
+
+  const store = await loadFullStore();
+  const g = store.games.find((x) => x.id === gameId);
+  if (!g) return null;
+
+  const existingMetaRows = await sql<{ submission_meta: Record<string, unknown> | null }[]>`
+    SELECT submission_meta FROM sp_games WHERE id = ${gameId} LIMIT 1
+  `;
+  const baseMeta =
+    existingMetaRows[0]?.submission_meta && typeof existingMetaRows[0].submission_meta === "object"
+      ? (existingMetaRows[0].submission_meta as CreatorSubmissionMeta)
+      : g.submissionMeta || {};
+
+  const nextMeta: CreatorSubmissionMeta = {
+    ...baseMeta,
+    reviewChecklist: {
+      ...(baseMeta.reviewChecklist || {}),
+      ...reviewChecklist
+    }
+  };
+
+  await sql`
+    UPDATE sp_games
+    SET status = ${status},
+        submission_meta = ${sql.json(nextMeta as unknown as postgres.JSONValue)}
+    WHERE id = ${gameId}
+  `;
+  return { ...g, status, submissionMeta: nextMeta };
 }
 
 export async function incrementGamePlay(gameId: string, playerCountry: string): Promise<GameRecord | null> {

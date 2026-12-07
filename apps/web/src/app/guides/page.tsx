@@ -251,6 +251,61 @@ export default async function GuidesIndexPage({
             ))}
           </div>
         )}
+
+        {/* Site Owner Ko-fi Shop (Starter Kits) & Patreon Ad-Free Support Banner */}
+        {(() => {
+          const env = process.env;
+          const kofiUrl = (env["KOFI_URL"] || env["NEXT_PUBLIC_KOFI_URL"] || "").trim();
+          const patreonUrl = (env["PATREON_URL"] || env["NEXT_PUBLIC_PATREON_URL"] || "").trim();
+          return (
+            <section
+              className="cab-surface"
+              style={{
+                marginTop: 36,
+                padding: "22px 24px",
+                borderColor: "rgba(99,102,241,0.35)",
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 16
+              }}
+            >
+              <div style={{ maxWidth: 620 }}>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 6 }}>
+                  {locale === "zh-CN" ? "支持 SYNTHPLAY 独立游戏平台" : "SUPPORT SYNTHPLAY · STARTER KITS & AD-FREE PASS"}
+                </div>
+                <h2 className="font-display" style={{ margin: "0 0 6px", fontSize: 18, color: "#fff" }}>
+                  {locale === "zh-CN"
+                    ? "获取 HTML5 游戏启动模板与 AI 实战指南，或解锁全站免广告"
+                    : "Get HTML5 Starter Kits & AI Game Guides, or Go Ad-Free ($3/mo)"}
+                </h2>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.6 }}>
+                  {locale === "zh-CN"
+                    ? "站内游戏 100% 免费游玩；你的支持将直接用于维持独立服务器与免费创作者沙箱托管。"
+                    : "Playing and hosting games on SYNTHPLAY is 100% free. Support the platform directly or grab starter kits from the Ko-fi Shop."}
+                </p>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                {kofiUrl ? (
+                  <a href={kofiUrl} target="_blank" rel="noopener noreferrer" className="btn-volt" style={{ textDecoration: "none", fontSize: 12 }}>
+                    ☕ Ko-fi Shop &amp; Starter Kits ↗
+                  </a>
+                ) : null}
+                {patreonUrl ? (
+                  <a href={patreonUrl} target="_blank" rel="noopener noreferrer" className="btn-steel" style={{ textDecoration: "none", fontSize: 12, color: "var(--cyan)" }}>
+                    ★ Patreon $3/mo Ad-Free ↗
+                  </a>
+                ) : null}
+                {!kofiUrl && !patreonUrl && (
+                  <Link href="/#view-sponsor" className="btn-volt" style={{ textDecoration: "none", fontSize: 12 }}>
+                    Sponsor &amp; Support SYNTHPLAY →
+                  </Link>
+                )}
+              </div>
+            </section>
+          );
+        })()}
       </main>
     </div>
   );

@@ -136,6 +136,8 @@ export default async function HomePage() {
           monthlyFundingRaisedUsd: store.monthlyFundingRaisedUsd,
           initialLocale,
           googleAuthEnabled,
+          platformKofiUrl: (env["KOFI_URL"] || env["NEXT_PUBLIC_KOFI_URL"] || "").trim(),
+          platformPatreonUrl: (env["PATREON_URL"] || env["NEXT_PUBLIC_PATREON_URL"] || "").trim(),
           currentUser: session
             ? (() => {
                 const dbUser = store.users.find((u) => u.id === session.sub);
