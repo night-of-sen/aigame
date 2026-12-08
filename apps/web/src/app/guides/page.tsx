@@ -5,7 +5,7 @@ import { listPublishedSeoArticles } from "@synthplay/db";
 import { detectServerLocale } from "@/lib/locale";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { t } from "@synthplay/i18n";
-import { GUIDE_ARTICLES } from "@/lib/guides";
+import { GUIDE_ARTICLES, resolveLocalGuideCover } from "@/lib/guides";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
 const PAGE_SIZE = 12;
@@ -105,16 +105,20 @@ export default async function GuidesIndexPage({
                 }}
               >
                 <div>
-                  {article.featuredImageUrl && (
-                    <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: "#0b0d14", borderBottom: "1px solid var(--hairline)" }}>
-                      <img
-                        src={article.featuredImageUrl}
-                        alt={article.featuredImageAlt || article.title}
-                        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                        loading="lazy"
-                      />
-                    </div>
-                  )}
+                  {(() => {
+                    const coverUrl = resolveLocalGuideCover(article.featuredImageUrl, article.slug).url;
+                    if (!coverUrl) return null;
+                    return (
+                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: "#0b0d14", borderBottom: "1px solid var(--hairline)" }}>
+                        <img
+                          src={coverUrl}
+                          alt={article.featuredImageAlt || article.title}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                          loading="lazy"
+                        />
+                      </div>
+                    );
+                  })()}
                   <div style={{ padding: "20px 22px 14px" }}>
                     <div className="font-mono" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, marginBottom: 10 }}>
                       <span style={{ color: "var(--volt)", fontWeight: 700, textTransform: "uppercase" }}>

@@ -12,7 +12,7 @@ import { safeJsonLd, sanitizeHttpUrl, sanitizeSeoHtml } from "@/lib/safeHtml";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { AiToolsShelf } from "@/components/AiToolsShelf";
 import { t, getLocalizedGameTitle, getLocalizedGameTagline } from "@synthplay/i18n";
-import { GUIDE_ARTICLES, getGuideBySlug } from "@/lib/guides";
+import { GUIDE_ARTICLES, getGuideBySlug, resolveLocalGuideCover } from "@/lib/guides";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +38,14 @@ export async function generateMetadata({
     const metaTitle = seoArticle.metaTitle || seoArticle.title;
     const metaDescription = seoArticle.metaDescription || seoArticle.title;
     const keywords = [seoArticle.focusKeyword, ...seoArticle.tagsJson].filter(Boolean);
-    const ogImages = seoArticle.featuredImageUrl
-      ? [{ url: seoArticle.featuredImageUrl, alt: seoArticle.featuredImageAlt || seoArticle.title }]
+    const resolvedCover = resolveLocalGuideCover(seoArticle.featuredImageUrl, seoArticle.slug);
+    const absCover = resolvedCover.url
+      ? resolvedCover.url.startsWith("/")
+        ? `${BASE_URL}${resolvedCover.url}`
+        : resolvedCover.url
+      : null;
+    const ogImages = absCover
+      ? [{ url: absCover, alt: seoArticle.featuredImageAlt || seoArticle.title }]
       : undefined;
 
     return {
@@ -61,7 +67,7 @@ export async function generateMetadata({
         card: "summary_large_image",
         title: metaTitle,
         description: metaDescription,
-        images: seoArticle.featuredImageUrl ? [seoArticle.featuredImageUrl] : undefined
+        images: absCover ? [absCover] : undefined
       }
     };
   }
@@ -172,7 +178,12 @@ export default async function GuideArticlePage({
             )}
 
             {(() => {
-              const safeImgUrl = sanitizeHttpUrl(seoArticle.featuredImageUrl);
+              const resolved = resolveLocalGuideCover(seoArticle.featuredImageUrl, seoArticle.slug);
+              const safeImgUrl = resolved.url
+                ? resolved.url.startsWith("/")
+                  ? resolved.url
+                  : sanitizeHttpUrl(resolved.url)
+                : null;
               if (!safeImgUrl) return null;
               return (
                 <figure style={{ margin: "0 0 24px" }}>
@@ -188,7 +199,7 @@ export default async function GuideArticlePage({
                       display: "block"
                     }}
                   />
-                  {seoArticle.featuredImageCredit && (
+                  {!resolved.localized && seoArticle.featuredImageCredit && (
                     <figcaption className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 6 }}>
                       {seoArticle.featuredImageCredit}
                     </figcaption>

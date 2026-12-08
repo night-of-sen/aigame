@@ -126,7 +126,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     title: "How SYNTHPLAY Isolates Community HTML5 Games with Cross-Origin Sandboxes & Cloudflare R2",
     titleZh: "SYNTHPLAY 如何通过独立沙盒域名与 Cloudflare R2 保障网页游戏安全",
     description:
-      "A technical breakdown of SYNTHPLAY's dual-domain security model (synthplay.games vs *.synthplay-box.cloud), automated AST scanning, ZIP-bomb guards, and zero-egress R2 CDN delivery.",
+      "A technical breakdown of SYNTHPLAY's dual-domain security model (synthplay.games vs play.synthplay.games), automated AST scanning, ZIP-bomb guards, and zero-egress R2 CDN delivery.",
     category: "ARCHITECTURE",
     readMinutes: 4,
     publishedAt: "2026-11-26",
@@ -142,7 +142,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         heading: "Why Game Code Must Never Run on the Main Auth Domain",
         body: [
           "Hosting community-uploaded JavaScript on the same root domain as user accounts is a classic XSS hazard: any malicious script could read session cookies or impersonate logged-in players.",
-          "SYNTHPLAY enforces strict origin separation. The storefront lives at synthplay.games, while every community HTML5/ZIP bundle executes from its own isolated wildcard subdomain (*.synthplay-box.cloud) behind a Cloudflare Worker proxy with restrictive iframe sandbox attributes and Content Security Policy headers."
+          "SYNTHPLAY enforces strict origin separation. The storefront lives at synthplay.games, while every community HTML5/ZIP bundle executes from its own isolated sandbox origin (play.synthplay.games) with restrictive iframe sandbox attributes and Content Security Policy headers."
         ]
       },
       {
@@ -186,6 +186,48 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     ]
   }
 ];
+
+export const LOCAL_GUIDE_COVERS: readonly string[] = [
+  "/games/tokyo-drift.jpg",
+  "/games/neon-serpent.jpg",
+  "/games/hyper-survivor.jpg",
+  "/games/bullet-hell.jpg",
+  "/games/mecha-arena.jpg",
+  "/games/orbital-colony.jpg",
+  "/games/noir-detective.jpg",
+  "/games/baron-3d.jpg",
+  "/games/deep-garden.jpg",
+  "/games/cosmic-suika.jpg"
+];
+
+/**
+ * Replaces external Unsplash (or broken/truncated) cover URLs on SEO guides with
+ * deterministic local SYNTHPLAY artwork so /guides loads reliably with zero third-party image failures.
+ */
+export function resolveLocalGuideCover(
+  rawUrl: string | null | undefined,
+  slug: string
+): { url: string | null; localized: boolean } {
+  const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!trimmed) return { url: null, localized: false };
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return { url: trimmed, localized: false };
+  }
+  const lower = trimmed.toLowerCase();
+  const isExternalUnsplash = lower.includes("unsplash.com");
+  const isHttp = lower.startsWith("https://") || lower.startsWith("http://");
+  if (isExternalUnsplash || !isHttp) {
+    let hash = 0;
+    for (let i = 0; i < slug.length; i++) {
+      hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+    }
+    return {
+      url: LOCAL_GUIDE_COVERS[hash % LOCAL_GUIDE_COVERS.length],
+      localized: true
+    };
+  }
+  return { url: trimmed, localized: false };
+}
 
 export function getGuideBySlug(slug: string): GuideArticle | undefined {
   return GUIDE_ARTICLES.find((g) => g.slug === slug);

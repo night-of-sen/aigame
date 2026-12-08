@@ -475,10 +475,10 @@ export function StudioView({
     <section className="sp-container" style={{ paddingTop: 28, paddingBottom: 64 }}>
       <div className="section-bar" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
         <div>
-          <div className="section-index">02 // 10-SECOND CREATOR UPLOAD BAY</div>
+          <div className="section-index">{t(locale, "stKicker")}</div>
           <h1 className="section-heading">{t(locale, "studioTitle")}</h1>
           <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 6 }}>
-            Drop a single <code>.html</code> game (Claude / Cursor / Gemini) or an HTML5/WebGL <code>.zip</code> bundle. Free R2 sandbox hosting · 0% cut on creator tips.
+            {t(locale, "stSubtitle")}
           </p>
         </div>
 
@@ -489,7 +489,7 @@ export function StudioView({
               className={`country-btn ${inputTab === "drop" ? "active" : ""}`}
               onClick={() => setInputTab("drop")}
             >
-              DROP .HTML / .ZIP FILE
+              {t(locale, "stTabDrop")}
             </button>
             <button
               type="button"
@@ -499,7 +499,7 @@ export function StudioView({
                 setDetectedMode("single_html");
               }}
             >
-              PASTE HTML CODE
+              {t(locale, "stTabPaste")}
             </button>
           </div>
         )}
@@ -534,20 +534,20 @@ export function StudioView({
           </div>
           <div>
             <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", letterSpacing: "0.14em" }}>
-              FREE CLOUDFLARE R2 SANDBOX · ZERO BANDWIDTH FEES · 0% TIP CUT
+              {t(locale, "stGateKicker")}
             </div>
             <h2 className="font-display" style={{ fontSize: "clamp(22px, 3vw, 30px)", marginTop: 8 }}>
-              SIGN IN TO PUBLISH YOUR GAME IN 10 SECONDS
+              {t(locale, "stGateTitle")}
             </h2>
             <p style={{ color: "var(--ink-muted)", fontSize: 14, maxWidth: 560, margin: "10px auto 0", lineHeight: 1.6 }}>
-              Sign in with Google or email to link your game to your public creator profile (<code>/u/your-handle</code>), earn Verified Creator instant auto-publish, and keep 100% of player tips.
+              {t(locale, "stGateDesc")}
             </p>
           </div>
 
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <button type="button" className="btn-volt" onClick={onRequestSignIn}>
               <IconShield size={16} />
-              <span>SIGN IN / REGISTER FREE</span>
+              <span>{t(locale, "stGateBtn")}</span>
             </button>
           </div>
 
@@ -564,10 +564,10 @@ export function StudioView({
               borderTop: "1px solid var(--hairline)"
             }}
           >
-            <span>✓ SINGLE .HTML (MAX 5MB)</span>
-            <span>✓ UNITY / GODOT / HTML5 .ZIP (MAX 100MB)</span>
-            <span>✓ LIVE IN-FORM PREVIEW</span>
-            <span>✓ AUTO 6-LANGUAGE SEO</span>
+            <span>{t(locale, "stGateF1")}</span>
+            <span>{t(locale, "stGateF2")}</span>
+            <span>{t(locale, "stGateF3")}</span>
+            <span>{t(locale, "stGateF4")}</span>
           </div>
         </div>
       ) : uploadResult ? (
@@ -592,8 +592,8 @@ export function StudioView({
                 }}
               >
                 {uploadResult.autoPublished
-                  ? "⚡ VERIFIED CREATOR · PUBLISHED LIVE INSTANTLY"
-                  : "🛡 RECEIVED · IN FAST HUMAN REVIEW QUEUE"}
+                  ? t(locale, "stVictoryLive")
+                  : t(locale, "stVictoryQueue")}
               </div>
               <h2 className="font-display" style={{ fontSize: "clamp(22px, 3vw, 30px)", marginTop: 6 }}>
                 {uploadResult.game.title}
@@ -621,7 +621,7 @@ export function StudioView({
             }}
           >
             <div style={{ padding: 14, background: "#0a0c11", border: "1px solid var(--hairline)" }}>
-              <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>STATUS</div>
+              <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>{t(locale, "dashStatusLabel")}</div>
               <div className="font-mono" style={{ fontSize: 13, marginTop: 4, color: uploadResult.autoPublished ? "var(--cyan)" : "var(--volt)" }}>
                 {uploadResult.autoPublished ? "LIVE IN ARCADE HALL" : "PENDING REVIEW (FAST QUEUE)"}
               </div>
@@ -664,11 +664,11 @@ export function StudioView({
             {uploadResult.autoPublished && (
               <a href={`/games/${uploadResult.game.slug}`} className="btn-volt">
                 <IconPlay size={15} />
-                <span>OPEN GAME PAGE</span>
+                <span>{t(locale, "stVictoryOpen")}</span>
               </a>
             )}
             <button type="button" className="btn-steel" onClick={handleCopyShare}>
-              <span>{copiedLink ? "✓ LINK COPIED" : "COPY GAME LINK"}</span>
+              <span>{copiedLink ? t(locale, "stVictoryCopied") : t(locale, "stVictoryCopy")}</span>
             </button>
             <a
               href={`https://x.com/intent/tweet?text=${encodeURIComponent(
@@ -678,10 +678,10 @@ export function StudioView({
               rel="noreferrer"
               className="btn-steel"
             >
-              <span>POST ON X ↗</span>
+              <span>{t(locale, "stVictoryPostX")}</span>
             </a>
             <button type="button" className="btn-steel" onClick={resetFormForNextUpload}>
-              <span>+ UPLOAD ANOTHER GAME</span>
+              <span>{t(locale, "stVictoryAnother")}</span>
             </button>
           </div>
         </div>
@@ -702,7 +702,7 @@ export function StudioView({
             }}
           >
             <div className="font-mono" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span style={{ color: "var(--ink-muted)" }}>PUBLISHING AS</span>
+              <span style={{ color: "var(--ink-muted)" }}>{t(locale, "stPublishingAs")}</span>
               <a href={`/u/${currentUser.username}`} style={{ color: "var(--volt)", textDecoration: "none", fontWeight: 700 }}>
                 @{currentUser.username}
               </a>
@@ -716,8 +716,8 @@ export function StudioView({
               }}
             >
               {isTrustedCreator
-                ? "⚡ VERIFIED CREATOR · SAFE SCANS PUBLISH INSTANTLY"
-                : "🛡 NEW CREATOR · FAST REVIEW QUEUE (GET VERIFIED FOR INSTANT AUTO-PUBLISH)"}
+                ? t(locale, "stVerifiedBadge")
+                : t(locale, "stNewCreatorBadge")}
             </div>
           </div>
 
@@ -755,19 +755,19 @@ export function StudioView({
               {droppedFileName ? (
                 <div style={{ marginTop: 10 }}>
                   <div className="font-display" style={{ fontSize: 16, color: "var(--volt)" }}>
-                    READY: {droppedFileName} ({droppedFileSize >= 1024 * 1024 ? `${(droppedFileSize / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.round(droppedFileSize / 1024))} KB`})
+                    {t(locale, "stDropReady")} {droppedFileName} ({droppedFileSize >= 1024 * 1024 ? `${(droppedFileSize / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.round(droppedFileSize / 1024))} KB`})
                   </div>
                   <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginTop: 6 }}>
-                    DETECTED: {detectedMode === "html5_zip" ? "HTML5 / WEBGL ZIP BUNDLE -> CLOUDFLARE R2" : "SINGLE-FILE AI HTML5 -> ISOLATED SANDBOX"} · CLICK TO REPLACE
+                    {detectedMode === "html5_zip" ? t(locale, "stDropDetectedZip") : t(locale, "stDropDetectedHtml")}
                   </div>
                 </div>
               ) : (
                 <div style={{ marginTop: 10 }}>
                   <div className="font-display" style={{ fontSize: 15 }}>
-                    DROP YOUR <code>.HTML</code> FILE OR <code>.ZIP</code> BUNDLE HERE (OR CLICK)
+                    {t(locale, "stDropTitle")}
                   </div>
                   <p className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 6 }}>
-                    Auto-detects single-file AI HTML (max 5MB) or Unity/Godot/HTML5 ZIP containing index.html (max 100MB)
+                    {t(locale, "stDropHint")}
                   </p>
                 </div>
               )}
@@ -776,7 +776,7 @@ export function StudioView({
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
                 <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>
-                  PASTE SINGLE-FILE AI HTML (CLAUDE / GEMINI / CHATGPT ARTIFACT · MAX 5MB)
+                  {t(locale, "stPasteLabel")}
                 </span>
                 <button
                   type="button"
@@ -789,7 +789,7 @@ export function StudioView({
                     setDetectedMode("single_html");
                   }}
                 >
-                  LOAD SAMPLE PLAYABLE AI HTML
+                  {t(locale, "stLoadSample")}
                 </button>
               </div>
               <textarea
@@ -800,7 +800,7 @@ export function StudioView({
                   setSandboxHtml(e.target.value);
                   setDetectedMode("single_html");
                 }}
-                placeholder="<!DOCTYPE html><html>... Paste your playable AI HTML5 game code here ..."
+                placeholder={t(locale, "stPastePlaceholder")}
               />
             </div>
           )}
@@ -810,7 +810,7 @@ export function StudioView({
             <div style={{ border: "1px solid var(--hairline-strong)", background: "#07080b", padding: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                 <span className="font-mono" style={{ fontSize: 11, color: "var(--cyan)" }}>
-                  SANDBOX PREVIEW READY ({Math.max(1, Math.round(sandboxHtml.length / 1024))} KB HTML)
+                  {t(locale, "stPreviewReady")} ({Math.max(1, Math.round(sandboxHtml.length / 1024))} KB HTML)
                 </span>
                 <button
                   type="button"
@@ -818,7 +818,7 @@ export function StudioView({
                   style={{ padding: "5px 12px", fontSize: 11 }}
                   onClick={() => setShowLivePreview((prev) => !prev)}
                 >
-                  {showLivePreview ? "■ HIDE PREVIEW" : "▶ TEST PLAY BEFORE SUBMIT"}
+                  {showLivePreview ? t(locale, "stHidePreview") : t(locale, "stTestPreview")}
                 </button>
               </div>
               {showLivePreview && (
@@ -838,19 +838,19 @@ export function StudioView({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
             <label>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", marginBottom: 6 }}>
-                GAME TITLE *
+                {t(locale, "stTitleLabel")}
               </div>
               <input
                 className="sp-input"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. CYBER DRIFT ZERO"
+                placeholder={t(locale, "stTitlePlaceholder")}
                 required
               />
             </label>
             <label>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", marginBottom: 6 }}>
-                GENRE / CATEGORY *
+                {t(locale, "stCategoryLabel")}
               </div>
               <select className="sp-select" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((cat) => (
@@ -896,17 +896,17 @@ export function StudioView({
                     background: "#07080b"
                   }}
                 >
-                  16:9 COVER
+                  {t(locale, "stCoverBox")}
                 </div>
               )}
               <div>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink)" }}>
-                  CUSTOM COVER ART (OPTIONAL · AUTO-CROPPED TO 1280×720)
+                  {t(locale, "stCoverTitle")}
                 </div>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 3 }}>
                   {coverDataUrl
-                    ? "Ready to deploy with your game on Cloudflare R2."
-                    : "Leave blank to auto-assign a Neo-Tokyo cover matching your genre."}
+                    ? t(locale, "stCoverReady")
+                    : t(locale, "stCoverDefault")}
                 </div>
               </div>
             </div>
@@ -925,7 +925,7 @@ export function StudioView({
                 disabled={coverLoading}
                 onClick={() => coverInputRef.current?.click()}
               >
-                {coverLoading ? "OPTIMIZING..." : coverDataUrl ? "CHANGE COVER" : "UPLOAD COVER"}
+                {coverLoading ? t(locale, "stCoverOptimizing") : coverDataUrl ? t(locale, "stCoverChange") : t(locale, "stCoverUpload")}
               </button>
               {coverDataUrl && (
                 <button
@@ -934,7 +934,7 @@ export function StudioView({
                   style={{ padding: "7px 10px", fontSize: 11, color: "var(--vermilion)" }}
                   onClick={() => setCoverDataUrl(null)}
                 >
-                  REMOVE
+                  {t(locale, "stCoverRemove")}
                 </button>
               )}
             </div>
@@ -953,34 +953,34 @@ export function StudioView({
           >
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.08em" }}>
-                ORIGINALITY &amp; AI DISCLOSURE (REQUIRED · NEW CREATOR QUOTA: 2/WEEK)
+                {t(locale, "stOrigHeader")}
               </div>
               <span className="font-mono" style={{ fontSize: 10, color: "var(--cyan)" }}>
-                AI-ASSISTED GAMES WELCOME · NO RE-SKINS
+                {t(locale, "stOrigWelcome")}
               </span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
               {(
                 [
-                  { label: "CODE", val: aiCode, set: setAiCode },
-                  { label: "ART / VISUALS", val: aiArt, set: setAiArt },
-                  { label: "AUDIO / MUSIC", val: aiAudio, set: setAiAudio },
-                  { label: "WRITING / STORY", val: aiWriting, set: setAiWriting }
+                  { labelKey: "stAiCode", val: aiCode, set: setAiCode },
+                  { labelKey: "stAiArt", val: aiArt, set: setAiArt },
+                  { labelKey: "stAiAudio", val: aiAudio, set: setAiAudio },
+                  { labelKey: "stAiWriting", val: aiWriting, set: setAiWriting }
                 ] as const
               ).map((item) => (
-                <label key={item.label}>
+                <label key={item.labelKey}>
                   <div className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)", marginBottom: 4 }}>
-                    AI IN {item.label}
+                    {t(locale, "stAiIn")} {t(locale, item.labelKey)}
                   </div>
                   <select
                     className="sp-select"
                     value={item.val}
                     onChange={(e) => item.set(e.target.value as "none" | "assisted" | "primary")}
                   >
-                    <option value="none">No AI (Handmade)</option>
-                    <option value="assisted">AI Assisted</option>
-                    <option value="primary">AI Primary</option>
+                    <option value="none">{t(locale, "stAiNone")}</option>
+                    <option value="assisted">{t(locale, "stAiAssisted")}</option>
+                    <option value="primary">{t(locale, "stAiPrimary")}</option>
                   </select>
                 </label>
               ))}
@@ -988,13 +988,13 @@ export function StudioView({
 
             <label>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                ORIGINAL ADAPTATION NOTE (WHAT DID YOU DESIGN OR MODIFY? · MIN 10 CHARS)
+                {t(locale, "stAdaptLabel")}
               </div>
               <input
                 className="sp-input"
                 value={adaptationNote}
                 onChange={(e) => setAdaptationNote(e.target.value)}
-                placeholder="e.g. Designed custom level progression, physics tuning, and hand-painted boss sprites..."
+                placeholder={t(locale, "stAdaptPlaceholder")}
                 required={!isStaff}
               />
             </label>
@@ -1002,7 +1002,7 @@ export function StudioView({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
               <label>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                  CREATION EVIDENCE URL (DEVLOG / GITHUB / 1-MIN VIDEO)
+                  {t(locale, "stEvidenceLabel")}
                 </div>
                 <input
                   className="sp-input"
@@ -1015,16 +1015,16 @@ export function StudioView({
               </label>
               <label>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                  SUPPORTED DEVICES
+                  {t(locale, "stDevicesLabel")}
                 </div>
                 <select
                   className="sp-select"
                   value={supportedDevices}
                   onChange={(e) => setSupportedDevices(e.target.value as "both" | "desktop" | "mobile")}
                 >
-                  <option value="both">Desktop &amp; Mobile</option>
-                  <option value="desktop">Desktop Only (Keyboard / Mouse)</option>
-                  <option value="mobile">Mobile Touch First</option>
+                  <option value="both">{t(locale, "stDevBoth")}</option>
+                  <option value="desktop">{t(locale, "stDevDesktop")}</option>
+                  <option value="mobile">{t(locale, "stDevMobile")}</option>
                 </select>
               </label>
             </div>
@@ -1032,18 +1032,18 @@ export function StudioView({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
               <label>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                  HOW TO PLAY &amp; WIN CONDITION (OPTIONAL)
+                  {t(locale, "stHowToLabel")}
                 </div>
                 <input
                   className="sp-input"
                   value={howToPlay}
                   onChange={(e) => setHowToPlay(e.target.value)}
-                  placeholder="WASD / Tap to move; survive 60s or clear all waves to win."
+                  placeholder={t(locale, "stHowToPlaceholder")}
                 />
               </label>
               <label>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", marginBottom: 6 }}>
-                  YOUR DIRECT TIP LINK (0% PLATFORM CUT · KO-FI / PATREON)
+                  {t(locale, "stTipLabel")}
                 </div>
                 <input
                   className="sp-input"
@@ -1064,16 +1064,16 @@ export function StudioView({
                 />
                 <div>
                   <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", fontWeight: 700 }}>
-                    Enter Season 1 Monthly Challenge: 60-Second Game Jam
+                    {t(locale, "stJamTitle")}
                   </div>
                   <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-                    Complete one full run in 60s · featured on /challenges
+                    {t(locale, "stJamSub")}
                   </div>
                 </div>
               </label>
               <label>
                 <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                  FOUNDING CREATOR INVITE CODE (OPTIONAL)
+                  {t(locale, "stInviteLabel")}
                 </div>
                 <input
                   className="sp-input"
@@ -1101,7 +1101,7 @@ export function StudioView({
                 letterSpacing: "0.06em"
               }}
             >
-              {showMoreOptions ? "▾ HIDE OPTIONAL DETAILS" : "▸ MORE OPTIONS (OPTIONAL: ONE-LINE SUMMARY, ENGINE TAGS)"}
+              {showMoreOptions ? t(locale, "stMoreHide") : t(locale, "stMoreShow")}
             </button>
 
             {showMoreOptions && (
@@ -1118,18 +1118,18 @@ export function StudioView({
               >
                 <label>
                   <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                    ONE-LINE SUMMARY (AUTO-TRANSLATED TO 6 LANGS)
+                    {t(locale, "stSummaryLabel")}
                   </div>
                   <input
                     className="sp-input"
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    placeholder="Dodge neon lasers in a 60fps browser bullet hell..."
+                    placeholder={t(locale, "stSummaryPlaceholder")}
                   />
                 </label>
                 <label>
                   <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>
-                    AI / ENGINE TAGS (COMMA SEPARATED)
+                    {t(locale, "stTagsLabel")}
                   </div>
                   <input
                     className="sp-input"
@@ -1157,7 +1157,7 @@ export function StudioView({
             <div>
               <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
               <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-                Instant static security &amp; duplicate scan (&lt;2s) · Isolated on <code>play.synthplay.games</code>
+                {t(locale, "stFooterNote")} <code>play.synthplay.games</code>
               </div>
             </div>
 
@@ -1167,8 +1167,8 @@ export function StudioView({
                 {submitting
                   ? stageLabel
                   : isTrustedCreator
-                    ? "SCAN & PUBLISH LIVE"
-                    : "SCAN & SUBMIT FOR FAST REVIEW"}
+                    ? t(locale, "stSubmitLive")
+                    : t(locale, "stSubmitReview")}
               </span>
             </button>
           </div>

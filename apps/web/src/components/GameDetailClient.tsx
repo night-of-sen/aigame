@@ -926,6 +926,7 @@ export function GameDetailClient({
           slug={game.slug}
           title={game.title}
           creatorName={game.creatorName}
+          locale={locale}
           onClose={() => setEmbedOpen(false)}
         />
       )}

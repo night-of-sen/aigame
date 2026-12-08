@@ -86,10 +86,10 @@ export function DashboardView({
         setSaved(true);
       } else {
         const errData = await res.json().catch(() => ({}));
-        setSaveError(errData.error || "Authentication required.");
+        setSaveError(errData.error || t(locale, "dashAuthRequired"));
       }
     } catch {
-      setSaveError("Network error while saving settings.");
+      setSaveError(t(locale, "dashSaveNetErr"));
     } finally {
       setSaving(false);
     }
@@ -103,16 +103,16 @@ export function DashboardView({
     <section className="sp-container" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="section-bar">
         <div>
-          <div className="section-index">03 // PLAYER &amp; CREATOR DASHBOARD</div>
+          <div className="section-index">{t(locale, "dashKicker")}</div>
           <h1 className="section-heading">{t(locale, "dashboardTitle")}</h1>
         </div>
         {user && (
           <div className="font-mono" style={{ display: "flex", gap: 10, fontSize: 12 }}>
             <span style={{ padding: "6px 12px", background: "var(--bg-panel)", border: "1px solid var(--hairline)" }}>
-              HANDLE: <strong style={{ color: "var(--volt)" }}>@{user.username}</strong>
+              {t(locale, "dashHandle")} <strong style={{ color: "var(--volt)" }}>@{user.username}</strong>
             </span>
             <span style={{ padding: "6px 12px", background: "var(--bg-panel)", border: "1px solid var(--cyan)" }}>
-              {user.isProSupporter ? "PRO SUPPORTER ACTIVE" : "FREE PLAYER"}
+              {user.isProSupporter ? t(locale, "dashProActive") : t(locale, "dashFreePlayer")}
             </span>
           </div>
         )}
@@ -120,7 +120,7 @@ export function DashboardView({
 
       {authenticated === null && (
         <div className="cab-surface cab-chamfer font-mono" style={{ padding: 28, color: "var(--ink-muted)" }}>
-          LOADING DASHBOARD...
+          {t(locale, "dashLoading")}
         </div>
       )}
 
@@ -136,11 +136,10 @@ export function DashboardView({
           }}
         >
           <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", letterSpacing: "0.08em" }}>
-            CREATOR &amp; PLAYER ACCOUNT REQUIRED
+            {t(locale, "dashAuthRequired")}
           </div>
           <p style={{ margin: 0, fontSize: 14, color: "var(--ink-muted)", lineHeight: 1.65 }}>
-            Sign in or create a free SynthPlay creator account to view your 30-day attribution metrics, manage 0%-cut
-            Ko-fi / Patreon tip links, unlock your founding creator invite slot, and inspect submitted cabinets.
+            {t(locale, "dashAuthDesc")}
           </p>
           <div>
             <button
@@ -149,7 +148,7 @@ export function DashboardView({
               style={{ padding: "10px 18px", fontSize: 12 }}
               onClick={() => onRequestSignIn?.()}
             >
-              SIGN IN / CREATE ACCOUNT
+              {t(locale, "dashSignInBtn")}
             </button>
           </div>
         </div>
@@ -172,10 +171,10 @@ export function DashboardView({
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <div>
               <div className="font-mono" style={{ fontSize: 11, color: "var(--cyan)", letterSpacing: "0.08em" }}>
-                CREATOR TRAFFIC &amp; ATTRIBUTION (30D)
+                {t(locale, "dashTrafficTitle")}
               </div>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ink-muted)" }}>
-                Track how many players enter via your personal share links or external website embeds (zero tracking bloat).
+                {t(locale, "dashTrafficDesc")}
               </p>
             </div>
             {personalShareUrl && (
@@ -185,18 +184,18 @@ export function DashboardView({
                 style={{ padding: "8px 14px", fontSize: 11 }}
                 onClick={() => void handleCopy("profile-ref", personalShareUrl)}
               >
-                {copiedKey === "profile-ref" ? "✓ SHARE LINK COPIED" : "COPY PERSONAL ?REF LINK"}
+                {copiedKey === "profile-ref" ? t(locale, "dashShareCopied") : t(locale, "dashCopyRefBtn")}
               </button>
             )}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }} className="font-mono">
             {[
-              { label: "TOTAL SESSIONS", val: trafficStats.totalSessions.toLocaleString(), color: "#fff" },
-              { label: "CREATOR-DRIVEN", val: trafficStats.attributedSessions.toLocaleString(), color: "var(--cyan)" },
-              { label: "SELF-TRAFFIC SHARE", val: `${trafficStats.selfTrafficRatio}%`, color: "var(--volt)" },
-              { label: "EMBED PLAYS", val: trafficStats.embedSessions.toLocaleString(), color: "#c7d2fe" },
-              { label: "SHARE LINK PLAYS", val: trafficStats.shareLinkSessions.toLocaleString(), color: "var(--cyan)" }
+              { label: t(locale, "dashMetricTotal"), val: trafficStats.totalSessions.toLocaleString(), color: "#fff" },
+              { label: t(locale, "dashMetricDriven"), val: trafficStats.attributedSessions.toLocaleString(), color: "var(--cyan)" },
+              { label: t(locale, "dashMetricSelf"), val: `${trafficStats.selfTrafficRatio}%`, color: "var(--volt)" },
+              { label: t(locale, "dashMetricEmbed"), val: trafficStats.embedSessions.toLocaleString(), color: "#c7d2fe" },
+              { label: t(locale, "dashMetricShare"), val: trafficStats.shareLinkSessions.toLocaleString(), color: "var(--cyan)" }
             ].map((m) => (
               <div key={m.label} style={{ padding: 12, background: "#0a0c12", border: "1px solid var(--hairline)", borderRadius: 6 }}>
                 <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>{m.label}</div>
@@ -224,10 +223,10 @@ export function DashboardView({
         >
           <div>
             <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.08em" }}>
-              FOUNDING CREATOR INVITE (1 TRANSFERABLE SLOT)
+              {t(locale, "dashInviteTitle")}
             </div>
             <div style={{ fontSize: 13, color: "var(--ink-muted)", marginTop: 4 }}>
-              Invite one fellow indie or AI game creator to submit directly (invited creators still pass full playtest review).
+              {t(locale, "dashInviteDesc")}
             </div>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }} className="font-mono">
@@ -242,7 +241,7 @@ export function DashboardView({
                 color: myInvite.usedByUsername ? "var(--ink-muted)" : "var(--cyan)"
               }}
             >
-              {myInvite.usedByUsername ? `REDEEMED BY @${myInvite.usedByUsername}` : "AVAILABLE"}
+              {myInvite.usedByUsername ? `${t(locale, "dashInviteRedeemedBy")} @${myInvite.usedByUsername}` : t(locale, "dashInviteAvailable")}
             </span>
             {!myInvite.usedByUsername && (
               <button
@@ -251,7 +250,7 @@ export function DashboardView({
                 style={{ padding: "8px 12px", fontSize: 11 }}
                 onClick={() => void handleCopy("invite", myInvite.code)}
               >
-                {copiedKey === "invite" ? "✓ COPIED" : "COPY CODE"}
+                {copiedKey === "invite" ? t(locale, "dashCopied") : t(locale, "dashCopyCode")}
               </button>
             )}
           </div>
@@ -262,13 +261,13 @@ export function DashboardView({
         {/* Left: Creator Profile & Tip Links */}
         <div className="cab-surface cab-chamfer" style={{ padding: 24, display: "grid", gap: 14, alignContent: "start" }}>
           <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: "var(--volt)" }}>
-            CREATOR PROFILE &amp; 0%-CUT TIP LINKS
+            {t(locale, "dashProfileTitle")}
           </div>
           <p style={{ fontSize: 13, color: "var(--ink-muted)", margin: 0 }}>
-            Direct tips go straight to your Ko-fi / Patreon / PayPal.me so you keep 100% and avoid escrow delays.
+            {t(locale, "dashProfileDesc")}
           </p>
           <label>
-            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>COUNTRY BADGE</div>
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>{t(locale, "dashCountryBadge")}</div>
             <select className="sp-select" value={country} onChange={(e) => setCountry(e.target.value)}>
               {COUNTRIES.filter((c) => c.code !== "ALL").map((c) => (
                 <option key={c.code} value={c.code}>{c.code} — {getCountryName(c.code, locale)}</option>
@@ -276,22 +275,22 @@ export function DashboardView({
             </select>
           </label>
           <label>
-            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>KO-FI URL (0% TIP FEE -&gt; PAYPAL)</div>
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>{t(locale, "dashKofiLabel")}</div>
             <input className="sp-input" value={kofi} onChange={(e) => setKofi(e.target.value)} />
           </label>
           <label>
-            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>PATREON URL (DIRECT TO PAYONEER)</div>
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>{t(locale, "dashPatreonLabel")}</div>
             <input className="sp-input" value={patreon} onChange={(e) => setPatreon(e.target.value)} />
           </label>
           <label>
-            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>PAYPAL.ME URL (OPTIONAL · 0% CUT)</div>
+            <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginBottom: 6 }}>{t(locale, "dashPaypalLabel")}</div>
             <input className="sp-input" value={paypalMe} onChange={(e) => setPaypalMe(e.target.value)} placeholder="https://paypal.me/yourname" />
           </label>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button type="button" className="btn-volt" onClick={saveSettings} disabled={saving}>
-              {saving ? "SAVING..." : "SAVE SETTINGS"}
+              {saving ? t(locale, "dashSavingBtn") : t(locale, "dashSaveBtn")}
             </button>
-            {saved && <span className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>SAVED TO STORE</span>}
+            {saved && <span className="font-mono" style={{ fontSize: 12, color: "var(--cyan)" }}>{t(locale, "dashSavedStore")}</span>}
             {saveError && <span className="font-mono" style={{ fontSize: 12, color: "var(--vermilion)" }}>{saveError}</span>}
           </div>
         </div>
@@ -299,7 +298,7 @@ export function DashboardView({
         {/* Right: My Published Games & Telemetry */}
         <div className="cab-surface cab-chamfer" style={{ padding: 24, display: "grid", gap: 14, alignContent: "start" }}>
           <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
-            MY PUBLISHED CABINETS ({myGames.length})
+            {t(locale, "dashMyCabinets")} ({myGames.length})
           </div>
           {myGames.map((g) => {
             const rc = g.submissionMeta?.reviewChecklist;
@@ -322,21 +321,21 @@ export function DashboardView({
                     <div className="font-display" style={{ fontWeight: 700, fontSize: 15 }}>{g.title}</div>
                     <div className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 4, display: "flex", flexWrap: "wrap", gap: 6 }}>
                       <span>
-                        STATUS:{" "}
+                        {t(locale, "dashStatusLabel")}{" "}
                         <strong style={{ color: g.status === "published" ? "var(--cyan)" : g.status === "rejected" ? "var(--vermilion)" : "var(--amber)" }}>
                           {g.status.toUpperCase()}
                         </strong>
                       </span>
-                      <span>· PLAYS: {g.totalValidPlays.toLocaleString()}</span>
-                      <span>· SCAN: {g.securityScore}/100</span>
+                      <span>· {t(locale, "dashPlaysLabel")} {g.totalValidPlays.toLocaleString()}</span>
+                      <span>· {t(locale, "dashScanLabel")} {g.securityScore}/100</span>
                       {typeof rc?.originalityScore === "number" && (
                         <span style={{ color: rc.originalityScore >= 60 ? "var(--volt)" : "var(--amber)" }}>
-                          · ORIGINALITY: {rc.originalityScore}/100
+                          · {t(locale, "dashOrigLabel")} {rc.originalityScore}/100
                         </span>
                       )}
                       {g.status === "published" && rc?.reviewedAt && (
                         <span style={{ color: rc.featuredInPool ? "var(--cyan)" : "var(--amber)" }}>
-                          · {rc.featuredInPool ? "IN DISCOVERY POOL" : "LIVE · NOT IN POOL"}
+                          · {rc.featuredInPool ? t(locale, "dashInPool") : t(locale, "dashNotInPool")}
                         </span>
                       )}
                     </div>
@@ -348,10 +347,10 @@ export function DashboardView({
                       style={{ padding: "8px 10px", fontSize: 10 }}
                       onClick={() => void handleCopy(`game-${g.id}`, shareHref)}
                     >
-                      {copiedKey === `game-${g.id}` ? "✓ COPIED" : "COPY ?REF LINK"}
+                      {copiedKey === `game-${g.id}` ? t(locale, "dashCopied") : t(locale, "dashCopyGameRef")}
                     </button>
                     <button type="button" className="btn-steel" style={{ padding: "8px 14px", fontSize: 11, flexShrink: 0 }} onClick={() => onPlayGame(g)}>
-                      TEST PLAY
+                      {t(locale, "dashTestPlay")}
                     </button>
                   </div>
                 </div>
@@ -367,7 +366,7 @@ export function DashboardView({
                       lineHeight: 1.5
                     }}
                   >
-                    REVIEW FEEDBACK: {rc.rejectionReason}
+                    {t(locale, "dashReviewFeedback")} {rc.rejectionReason}
                     {rc.notes ? ` (${rc.notes})` : ""}
                   </div>
                 )}
