@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { type Locale, t } from "@synthplay/i18n";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
 
@@ -56,20 +57,21 @@ interface EmbedCodeModalProps {
   slug: string;
   title: string;
   creatorName?: string;
+  locale?: Locale;
   onClose: () => void;
 }
 
-const PRESETS: Array<{ label: string; width: string; height: string }> = [
-  { label: "800 × 600 (Default)", width: "800", height: "600" },
-  { label: "960 × 640", width: "960", height: "640" },
-  { label: "100% × 600 (Responsive)", width: "100%", height: "600" }
-];
-
-export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeModalProps) {
+export function EmbedCodeModal({ slug, title, creatorName, locale = "en", onClose }: EmbedCodeModalProps) {
   const [sizeIdx, setSizeIdx] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const preset = PRESETS[sizeIdx] || PRESETS[0];
+  const presets: Array<{ label: string; width: string; height: string }> = [
+    { label: t(locale, "emPresetDefault"), width: "800", height: "600" },
+    { label: "960 × 640", width: "960", height: "640" },
+    { label: t(locale, "emPresetResponsive"), width: "100%", height: "600" }
+  ];
+
+  const preset = presets[sizeIdx] || presets[0];
   const snippet = buildEmbedSnippet(slug, title, preset.width, preset.height, creatorName);
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeM
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Embed ${title}`}
+      aria-label={`${t(locale, "emHeadingPrefix")} ${title}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -120,13 +122,13 @@ export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeM
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
           <div>
             <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.1em" }}>
-              &lt;/&gt; FREE HTML5 EMBED WIDGET
+              {t(locale, "emKicker")}
             </div>
             <h2 className="font-display" style={{ margin: "6px 0 4px", fontSize: 22, color: "#fff" }}>
-              Embed {title}
+              {t(locale, "emHeadingPrefix")} {title}
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.55 }}>
-              Paste this HTML into any blog post, WordPress page, or community portal. 100% free, zero API keys, mobile &amp; desktop ready.
+              {t(locale, "emDesc")}
             </p>
           </div>
           <button
@@ -141,7 +143,7 @@ export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeM
 
         {/* Size Presets */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-          {PRESETS.map((p, idx) => (
+          {presets.map((p, idx) => (
             <button
               key={p.label}
               type="button"
@@ -182,20 +184,20 @@ export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeM
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 14 }}>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <a
-              href={`/embed/${slug}`}
+              href={`/embed/${slug}${creatorName ? `?ref=${encodeURIComponent(creatorName)}&src=embed` : ""}`}
               target="_blank"
               rel="noopener noreferrer"
               className="font-mono"
               style={{ fontSize: 11, color: "var(--cyan)", textDecoration: "none" }}
             >
-              PREVIEW /embed/{slug} ↗
+              {t(locale, "emPreviewPrefix")} /embed/{slug} ↗
             </a>
             <a
               href="/embed-games"
               className="font-mono"
               style={{ fontSize: 11, color: "var(--ink-muted)", textDecoration: "none" }}
             >
-              ALL EMBEDDABLE GAMES →
+              {t(locale, "emAllGames")}
             </a>
           </div>
           <button
@@ -204,7 +206,7 @@ export function EmbedCodeModal({ slug, title, creatorName, onClose }: EmbedCodeM
             className="btn-volt font-mono"
             style={{ padding: "9px 18px", fontSize: 12 }}
           >
-            {copied ? "✓ COPIED TO CLIPBOARD" : "</> COPY EMBED CODE"}
+            {copied ? t(locale, "emCopiedBtn") : t(locale, "emCopyBtn")}
           </button>
         </div>
       </div>

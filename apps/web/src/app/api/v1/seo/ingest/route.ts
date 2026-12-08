@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { upsertSeoArticle, type SeoArticleStatus } from "@synthplay/db";
 import { sanitizeHttpUrl, sanitizeSeoHtml } from "@/lib/safeHtml";
+import { resolveLocalGuideCover } from "@/lib/guides";
 
 export const dynamic = "force-dynamic";
 
@@ -88,9 +89,14 @@ export async function POST(req: Request) {
   const status: SeoArticleStatus = rawStatus;
 
   const featured = body.featured_image && typeof body.featured_image === "object" ? body.featured_image : null;
-  const featuredImageUrl = sanitizeHttpUrl(featured?.url) ?? null;
+  const rawFeaturedUrl = sanitizeHttpUrl(featured?.url) ?? null;
+  const resolvedFeatured = resolveLocalGuideCover(rawFeaturedUrl, slug);
+  const featuredImageUrl = resolvedFeatured.url;
   const featuredImageAlt = featured && typeof featured.alt === "string" && featured.alt.trim() ? featured.alt.trim() : null;
-  const featuredImageCredit = featured && typeof featured.credit === "string" && featured.credit.trim() ? featured.credit.trim() : null;
+  const featuredImageCredit =
+    !resolvedFeatured.localized && featured && typeof featured.credit === "string" && featured.credit.trim()
+      ? featured.credit.trim()
+      : null;
 
   const faqJson = Array.isArray(body.faq) ? body.faq : [];
   const tagsJson = Array.isArray(body.tags)

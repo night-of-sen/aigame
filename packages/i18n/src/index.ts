@@ -1,4 +1,5 @@
 import { SUBPAGE_DICTIONARY } from "./subpages";
+import { FORM_DICTIONARY } from "./forms";
 
 export type Locale = "en" | "zh-CN" | "ja" | "es" | "ko" | "pt-BR";
 
@@ -771,6 +772,9 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
 
 for (const code of Object.keys(SUBPAGE_DICTIONARY)) {
   Object.assign(DICTIONARY[code as Locale], SUBPAGE_DICTIONARY[code]);
+}
+for (const code of Object.keys(FORM_DICTIONARY)) {
+  Object.assign(DICTIONARY[code as Locale], FORM_DICTIONARY[code]);
 }
 
 export function detectLocaleFromHeader(acceptLanguage: string | null | undefined): Locale {

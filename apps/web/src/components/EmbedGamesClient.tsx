@@ -243,6 +243,7 @@ export function EmbedGamesClient({
           slug={modalGame.slug}
           title={modalGame.title}
           creatorName={modalGame.creatorName}
+          locale={locale}
           onClose={() => setModalGame(null)}
         />
       )}
