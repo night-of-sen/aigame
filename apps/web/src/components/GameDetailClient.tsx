@@ -302,19 +302,23 @@ export function GameDetailClient({
     <div style={{ minHeight: "100vh", background: "var(--bg-void)", color: "var(--ink)" }}>
       <header className="sp-header">
         <div className="sp-header-inner">
-          <Link href="/" className="sp-brand">
-            <div className="sp-logo-mark">
+          <Link href="/" className="sp-brand" style={{ textDecoration: "none", color: "inherit" }}>
+            <div className="sp-logo-mark" style={{ borderRadius: 10, overflow: "hidden" }}>
               <img
                 src="/brand-logo.png"
-                alt="SYNTHPLAY"
-                width={40}
-                height={40}
+                alt="SynthPlay"
+                width={36}
+                height={36}
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
               />
             </div>
-            <div>
-              <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>SYNTHPLAY</div>
-              <div className="font-mono sp-brand-sub">← {t(locale, "backToArcade")}</div>
+            <div className="sp-brand-text">
+              <div className="font-display" style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.05, color: "#fff" }}>
+                SynthPlay
+              </div>
+              <div style={{ fontSize: 11, color: "var(--ink-muted)", fontWeight: 500 }}>
+                ← {t(locale, "backToArcade")}
+              </div>
             </div>
           </Link>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
