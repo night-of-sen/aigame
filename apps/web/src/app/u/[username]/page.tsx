@@ -34,6 +34,7 @@ export async function generateMetadata({
   return {
     title: `@${displayName} [${country}] — Indie & AI Game Creator`,
     description: `Play ${games.length} free browser HTML5 & AI-crafted games by @${displayName} [${country}] on SYNTHPLAY. Zero downloads, 100% free online.`,
+    robots: games.length < 2 ? { index: false, follow: true } : undefined,
     alternates: { canonical },
     openGraph: {
       title: `@${displayName} on SYNTHPLAY`,

@@ -47,6 +47,7 @@ export async function generateMetadata({
       "AI browser games",
       "SYNTHPLAY"
     ],
+    robots: { index: false, follow: true },
     alternates: { canonical },
     openGraph: {
       title: `Free Online ${label} Games on SYNTHPLAY`,
