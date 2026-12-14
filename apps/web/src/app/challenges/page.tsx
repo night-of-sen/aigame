@@ -10,12 +10,23 @@ export const dynamic = "force-dynamic";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || "https://synthplay.games").replace(/\/$/, "");
 
-export const metadata: Metadata = {
-  title: "Monthly Challenges — 60-Second Game Jam",
-  description:
-    "Join Season 1 of SYNTHPLAY's monthly HTML5 & AI-assisted creator challenge: build an original browser game playable end-to-end in 60 seconds.",
-  alternates: { canonical: `${BASE_URL}/challenges` }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await loadFullStore();
+  const challenge = ACTIVE_CHALLENGES[0];
+  const hasEntries = Boolean(
+    challenge &&
+      store.games.some(
+        (g) => g.status === "published" && g.submissionMeta?.challengeSlug === challenge.slug
+      )
+  );
+  return {
+    title: "Monthly Challenges — 60-Second Game Jam",
+    description:
+      "Join Season 1 of SYNTHPLAY's monthly HTML5 & AI-assisted creator challenge: build an original browser game playable end-to-end in 60 seconds.",
+    robots: hasEntries ? undefined : { index: false, follow: true },
+    alternates: { canonical: `${BASE_URL}/challenges` }
+  };
+}
 
 export default async function ChallengesPage() {
   const [locale, store] = await Promise.all([detectServerLocale(), loadFullStore()]);

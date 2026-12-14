@@ -32,6 +32,7 @@ https://synthplay.games {
     header @arcadeAssets {
         defer
         Cache-Control "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+        X-Robots-Tag "noindex, nofollow"
     }
     @gameCovers {
         path /games/*.jpg /games/*.jpeg /games/*.png /games/*.webp /games/*.svg

@@ -13,6 +13,7 @@ import {
 } from "@synthplay/i18n";
 import { readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { persistClientLocale, readClientLocaleCookie } from "@/lib/localeClient";
+import { buildGameEditorialContent } from "@/lib/gameEditorial";
 import { EmbedCodeModal } from "./EmbedCodeModal";
 import { BuiltInGameRouter } from "./games/BuiltInGameRouter";
 import { AdSenseSlot } from "./AdSenseSlot";
@@ -868,6 +869,74 @@ export function GameDetailClient({
             </div>
           </div>
         </div>
+
+        {/* Structured Player Guide, Controls, Strategy Tips & FAQ */}
+        {(() => {
+          const editorial = buildGameEditorialContent(game, displayTitle, displayTagline, locale);
+          return (
+            <section className="cab-surface" style={{ marginTop: 28, padding: "26px 24px", display: "grid", gap: 20 }}>
+              <div>
+                <div className="font-mono" style={{ fontSize: 11, color: "var(--volt)", letterSpacing: "0.08em" }}>
+                  {editorial.sectionKicker}
+                </div>
+                <h2 className="font-display" style={{ margin: "6px 0 0", fontSize: 22, color: "#fff", lineHeight: 1.25 }}>
+                  {editorial.sectionTitle}
+                </h2>
+              </div>
+
+              <div>
+                <h3 className="font-display" style={{ margin: "0 0 8px", fontSize: 16, color: "var(--cyan)" }}>
+                  {editorial.overviewTitle}
+                </h3>
+                <p style={{ margin: 0, fontSize: 14, color: "#d5dae6", lineHeight: 1.75 }}>
+                  {editorial.overviewBody}
+                </p>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 18 }}>
+                <div style={{ padding: 16, background: "#0a0c12", border: "1px solid var(--hairline)", borderRadius: 8 }}>
+                  <h3 className="font-display" style={{ margin: "0 0 10px", fontSize: 15, color: "#fff" }}>
+                    {editorial.controlsTitle}
+                  </h3>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, color: "var(--ink-muted)", lineHeight: 1.65, display: "grid", gap: 8 }}>
+                    {editorial.controlsList.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div style={{ padding: 16, background: "#0a0c12", border: "1px solid var(--hairline)", borderRadius: 8 }}>
+                  <h3 className="font-display" style={{ margin: "0 0 10px", fontSize: 15, color: "#fff" }}>
+                    {editorial.tipsTitle}
+                  </h3>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, color: "var(--ink-muted)", lineHeight: 1.65, display: "grid", gap: 8 }}>
+                    {editorial.tipsList.map((tip) => (
+                      <li key={tip}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div style={{ paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
+                <h3 className="font-display" style={{ margin: "0 0 12px", fontSize: 16, color: "var(--cyan)" }}>
+                  {editorial.faqTitle}
+                </h3>
+                <div style={{ display: "grid", gap: 12 }}>
+                  {editorial.faqs.map((faq) => (
+                    <div key={faq.q} style={{ padding: "12px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--hairline)", borderRadius: 6 }}>
+                      <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
+                        {faq.q}
+                      </div>
+                      <p style={{ margin: 0, fontSize: 13, color: "var(--ink-muted)", lineHeight: 1.6 }}>
+                        {faq.a}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Related Free Games Shelf (Internal Linking + Retention) */}
         {relatedGames.length > 0 && (

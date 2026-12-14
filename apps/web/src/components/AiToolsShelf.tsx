@@ -31,7 +31,7 @@ const RECOMMENDED_TOOLS: ToolItem[] = [
       es: "IA CODE",
       "pt-BR": "IA CODE"
     },
-    url: process.env.NEXT_PUBLIC_AFFILIATE_CURSOR || "https://cursor.com",
+    url: (process.env.NEXT_PUBLIC_AFFILIATE_CURSOR || "").trim(),
     desc: {
       "zh-CN": "用自然语言提示词直接生成可运行的 Canvas2D、Three.js 与 Phaser HTML5 网页游戏。",
       en: "Generate playable Canvas2D, Three.js & Phaser HTML5 games from natural language prompts.",
@@ -59,7 +59,7 @@ const RECOMMENDED_TOOLS: ToolItem[] = [
       es: "MODELOS 3D",
       "pt-BR": "MODELOS 3D"
     },
-    url: process.env.NEXT_PUBLIC_AFFILIATE_MESHY || "https://www.meshy.ai",
+    url: (process.env.NEXT_PUBLIC_AFFILIATE_MESHY || "").trim(),
     desc: {
       "zh-CN": "文生 3D 游戏级 GLB 模型与 PBR 贴图，即插即用于 WebGL 与 Godot HTML5 项目。",
       en: "Text-to-3D game-ready GLB models & PBR textures for WebGL and Godot HTML5 builds.",
@@ -87,7 +87,7 @@ const RECOMMENDED_TOOLS: ToolItem[] = [
       es: "AUDIO JUEGO",
       "pt-BR": "ÁUDIO"
     },
-    url: process.env.NEXT_PUBLIC_AFFILIATE_SUNO || "https://suno.com",
+    url: (process.env.NEXT_PUBLIC_AFFILIATE_SUNO || "").trim(),
     desc: {
       "zh-CN": "数秒生成复古街机芯片音乐、赛博朋克 Boss 战旋律与无缝循环游戏配乐。",
       en: "Compose retro arcade chiptune, synthwave boss themes, and ambient game loops in seconds.",
@@ -115,7 +115,7 @@ const RECOMMENDED_TOOLS: ToolItem[] = [
       es: "VPS CLOUD",
       "pt-BR": "VPS NUVEM"
     },
-    url: process.env.NEXT_PUBLIC_AFFILIATE_HOSTINGER || "https://www.hostinger.com/vps-hosting",
+    url: (process.env.NEXT_PUBLIC_AFFILIATE_HOSTINGER || "").trim(),
     desc: {
       "zh-CN": "高性价比部署多人 WebSocket 联机房间、Docker 容器栈与自定义游戏后端服务。",
       en: "Deploy multiplayer WebSocket rooms, Docker stacks, and custom game backends affordably.",
@@ -128,6 +128,9 @@ const RECOMMENDED_TOOLS: ToolItem[] = [
 ];
 
 export function AiToolsShelf({ compact = false, locale = "en" }: { compact?: boolean; locale?: Locale }) {
+  const activeTools = RECOMMENDED_TOOLS.filter((tool) => /^https?:\/\//i.test(tool.url));
+  if (activeTools.length === 0) return null;
+
   return (
     <section
       className="cab-surface"
@@ -148,7 +151,7 @@ export function AiToolsShelf({ compact = false, locale = "en" }: { compact?: boo
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
-        {RECOMMENDED_TOOLS.map((tool) => (
+        {activeTools.map((tool) => (
           <a
             key={tool.name}
             href={tool.url}
