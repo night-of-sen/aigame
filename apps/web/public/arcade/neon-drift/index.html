@@ -150,7 +150,7 @@
 <canvas id="fx-canvas"></canvas>
 
 <div id="hud">
-<div id="perf-hud" style="position:absolute;top:4px;left:4px;z-index:999;font:11px monospace;color:#0f0;background:rgba(0,0,0,.6);padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre;"></div>
+<div id="perf-hud" style="display:none;position:absolute;top:4px;left:4px;z-index:999;font:11px monospace;color:#0f0;background:rgba(0,0,0,.6);padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre;"></div>
   <div id="score-panel" class="panel">
     <div id="score-label">◆ SCORE</div>
     <div id="score-value">0</div>
@@ -309,10 +309,20 @@ const canvas = document.getElementById('game-canvas');
 // each time. That's cheap to ignore on desktop but reads as a hard stutter
 // on phones, so mobile skips live reflections entirely below.
 const IS_MOBILE = ('ontouchstart' in window || navigator.maxTouchPoints>0);
-const renderer = new THREE.WebGLRenderer({canvas, antialias:false});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.25));
+const renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+let IS_LOW_END_GPU = false;
+try{
+  const gl = renderer.getContext();
+  const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+  const glRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+  if(/swiftshader|llvmpipe|software|microsoft basic render|mesa offscreen|angle \(google/i.test(glRenderer)){
+    IS_LOW_END_GPU = true;
+  }
+}catch(e){}
+const USE_LIGHTWEIGHT = IS_MOBILE || IS_LOW_END_GPU;
+renderer.setPixelRatio(USE_LIGHTWEIGHT ? 1 : Math.min(window.devicePixelRatio||1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !USE_LIGHTWEIGHT;
 // PCFSoftShadowMap multi-samples every shadowed pixel for soft edges,
 // which is noticeably more expensive than plain PCF — worth it for a
 // static architectural render, not for a fast-moving arcade racer where
@@ -341,12 +351,12 @@ window.addEventListener('resize', ()=>{
 // Post-processing — Unreal-style bloom so neon signage, headlights, the
 // boost rings and orb glow actually bleed light the way the art direction
 // wants. Falls back to direct rendering if the addon scripts didn't load
-// (e.g. blocked CDN), so the game is never broken by this.
+// (e.g. blocked CDN) or on mobile/low-end GPUs, so the game stays smooth.
 // ---------------------------------------------------------------------
 let composer = null;
 let bloomPass = null;
 try{
-  if(THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass){
+  if(!USE_LIGHTWEIGHT && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass){
     composer = new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene, camera));
     // Bloom's internal blur chain is rendered at its own resolution —
@@ -1253,7 +1263,7 @@ scene.add(buildCollectibles());
 // Car — refined low-poly sports car with PBR paint, glass & metal trim
 // ---------------------------------------------------------------------
 let cubeRenderTarget=null, cubeCamera=null;
-if(!IS_MOBILE){
+if(!USE_LIGHTWEIGHT){
 try{
   // Far plane only needs to be big enough to catch nearby buildings for a
   // plausible paint reflection — 1200 was rendering the *entire* city on
@@ -3409,10 +3419,13 @@ const clock = new THREE.Clock();
 // the last window, and draw-call/triangle counts so we can tell whether a
 // spike is CPU-side (game logic) or GPU-side (rendering) when it happens.
 const perfHud = document.getElementById('perf-hud');
+const SHOW_PERF_HUD = /(?:[?&])debug=1(?:&|$)/.test(window.location.search);
+if(SHOW_PERF_HUD && perfHud) perfHud.style.display = 'block';
 let perfLastNow = performance.now();
 let perfWorstMs = 0;
 let perfFrames = 0, perfTotalMs = 0;
 let perfWindowStart = performance.now();
+let slowWindows = 0;
 
 function updatePerfHud(){
   const now = performance.now();
@@ -3423,11 +3436,29 @@ function updatePerfHud(){
   if(frameMs > perfWorstMs) perfWorstMs = frameMs;
   if(now - perfWindowStart > 1000){
     const avgMs = perfTotalMs / perfFrames;
-    const info = renderer.info;
-    perfHud.textContent =
-      `fps ${Math.round(1000/avgMs)}  avg ${avgMs.toFixed(1)}ms  worst ${perfWorstMs.toFixed(1)}ms\n`+
-      `calls ${info.render.calls}  tris ${(info.render.triangles/1000).toFixed(1)}k\n`+
-      `geo ${info.memory.geometries}  tex ${info.memory.textures}  progs ${info.programs?info.programs.length:'?'}`;
+    // Dynamic auto-downgrade: if sustained frame time exceeds 55ms (<18 FPS),
+    // disable heavy post-processing bloom, real-time shadows & live reflections
+    // so mid/low-end laptops and phones remain responsive.
+    if(avgMs > 55 && (composer || renderer.shadowMap.enabled || cubeCamera)){
+      slowWindows++;
+      if(slowWindows >= 2){
+        composer = null;
+        bloomPass = null;
+        cubeCamera = null;
+        renderer.shadowMap.enabled = false;
+        renderer.setPixelRatio(1);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    } else {
+      slowWindows = 0;
+    }
+    if(SHOW_PERF_HUD && perfHud){
+      const info = renderer.info;
+      perfHud.textContent =
+        `fps ${Math.round(1000/avgMs)}  avg ${avgMs.toFixed(1)}ms  worst ${perfWorstMs.toFixed(1)}ms\n`+
+        `calls ${info.render.calls}  tris ${(info.render.triangles/1000).toFixed(1)}k\n`+
+        `geo ${info.memory.geometries}  tex ${info.memory.textures}  progs ${info.programs?info.programs.length:'?'}`;
+    }
     perfWorstMs = 0; perfFrames = 0; perfTotalMs = 0; perfWindowStart = now;
   }
 }
@@ -3475,28 +3506,20 @@ function animate(){
   updatePerfHud();
 }
 
-// Force all shaders to compile NOW, while the title screen is visible,
-// so the player never hits a compile stutter during gameplay. Every car
-// pool slot, building, pedestrian, ghost car, and particle system is
-// already in the scene (just hidden) at this point — so this single
-// compile call warms up every shader the game will ever need.
-renderer.compile(scene, camera);
+// Skip blocking full-scene compile & texture warmup on mobile / low-end GPUs so the
+// title screen and START ENGINE button respond immediately without freezing.
+if(!USE_LIGHTWEIGHT){
+  renderer.compile(scene, camera);
 
-// compile() only builds shader *programs* — it never touches textures.
-// Texture upload to the GPU is lazy and only happens the first time an
-// object is actually drawn, so every pooled traffic car, police car,
-// smoke puff, and pickup effect (all currently hidden) still has an
-// unpaid texture-upload cost sitting on its *first* spawn. Flash
-// everything visible for one throwaway render behind the title screen,
-// then restore hidden state, so that cost is paid now instead of in-game.
-(function warmUpTextures(){
-  const hidden = [];
-  scene.traverse(obj=>{
-    if(obj.visible === false){ hidden.push(obj); obj.visible = true; }
-  });
-  renderer.render(scene, camera);
-  for(const obj of hidden) obj.visible = false;
-})();
+  (function warmUpTextures(){
+    const hidden = [];
+    scene.traverse(obj=>{
+      if(obj.visible === false){ hidden.push(obj); obj.visible = true; }
+    });
+    renderer.render(scene, camera);
+    for(const obj of hidden) obj.visible = false;
+  })();
+}
 
 animate();
 
@@ -3525,7 +3548,7 @@ document.getElementById('start-btn').addEventListener('click', ()=>{
 (function(){
   let best = 0;
   setInterval(() => {
-    const el = document.getElementById('score-val') || document.querySelector('#score .val, .score-num');
+    const el = document.getElementById('score-value') || document.getElementById('score-val') || document.querySelector('#score .val, .score-num');
     if (!el) return;
     const val = parseInt((el.textContent || '0').replace(/\D+/g, ''), 10) || 0;
     if (val > best) {
