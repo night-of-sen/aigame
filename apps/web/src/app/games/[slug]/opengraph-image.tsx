@@ -1,180 +1,95 @@
-import { ImageResponse } from "next/og";
+import fs from "fs/promises";
+import path from "path";
 import { loadFullStore } from "@synthplay/db";
 
 export const dynamic = "force-dynamic";
 export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+export const contentType = "image/jpeg";
+
+const PUBLIC_ROOTS = [
+  path.resolve(process.cwd(), "public"),
+  path.resolve(process.cwd(), "apps/web/public")
+];
+
+function mimeFromExt(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".svg") return "image/svg+xml";
+  return "image/jpeg";
+}
+
+async function readLocalPublicImage(relPath: string): Promise<{ bytes: Buffer; mime: string } | null> {
+  const normalized = relPath.replace(/^\/+/, "");
+  if (!normalized || normalized.includes("..")) return null;
+  for (const root of PUBLIC_ROOTS) {
+    const fullPath = path.resolve(root, normalized);
+    if (!fullPath.startsWith(root + path.sep)) continue;
+    try {
+      const bytes = await fs.readFile(fullPath);
+      return { bytes, mime: mimeFromExt(fullPath) };
+    } catch {
+      // try next root
+    }
+  }
+  return null;
+}
 
 export default async function GameOpenGraphImage({
   params
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-  const store = await loadFullStore();
-  const game = store.games.find((g) => g.slug === slug || g.id === slug);
+  try {
+    const { slug } = await params;
+    const store = await loadFullStore();
+    const game = store.games.find((g) => g.slug === slug || g.id === slug);
 
-  const title = game?.title || "SYNTHPLAY ARCADE";
-  const tagline =
-    game?.tagline || "Play free browser HTML5 & AI-crafted games instantly with zero downloads.";
-  const genre = game?.category || "ARCADE";
-  const creator = game ? `${game.creatorName} [${game.creatorCountryCode}]` : "SYNTHPLAY";
-  const accent = game?.accentColor || "#F3FF00";
-  const tools = (game?.aiTools || ["HTML5", "WebGL"]).slice(0, 3);
+    if (game?.coverImage) {
+      if (game.coverImage.startsWith("/") && !game.coverImage.startsWith("//")) {
+        const local = await readLocalPublicImage(game.coverImage);
+        if (local) {
+          return new Response(new Uint8Array(local.bytes), {
+            status: 200,
+            headers: {
+              "Content-Type": local.mime,
+              "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+              "X-Robots-Tag": "noindex"
+            }
+          });
+        }
+      } else if (/^https?:\/\//i.test(game.coverImage)) {
+        return Response.redirect(game.coverImage, 302);
+      }
+    }
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "52px 60px",
-          background: "linear-gradient(135deg, #07080B 0%, #101624 58%, #09141C 100%)",
-          color: "#FFFFFF",
-          fontFamily: "sans-serif",
-          position: "relative"
-        }}
-      >
-        {/* Top Neon Accent Bar */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 8,
-            background: `linear-gradient(90deg, ${accent} 0%, #00F0D4 60%, #FF2A3C 100%)`,
-            display: "flex"
-          }}
-        />
+    const fallback =
+      (await readLocalPublicImage("/brand-logo.png")) ||
+      (await readLocalPublicImage("/games/tokyo-drift.jpg"));
+    if (fallback) {
+      return new Response(new Uint8Array(fallback.bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": fallback.mime,
+          "Cache-Control": "public, max-age=86400, s-maxage=604800",
+          "X-Robots-Tag": "noindex"
+        }
+      });
+    }
 
-        {/* Top Bar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 10,
-                background: "#07080B",
-                border: "2px solid #F3FF00",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 22,
-                fontWeight: 900,
-                color: "#F3FF00"
-              }}
-            >
-              SP
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "0.08em", color: "#F3FF00" }}>
-              SYNTHPLAY.GAMES
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 12 }}>
-            <div
-              style={{
-                display: "flex",
-                padding: "8px 16px",
-                borderRadius: 6,
-                background: "rgba(0,240,212,0.14)",
-                border: "1px solid rgba(0,240,212,0.45)",
-                color: "#00F0D4",
-                fontSize: 16,
-                fontWeight: 700
-              }}
-            >
-              {genre}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                padding: "8px 16px",
-                borderRadius: 6,
-                background: "rgba(243,255,0,0.14)",
-                border: "1px solid rgba(243,255,0,0.45)",
-                color: "#F3FF00",
-                fontSize: 16,
-                fontWeight: 700
-              }}
-            >
-              FREE IN BROWSER
-            </div>
-          </div>
-        </div>
-
-        {/* Center Title & Tagline */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ fontSize: 20, color: "#00F0D4", fontWeight: 700, letterSpacing: "0.08em" }}>
-            CREATED BY {creator.toUpperCase()}
-          </div>
-          <div
-            style={{
-              fontSize: 70,
-              fontWeight: 900,
-              lineHeight: 1.02,
-              letterSpacing: "-0.03em",
-              color: "#FFFFFF"
-            }}
-          >
-            {title}
-          </div>
-          <div
-            style={{
-              fontSize: 26,
-              lineHeight: 1.38,
-              color: "#B6C0D4",
-              maxWidth: 1000
-            }}
-          >
-            {tagline}
-          </div>
-        </div>
-
-        {/* Bottom AI Tools + Play CTA */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", gap: 12 }}>
-            {tools.map((tool) => (
-              <div
-                key={tool}
-                style={{
-                  display: "flex",
-                  padding: "9px 16px",
-                  borderRadius: 8,
-                  background: "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(255,255,255,0.18)",
-                  color: "#E2E8F0",
-                  fontSize: 17,
-                  fontWeight: 700
-                }}
-              >
-                #{tool}
-              </div>
-            ))}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              padding: "14px 28px",
-              borderRadius: 10,
-              background: "#F3FF00",
-              color: "#07080B",
-              fontSize: 22,
-              fontWeight: 900,
-              letterSpacing: "0.05em"
-            }}
-          >
-            PLAY NOW ▶
-          </div>
-        </div>
-      </div>
-    ),
-    { ...size }
-  );
+    return new Response("Not Found", { status: 404 });
+  } catch {
+    const fallback = await readLocalPublicImage("/brand-logo.png");
+    if (fallback) {
+      return new Response(new Uint8Array(fallback.bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": fallback.mime,
+          "Cache-Control": "public, max-age=3600",
+          "X-Robots-Tag": "noindex"
+        }
+      });
+    }
+    return new Response("Image Unavailable", { status: 404 });
+  }
 }
